@@ -51,8 +51,13 @@ MOUSE
   Main menu pictures       top: Attack, View, Get, Use, Skill;
                            bottom: Magic, Talk, Leader, Options, Exit;
                            the portrait chooses a character
+  Pointer on someone       shows their name; the pointer turns into a
+                           hand over someone a click would talk to
 The keyboard works as before. A key, or a dialog opening, stops a walk.
 The pointer hides after a few seconds without moving.
+Names show on the map only, for your party too (gold for others, pale
+for your own), not in menus or fights; a key hides them until the mouse
+moves again. "Names on hover" in the settings turns them off.
 
 TALKING
 -------
@@ -105,7 +110,8 @@ SETTINGS
 --------
 Options (O), then C (Configure) opens the settings: music on/off, music
 volume, effects volume, display filter, fullscreen, pixel shape,
-widescreen, HD map, Click to talk and Talk topics (see TALKING).
+widescreen, HD map, Click to talk, Talk topics (see TALKING) and Names
+on hover (see MOUSE).
   Pixel shape  "4:3 (original)" shows each pixel 1.2 times taller than
                wide, as the game looked on a 1990 monitor; "Square" is
                the shape this build used before.
@@ -229,6 +235,7 @@ Changes in this build:
   - mouse: menus, dialogs and the main menu; click on the map to walk
   - click on someone to walk up and talk to them (or recruit them);
     optional topics to click when asking questions (Seen / All)
+  - the name of whoever is under the mouse pointer
   - CD music cues, fight and victory music as in the original CD
     edition; the right sound effects for hits, misses and "cry"
   - original 4:3 pixel shape and widescreen, in the settings
