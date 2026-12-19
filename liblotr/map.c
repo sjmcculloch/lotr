@@ -127,6 +127,8 @@ int map_characters[MAX_CHARACTERS][4];
 #define MAX_DISPLAYED_CHARACTERS MAX_CHARACTERS
 int map_num_disp_char;
 int map_displayed_characters[MAX_DISPLAYED_CHARACTERS * 5];
+/* box each of them was drawn in (relative to the map window): x, y, w, h */
+static int map_displayed_boxes[MAX_DISPLAYED_CHARACTERS * 4];
 
 
 /* map command spots */
@@ -747,6 +749,68 @@ map_screen_to_map(int sx, int sy, int *mx, int *my)
 }
 
 
+/*
+  mouse: who was drawn under screen pixel sx, sy. Sprites are tried from
+  the front; a party member's own box hides those behind it, someone to
+  talk to also answers a click up to MAP_CLICK_SLACK pixels off.
+*/
+
+#define MAP_CLICK_SLACK 2
+
+int
+map_character_at(int sx, int sy)
+{
+    int mx, my, x, y, i, id, slack;
+    const int *box;
+    Character *character;
+
+    if (combat_get_mode() || !map_screen_to_map(sx, sy, &mx, &my))
+        return -1;
+    x = sx - map_view_left;
+    y = sy - map_view_top;
+
+    /* exact boxes first, then with the slack, front-most first */
+    for (slack = 0; slack <= MAP_CLICK_SLACK; slack += MAP_CLICK_SLACK)
+        for (i = map_num_disp_char - 1; i >= 0; --i) {
+            box = map_displayed_boxes + 4 * i;
+            id = map_displayed_characters[5 * i + 2];
+            if (box[2] <= 0 || !character_exists(id))
+                continue;
+            character = character_get(id);
+            if (character->ring_mode == 2 || character->shape_id == 0xff)
+                continue;       /* not shown (a horse may be) */
+            if (x < box[0] - slack || x >= box[0] + box[2] + slack
+                || y < box[1] - slack || y >= box[1] + box[3] + slack)
+                continue;
+            if (game_in_party(character)) {
+                if (!slack)
+                    return -1;  /* clicked on the party: walk */
+                continue;
+            }
+            return id;
+        }
+
+    return -1;
+}
+
+
+int
+map_character_position(int id, int *x, int *y)
+{
+    Character *character;
+
+    if (id <= 0 || !character_exists(id))
+        return 0;
+    character = character_get(id);
+    if (character->map_id < 0 || character->map_id >= map_characters_num
+        || map_characters[character->map_id][MAP_CHAR_ID] != id)
+        return 0;
+    *x = map_characters[character->map_id][MAP_CHAR_X];
+    *y = map_characters[character->map_id][MAP_CHAR_Y];
+    return 1;
+}
+
+
 /* RGB (0-63) of map colour c, as in the map palette before any fading */
 static const Uint8 *
 map_color(int c)
@@ -1172,10 +1236,15 @@ map_display(int x, int y)
         /* the HD renderer can look up art per character */
         drawlist_set_character(character_exists(id)
                                ? character_get(id)->type_id : -1);
+        shape_bounds_begin();
         character_draw(id,
                        map_displayed_characters[i * 5 + 0],
                        map_displayed_characters[i * 5 + 1],
                        map_displayed_characters[i * 5 + 3]);
+        shape_bounds_end(map_displayed_boxes + 4 * i,
+                         map_displayed_boxes + 4 * i + 1,
+                         map_displayed_boxes + 4 * i + 2,
+                         map_displayed_boxes + 4 * i + 3);
         drawlist_set_character(-1);
     }
 

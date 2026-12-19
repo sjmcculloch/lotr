@@ -307,6 +307,36 @@ shape_get(int i)
 
 
 
+/* box being collected by shape_bounds_begin() */
+static int bounds_on = 0;
+static int bounds_x0, bounds_y0, bounds_x1, bounds_y1;
+
+
+void
+shape_bounds_begin(void)
+{
+    bounds_on = 1;
+    bounds_x0 = bounds_y0 = 0x7fffffff;
+    bounds_x1 = bounds_y1 = -0x7fffffff;
+}
+
+
+int
+shape_bounds_end(int *x, int *y, int *w, int *h)
+{
+    bounds_on = 0;
+    if (bounds_x1 < bounds_x0) {
+        *x = *y = *w = *h = 0;
+        return 0;
+    }
+    *x = bounds_x0;
+    *y = bounds_y0;
+    *w = bounds_x1 - bounds_x0;
+    *h = bounds_y1 - bounds_y0;
+    return 1;
+}
+
+
 /*
   draw shape
 */
@@ -335,6 +365,17 @@ shape_draw(Shape *shape, int state, int x, int y)
                    pixmap->hasalpha ? pixmap->alpha : -1);
     pixmap_draw(pixmap, x - pixmap->width, y - pixmap->height);
     drawlist_item_done();
+
+    if (bounds_on) {
+        if (x - pixmap->width < bounds_x0)
+            bounds_x0 = x - pixmap->width;
+        if (y - pixmap->height < bounds_y0)
+            bounds_y0 = y - pixmap->height;
+        if (x > bounds_x1)
+            bounds_x1 = x;
+        if (y > bounds_y1)
+            bounds_y1 = y;
+    }
 
 }
 

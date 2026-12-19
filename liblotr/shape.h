@@ -75,6 +75,11 @@ extern int shape_get_weapon_shape_id(int character_shape_id,
 /* draw shape */
 extern void shape_draw(Shape *shape, int state, int x, int y);
 
+/* box around everything shape_draw() draws between begin and end;
+   end returns 0 (and w = h = 0) if nothing was drawn */
+extern void shape_bounds_begin(void);
+extern int shape_bounds_end(int *x, int *y, int *w, int *h);
+
 /* draw portrait */
 extern void portrait_draw(int index, int x, int y);
 

@@ -276,6 +276,15 @@ extern CommandSpot *map_get_pythonspot(int id);
 /* map pixel under a screen pixel of the last map_display(); 0 if none */
 extern int map_screen_to_map(int sx, int sy, int *mx, int *my);
 
+/* the character drawn under a screen pixel by the last map_display(),
+   front-most first: its id if it is someone to talk to (shown, not in the
+   party, not in combat), -1 if it is nobody or a party member */
+extern int map_character_at(int sx, int sy);
+
+/* position (as character x, y) of a character on the current map; 0 if
+   the character is not on it */
+extern int map_character_position(int id, int *x, int *y);
+
 /* explored parts of the maps (kept in save games) */
 extern void map_explored_clear(void);
 extern Uint8 *map_explored_data(int map);      /* MAP_EXPLORED_SIZE bytes */
