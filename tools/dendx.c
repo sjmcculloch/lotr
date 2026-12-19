@@ -12,7 +12,7 @@ main(int argc, char *argv[])
 {
 
     char datname[20];
-    char dataname[30];
+    char dataname[40];
     char ndxname[20];
 
     FILE *dat, *ndx, *data;
@@ -56,7 +56,7 @@ main(int argc, char *argv[])
         p = ((ndxbuf[3] * 256 + ndxbuf[2]) * 256 + ndxbuf[1]) * 256 +
             ndxbuf[0];
         if ((!(p == 0 && n == 0)) && p - pp < BUFLEN) {
-            sprintf(dataname, "%s.%03d", datname, n);
+            snprintf(dataname, sizeof(dataname), "%s.%03d", datname, n);
             data = fopen(dataname, "wb");
             fseek(dat, pp, SEEK_SET);
             nread = fread(buf, p - pp, 1, dat);
@@ -70,7 +70,7 @@ main(int argc, char *argv[])
     p = fread(buf, 1, BUFLEN, dat);
 
     if (p) {
-        sprintf(dataname, "%s.%03d", datname, n);
+        snprintf(dataname, sizeof(dataname), "%s.%03d", datname, n);
         data = fopen(dataname, "wb");
         fwrite(buf, 1, p, data);
         fclose(data);
