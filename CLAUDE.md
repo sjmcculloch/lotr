@@ -65,8 +65,10 @@ at a data folder.
   `click_talk`). The slot matters: generic people ("Hobbit") stand in
   several `map_characters` entries under one id, and the character's
   x/y (`map_character_position()`) is only the last one placed, so the
-  walk tracks the clicked entry (`map_slot_position()`). The BFS (160
-  cells square around party and goal) then ends at the first cell
+  walk tracks the clicked entry (`map_slot_position()`). The BFS
+  (`game_walk_search()`: 160 cells square around party and goal, never
+  cells off the map; planned from where the leader stands once the step
+  under way ends, `game_leader_stand()`) then ends at the first cell
   within `MAP_NEAR_DISTANCE` (the `map_npc_stay_near()` / T test, walls
   not considered), or at one within 2 cells of them if that is at most
   8 steps longer; with no such cell the party does not move and gets
@@ -75,7 +77,9 @@ at a data folder.
   `gui_frame()` / `game_talk_cancel()` drops it; `game_talk_arrival()`
   (after `game_leader_movement()`, no script running, leader standing)
   calls `gui_talk_to()` once in range, else gives the message. Plain
-  clicks still walk as near as they can.
+  clicks search the old area first (bounding box of party and goal plus
+  12 cells), then the square for a way round; a goal reached in neither
+  gets the cell of the old area nearest it (no long detours).
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus

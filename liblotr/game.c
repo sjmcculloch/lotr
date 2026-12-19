@@ -960,13 +960,13 @@ game_convert(int game_id)
   message on the way only pauses the walk, unless the script also moved
   the party.
 
-  The search covers WALK_MAX_SIDE cells square around start and goal; a
-  plan visits at most that many cells, and is made again only when the
-  way is blocked or the person walked to moves to another cell. A plain
-  click whose goal can not be reached goes only as near as the box
-  around start and goal (plus WALK_MARGIN) allows, not round the whole
-  square. Plans start from the cell the leader stands in once the step
-  under way ends.
+  The search covers WALK_MAX_SIDE cells square around start and goal
+  (never cells off the map); a plan visits at most that many cells, and
+  is made again only when the way is blocked or the person walked to
+  moves to another cell. A plain click whose goal can not be reached
+  goes only as near as the box around start and goal (plus WALK_MARGIN)
+  allows, not round the whole square. Plans start from the cell the
+  leader stands in once the step under way ends.
 
   One character id can stand in several places of a map (generic people:
   a "Hobbit" in each room); only the last one placed is at the
@@ -976,6 +976,8 @@ game_convert(int game_id)
 
 #define WALK_MARGIN 12          /* plain walks: cells beyond start and goal */
 #define WALK_MAX_SIDE 160
+#define WALK_LAST_X (MAP_WIDTH * 16 - 3)        /* map_can_move_to() tests */
+#define WALK_LAST_Y (MAP_HEIGHT * 16 - 2)       /* cells x..x+2, y+1 */
 #define WALK_MAX_PATH (WALK_MAX_SIDE * WALK_MAX_SIDE)
 #define TALK_CLOSE 8            /* walk up to two cells from them ... */
 #define TALK_DETOUR 8           /* ... if that is at most 8 steps more */
@@ -1065,8 +1067,9 @@ static int walk_queue[WALK_MAX_PATH];
 static int walk_steps[WALK_MAX_PATH];   /* from the start */
 
 /*
-  breadth first search over the cells of the area x0, y0, w x h from
-  the leader, standing at character position lx, ly (cell sx, sy), toward the goal; for a talk walk (talk),
+  breadth first search over the cells of the area x0, y0, w x h (cells
+  off the map are never visited) from the leader, standing at character
+  position lx, ly (cell sx, sy), toward the goal; for a talk walk (talk),
   toward someone at character position tx, ty. Returns the index of the
   best cell reached, its distance in *bestd: for a talk walk 2 out of
   range, 1 in range, 0 close; else the cells' distance to the goal
@@ -1100,7 +1103,8 @@ game_walk_search(int x0, int y0, int w, int h, int lx, int ly,
         for (i = 0; i < 4 && *bestd > 0; ++i) {
             x = c % w + dx[i];
             y = c / w + dy[i];
-            if (x < 0 || y < 0 || x >= w || y >= h)
+            if (x < 0 || y < 0 || x >= w || y >= h
+                || x0 + x > WALK_LAST_X || y0 + y > WALK_LAST_Y)
                 continue;
             n = y * w + x;
             if (walk_prev[n] != -2
@@ -1161,6 +1165,8 @@ game_walk_plan(void)
     walk_path_len = walk_path_pos = 0;
     walk_x = sx;
     walk_y = sy;
+    if (sx < 0 || sy < 0 || sx > WALK_LAST_X || sy > WALK_LAST_Y)
+        return 0;
 
     talk = talk_target >= 0;
     if (talk && !game_talk_position(&tx, &ty))
@@ -1173,6 +1179,10 @@ game_walk_plan(void)
     w = h = WALK_MAX_SIDE;
     x0 = (sx + walk_goal_x) / 2 - WALK_MAX_SIDE / 2;
     y0 = (sy + walk_goal_y) / 2 - WALK_MAX_SIDE / 2;
+    if (x0 > WALK_LAST_X + 1 - w)
+        x0 = WALK_LAST_X + 1 - w;
+    if (y0 > WALK_LAST_Y + 1 - h)
+        y0 = WALK_LAST_Y + 1 - h;
     if (x0 < 0)
         x0 = 0;
     if (y0 < 0)
@@ -1192,6 +1202,10 @@ game_walk_plan(void)
             bx0 = 0;
         if (by0 < 0)
             by0 = 0;
+        if (bx1 > WALK_LAST_X)
+            bx1 = WALK_LAST_X;
+        if (by1 > WALK_LAST_Y)
+            by1 = WALK_LAST_Y;
         bw = bx1 - bx0 + 1;
         bh = by1 - by0 + 1;
         if (bw > WALK_MAX_SIDE || bh > WALK_MAX_SIDE)
