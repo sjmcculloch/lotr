@@ -174,4 +174,25 @@ extern int character_get_talk_len(void);
 /* check whether a character is using bow */
 extern int character_using_bow(Character *character);
 
+/*
+  keyword table (texts + 1, filled by the map scripts): entries are a
+  keyword of question letters (A-Z, space, - and '), a 0 unless it has 10
+  letters, and an answer id; 0xff ends it. An empty keyword is the
+  default reply.
+*/
+
+/* entry at *pos (start with 0): keyword is len characters at
+   texts + 1 + *start; *pos moves to the next entry; 0 at the end */
+extern int character_question_entry(const Character *character, int *pos,
+                                    int *start, int *len, int *answer);
+
+/* answer to a question as the original game finds it: the first entry
+   whose keyword the question starts with; the default reply ends the
+   search; 0x100 for "I don't know". *keyword_len is the matched keyword's
+   length (0 for the default reply or none), *keyword_start its offset as
+   in character_question_entry() */
+extern int character_question_answer(const Character *character,
+                                     const char *question,
+                                     int *keyword_start, int *keyword_len);
+
 #endif /* _CHARACTER_H */

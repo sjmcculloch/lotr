@@ -34,6 +34,7 @@
 #include "map.h"
 #include "object.h"
 #include "shape.h"
+#include "spot.h"
 #include "utils.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -1287,3 +1288,72 @@ character_using_bow(Character *character)
     return 0;
 }
 
+
+
+
+/*
+  one entry of the keyword table, parsed as the original game does
+  (keywords are read up to 20 letters, so a 10 letter keyword followed
+  by an answer id that is a letter runs on); never reads past the table
+*/
+int
+character_question_entry(const Character *character, int *pos, int *start,
+                         int *len, int *answer)
+{
+    const Uint8 *texts = (const Uint8 *)character->texts + 1;
+    const int max = CHARACTER_TALK_LEN - 1;
+    int i = *pos, n = 0, j;
+
+    if (i < 0 || i >= max
+        || !(spot_question_letter(texts[i]) || texts[i] == 0))
+        return 0;
+
+    while (i + n < max && spot_question_letter(texts[i + n]) && n < 20)
+        ++n;
+
+    if (n == 20) {
+        j = i + n;
+        --n;
+    } else if (i + n < max && texts[i + n] == 0)
+        j = i + n + 2;
+    else
+        j = i + n + 1;
+
+    if (j - 1 >= max)
+        return 0;
+
+    *start = i;
+    *len = n;
+    *answer = texts[j - 1];
+    *pos = j;
+    return 1;
+}
+
+
+int
+character_question_answer(const Character *character, const char *question,
+                          int *keyword_start, int *keyword_len)
+{
+    const char *texts = character->texts + 1;
+    int pos = 0, start, len, ans;
+    int answer = 0x100;
+
+    *keyword_start = 0;
+    *keyword_len = 0;
+
+    while (character_question_entry(character, &pos, &start, &len, &ans)) {
+        if (len == 0)
+            answer = ans;
+
+        if (!strncmp(texts + start, question, len)) {
+            answer = ans;
+            if (len > 0) {      /* len 0 is the default reply */
+                *keyword_start = start;
+                *keyword_len = len;
+            }
+            break;
+        }
+    }
+
+    return answer;
+}

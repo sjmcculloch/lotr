@@ -3224,11 +3224,10 @@ void
 dialog_question_key(int key)
 {
 
-    char *texts;
-    int answer, ans;
-    int i, j, len;
-    int matched = 0;
+    int answer;
+    int i, len;
 #ifdef WIZARD_MODE
+    int j;
     int reg;
 #endif
 
@@ -3246,43 +3245,15 @@ dialog_question_key(int key)
             }
 
             dialog_question_text[dialog_question_len] = 0;
-            answer = 0x100;
-            texts = dialog_questioned_character->texts + 1;
-            i = 0;
-            while (spot_question_letter(texts[i]) || texts[i] == 0) {
-
-                len = 0;
-                while (spot_question_letter(texts[i + len]) && len < 20)
-                    ++len;
-
-                if (len == 20) {
-                    j = i + len;
-                    --len;
-                } else {
-                    if (texts[i + len] == 0)
-                        j = i + len + 2;
-                    else
-                        j = i + len + 1;
-                }
-
-                ans = (Uint8)texts[j - 1];
-
-                if (len == 0)
-                    answer = ans;
-
-                if (!strncmp(texts + i, dialog_question_text, len)) {
-                    answer = ans;
-                    matched = len > 0;  /* len 0 is the default reply */
-                    break;
-                }
-
-                i = j;
-            }
+            answer = character_question_answer(dialog_questioned_character,
+                                               dialog_question_text, &i,
+                                               &len);
 
             /* a keyword matched: note it as the topic */
-            if (matched) {
+            if (len > 0) {
                 snprintf(dialog_talk_topic, sizeof(dialog_talk_topic),
-                         "%.*s", len, texts + i);
+                         "%.*s", len,
+                         dialog_questioned_character->texts + 1 + i);
                 dialog_talk_default_answer = 0;
             } else {
                 dialog_talk_topic[0] = 0;
