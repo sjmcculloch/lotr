@@ -100,8 +100,11 @@ at a data folder.
   draw list (`drawlist.c/.h`): header (map window, tile set id, map id,
   mode, fog colour, light mode, fade, palette-cycle step and groups from
   `map_get_cycles()`), TILE {id, x, y, cycle group} from
-  `map_draw_tile()` and SHAPE {id, frame drawn, rect, pixels} from
-  `shape_draw()` (Shape has `id`), plus copies of the map window after
+  `map_draw_tile()` and SHAPE {id, frame drawn, rect, pixels, character}
+  from `shape_draw()` (Shape has `id`; `character` is the `type_id` of
+  the character being drawn, set by `drawlist_set_character()` around
+  `character_draw()` in `map_display()`, else -1; combat enemies are
+  copies with ids >= 0x100 and keep the original's `type_id`), plus copies of the map window after
   the tiles ("base") and at the end ("picture"), and a mask of map
   pixels last written by anything unrecorded: graphics.c reports every
   screen write (`drawlist_note_*`), so spots, menus, scrolls and effects
@@ -115,7 +118,12 @@ at a data folder.
   through a target texture at the sharp prescale. Logical size never
   changes (mouse unaffected). Pack: `hd/` next to the exe or `$LOTR_HD`
   (`lotr_hd_directory()`): `tiles/<set>/<id>.png`, `<id>_<n>.png` (after
-  n palette rotations), `shapes/<id>_<frame>.png`; any size, scaled
+  n palette rotations), `shapes/<id>_<frame>.png`, and per character
+  `shapes/<character>/<id>_<frame>.png` (looked up first, then the shared
+  file, then the original pixels, per frame; folders indexed once into
+  a sparse list, e.g. `hd/shapes/160/5_2.png` is Frodo only; the hobbits
+  160 Frodo, 161 Sam, 162 Pippin, 163 Merry all use shapes 0-5; ids in
+  dumpart's census "Characters" section); any size, scaled
   linear; read with vendored `stb_image.h` (own unit `stb_image.c`).
   Tile set ids in Vol. I: 2, 10, 290, 314, 322. `tools/dumpart <dir>`
   dumps all tiles/shapes with those names plus a census (never inside

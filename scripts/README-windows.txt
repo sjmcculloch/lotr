@@ -107,10 +107,20 @@ folder called "hd" next to lotr.exe:
     hd\tiles\<set>\<id>_<n>.png  the same tile at step n of its water
                                  or fire animation (optional)
     hd\shapes\<id>_<frame>.png   one frame of a character or creature
+    hd\shapes\<character>\<id>_<frame>.png
+                                 the same, for one character only
 <set> is the tile set (2, 10, 290, 314 or 322), <id> the number of the
 tile or shape. Pictures can be any size (e.g. 128x128 for a tile) and
 are scaled to fit; tiles are darkened at night like the original. Any
-tile or shape without a file is drawn as the original. Water and fire
+tile or shape without a file is drawn as the original. A shape frame
+is looked up for each character first: hd\shapes\<character>\, then
+hd\shapes\, then the original. So the four hobbits, who all share
+shapes 0-5, can look different: hd\shapes\160\5_2.png is Frodo's own
+frame 2 of shape 5, while Sam (161), Pippin (162) and Merry (163) keep
+using hd\shapes\5_2.png (or the original). A character's folder may
+hold just some frames; the others come from hd\shapes\. Enemies in
+combat count as the character they are a copy of. Character numbers are
+listed in tools/dumpart's census (see below). Water and fire
 tiles only move if they have the numbered files <id>_0.png, <id>_1.png
 ...; with just <id>.png they stay still. A tile with both water and
 fire colours follows only one of them (water before fire).
