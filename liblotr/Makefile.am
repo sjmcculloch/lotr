@@ -58,6 +58,8 @@ liblotr_la_SOURCES = \
 	sounds_cd.h \
 	spot.c \
 	spot.h \
+	stb_image.c \
+	stb_image.h \
 	timing.c \
 	timing.h \
 	utils.c \
