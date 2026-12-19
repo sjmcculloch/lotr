@@ -192,7 +192,7 @@ drawlist_tile_cycle(int id)
 
 
 void
-drawlist_tile(int id, int x, int y)
+drawlist_tile(int id, int x, int y, int map_x, int map_y, int largetile)
 {
     DrawItem *item;
 
@@ -207,6 +207,9 @@ drawlist_tile(int id, int x, int y)
     item->pixels = NULL;
     item->alpha = -1;
     item->character = -1;
+    item->map_x = map_x;
+    item->map_y = map_y;
+    item->largetile = largetile;
 }
 
 
@@ -251,6 +254,7 @@ drawlist_shape(int id, int frame, int x, int y, int w, int h,
     item->pixels = pixels;
     item->alpha = alpha;
     item->character = character;
+    item->map_x = item->map_y = item->largetile = -1;
     in_item = 1;
 }
 

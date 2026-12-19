@@ -859,12 +859,14 @@ map_render_overview(Uint8 *out, int w, int h, int unexplored)
   draws tile
  */
 
+/* map_x, map_y: the tile's place on the map in tiles, largetile the
+   map cell's large tile (for the HD renderer's map-cell art); -1 none */
 static inline void
-map_draw_tile(int tile, int x, int y)
+map_draw_tile(int tile, int x, int y, int map_x, int map_y, int largetile)
 {
     int i, j;
 
-    drawlist_tile(tile, x, y);
+    drawlist_tile(tile, x, y, map_x, map_y, largetile);
 
     for (j = 0; j < 4; ++j)
         for (i = 0; i < 4; ++i)
@@ -875,14 +877,16 @@ map_draw_tile(int tile, int x, int y)
 
 
 /*
-  draws large tile
+  draws large tile: the one of map cell cx, cy
  */
 
 static inline void
-map_draw_largetile(int tile, int x, int y)
+map_draw_largetile(int cx, int cy, int x, int y)
 {
     int i, j;
     int tilesize = 4 * TILESIZE;
+    int desc = map_desc[cx][cy];
+    int tile = desc;
 
     if (tile >= LARGETILENUM)
       tile = 0;
@@ -890,7 +894,7 @@ map_draw_largetile(int tile, int x, int y)
     for (j = 0; j < 4; ++j)
         for (i = 0; i < 4; ++i)
             map_draw_tile(largetiles[tile][i][j], x + i * tilesize,
-                          y + j * tilesize);
+                          y + j * tilesize, 4 * cx + i, 4 * cy + j, desc);
 }
 
 
@@ -1060,7 +1064,7 @@ map_display(int x, int y)
         if (map_mode == MAP_NORMAL || map_mode == MAP_LIGHTED)
             for (j = starty; j < endy; ++j)
                 for (i = startx; i < endx; ++i)
-                    map_draw_largetile(map_desc[i][j],
+                    map_draw_largetile(i, j,
                                        i * largetilesize - (x -
                                                             (map_width +
                                                              1) / 2),
@@ -1076,7 +1080,8 @@ map_display(int x, int y)
             for (i = startx; i < endx; ++i)
                 map_draw_tile(building_desc[i][j],
                               i * largetilesize - (x - (map_width + 1) / 2),
-                              j * largetilesize - (y - (map_height + 1) / 2));
+                              j * largetilesize - (y - (map_height + 1) / 2),
+                              -1, -1, -1);
 #endif
 
 

@@ -56,6 +56,12 @@ typedef struct
     int character;              /* shape: character drawn (its type_id,
                                    so combat copies count as the
                                    original), -1 none or a tile */
+    int map_x, map_y;           /* tile: its place on the map in tiles
+                                   (0..4*MAP_WIDTH-1), the map cell being
+                                   map_x / 4, map_y / 4; -1 if not drawn
+                                   from the map (shapes, TTT buildings) */
+    int largetile;              /* tile: map_get_desc() of its cell when
+                                   drawn, else -1 */
 } DrawItem;
 
 typedef struct
@@ -108,8 +114,11 @@ extern void drawlist_begin(int tileset, int map_id, int mode, int fog,
 /* palette cycling groups active on this map */
 extern void drawlist_set_cycles(const DrawCycle *cycles, int n);
 
-/* a 32x32 tile; x, y relative to the map window */
-extern void drawlist_tile(int id, int x, int y);
+/* a 32x32 tile; x, y relative to the map window; map_x, map_y its
+   place on the map in tiles and largetile the large tile of that map
+   cell (-1, -1, -1 if it is not drawn from the map) */
+extern void drawlist_tile(int id, int x, int y, int map_x, int map_y,
+                          int largetile);
 
 /* the tiles (or dark / fog) are drawn */
 extern void drawlist_base(void);
