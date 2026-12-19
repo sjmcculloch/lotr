@@ -16,6 +16,8 @@
 #define STBI_NO_LINEAR
 #define STBI_NO_HDR
 #define STBI_FAILURE_USERMSG
+/* refuse huge images before decoding them */
+#define STBI_MAX_DIMENSIONS 4096
 #include "stb_image.h"
 
 #if defined(__GNUC__)

@@ -104,28 +104,36 @@ static int pixels_size = 0;
   pack files
 */
 
-/* "<a>.png" (b = -1) or "<a>_<b>.png", digits only; 0 if neither */
+/* digits without leading zeros ("0" itself is fine); NULL if none */
+static const char *
+hd_parse_number(const char *p, int *n)
+{
+    int digits = 0;
+
+    if (*p < '0' || *p > '9' || (p[0] == '0' && p[1] >= '0' && p[1] <= '9'))
+        return NULL;
+    for (*n = 0; *p >= '0' && *p <= '9'; ++p) {
+        if (++digits > 6)
+            return NULL;
+        *n = *n * 10 + (*p - '0');
+    }
+    return p;
+}
+
+
+/* "<a>.png" (b = -1) or "<a>_<b>.png", exactly as the loader writes the
+   name back (lower case ".png", no leading zeros); 0 if neither */
 static int
 hd_parse_name(const char *name, int *a, int *b)
 {
-    const char *p = name;
-    int n;
+    const char *p;
 
     *a = *b = -1;
-    if (*p < '0' || *p > '9')
+    if ((p = hd_parse_number(name, a)) == NULL)
         return 0;
-    for (n = 0; *p >= '0' && *p <= '9' && n < 100000; ++p)
-        n = n * 10 + (*p - '0');
-    *a = n;
-    if (*p == '_') {
-        ++p;
-        if (*p < '0' || *p > '9')
-            return 0;
-        for (n = 0; *p >= '0' && *p <= '9' && n < 100000; ++p)
-            n = n * 10 + (*p - '0');
-        *b = n;
-    }
-    return SDL_strcasecmp(p, ".png") == 0;
+    if (*p == '_' && (p = hd_parse_number(p + 1, b)) == NULL)
+        return 0;
+    return strcmp(p, ".png") == 0;
 }
 
 
@@ -380,7 +388,8 @@ hd_base(SDL_Renderer *renderer, const DrawList *list,
         const SDL_Color *palette)
 {
     int n = list->w * list->h;
-    int fresh = base_tex == NULL || base_w != list->w || base_h != list->h;
+    int fresh = base_tex == NULL || base_copy == NULL || base_w != list->w
+        || base_h != list->h;
     Uint32 *p;
     int i;
 
@@ -414,7 +423,8 @@ hd_over(SDL_Renderer *renderer, const DrawList *list, const Uint8 *screen,
 {
     int sw = list->screen_w, sh = list->screen_h;
     int mn = list->w * list->h;
-    int fresh = over_tex == NULL || over_w != sw || over_h != sh;
+    int fresh = over_tex == NULL || over_copy == NULL || over_w != sw
+        || over_h != sh;
     Uint32 *p;
     int x, y;
 
