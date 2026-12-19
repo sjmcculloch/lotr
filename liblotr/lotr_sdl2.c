@@ -65,6 +65,7 @@ static Uint32 *filter_pixels = NULL;
 static int hd_on = 0;
 static SDL_Texture *hd_texture = NULL;
 static int hd_texture_w, hd_texture_h;
+static int hd_failed_w = 0, hd_failed_h = 0;  /* target size that failed */
 
 /* CRT scanline overlay, built for one whole-number window scale */
 static SDL_Texture *scanline_texture = NULL;
@@ -540,6 +541,7 @@ lotr_poll_events(void)
                 if (hd_texture)
                     SDL_DestroyTexture(hd_texture);
                 hd_texture = NULL;
+                hd_failed_w = hd_failed_h = 0;
                 break;
 
                 /* SDL_QUIT event (window close) */
@@ -1126,9 +1128,9 @@ lotr_present_crt(SDL_Surface *frame)
 */
 
 /* whole numbers at or above the window pixels per game pixel, at most
-   SHARP_PRESCALE_MAX */
+   max (none if 0) */
 static void
-lotr_prescale(int *pkx, int *pky)
+lotr_prescale(int *pkx, int *pky, int max)
 {
     float sx, sy;
     int kx, ky;
@@ -1145,10 +1147,10 @@ lotr_prescale(int *pkx, int *pky)
         kx = 1;
     if (ky < 1)
         ky = 1;
-    if (kx > SHARP_PRESCALE_MAX)
-        kx = SHARP_PRESCALE_MAX;
-    if (ky > SHARP_PRESCALE_MAX)
-        ky = SHARP_PRESCALE_MAX;
+    if (max > 0 && kx > max)
+        kx = max;
+    if (max > 0 && ky > max)
+        ky = max;
     *pkx = kx;
     *pky = ky;
 }
@@ -1162,7 +1164,7 @@ lotr_present_sharp_scaled(SDL_Surface *frame)
     Uint32 *dst;
     int kx, ky, w, x, y, i;
 
-    lotr_prescale(&kx, &ky);
+    lotr_prescale(&kx, &ky, SHARP_PRESCALE_MAX);
     w = fb_w * kx;
     texture = lotr_filter_texture(w, fb_h * ky);
     if (texture == NULL)
@@ -1206,7 +1208,24 @@ lotr_present_hd(Uint8 *newscreen)
 
     if (!SDL_RenderTargetSupported(main_window_renderer))
         return 0;
-    lotr_prescale(&kx, &ky);
+
+    /* at least the window's resolution (no sharp-filter cap), as far as
+       the renderer's largest texture allows */
+    lotr_prescale(&kx, &ky, 0);
+    {
+        SDL_RendererInfo info;
+
+        if (SDL_GetRendererInfo(main_window_renderer, &info) == 0) {
+            if (info.max_texture_width > 0)
+                while (kx > 1 && fb_w * kx > info.max_texture_width)
+                    --kx;
+            if (info.max_texture_height > 0)
+                while (ky > 1 && fb_h * ky > info.max_texture_height)
+                    --ky;
+        }
+    }
+    if (fb_w * kx == hd_failed_w && fb_h * ky == hd_failed_h)
+        return 0;
     if (hd_texture != NULL
         && (hd_texture_w != fb_w * kx || hd_texture_h != fb_h * ky)) {
         SDL_DestroyTexture(hd_texture);
@@ -1217,11 +1236,19 @@ lotr_present_hd(Uint8 *newscreen)
                                        SDL_PIXELFORMAT_ARGB8888,
                                        SDL_TEXTUREACCESS_TARGET,
                                        fb_w * kx, fb_h * ky);
-        if (hd_texture == NULL)
+        if (hd_texture == NULL) {
+            /* remembered, so it is not tried again every frame */
+            fprintf(stderr, "lotr: hd: cannot draw at %dx%d: %s\n",
+                    fb_w * kx, fb_h * ky, SDL_GetError());
+            hd_failed_w = fb_w * kx;
+            hd_failed_h = fb_h * ky;
             return 0;
+        }
         SDL_SetTextureScaleMode(hd_texture, SDL_ScaleModeLinear);
         hd_texture_w = fb_w * kx;
         hd_texture_h = fb_h * ky;
+        fprintf(stderr, "lotr: hd: drawing at %dx%d\n", hd_texture_w,
+                hd_texture_h);
     }
 
     if (SDL_SetRenderTarget(main_window_renderer, hd_texture) != 0)
