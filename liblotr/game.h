@@ -54,9 +54,14 @@ extern int game_save_info(int n, int *map, int *leader_id, time_t *mtime);
 /* walk the party to the map spot under screen pixel x, y (mouse) */
 extern void game_walk_to(int x, int y);
 
-/* walk up to character id and talk to them (mouse); at once if they are
-   near enough already; 0 if they are not on the map (then nothing is
-   done) */
+/* walk up to character id, the one in slot slot of the map's character
+   list (map_character_slot_at), and talk to them (mouse): at once if they
+   are near enough already; if no way leads near enough, the party stays
+   and is told so. 0 if they are not there or in the party (then nothing
+   is done) */
+extern int game_walk_to_character_at(int id, int slot);
+
+/* the same for the place character id's x, y is */
 extern int game_walk_to_character(int id);
 
 /* stop walking to a clicked spot or character */

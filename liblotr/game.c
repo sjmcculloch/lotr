@@ -952,16 +952,28 @@ game_convert(int game_id)
   party stops the walk; holding the button down keeps following the
   pointer.
 
-  A click on someone (game_walk_to_character) walks toward their cell,
-  following them if they move, and talks to them once the walk is done
-  (gui_talk_to: as if chosen in TALK TO WHO). A script message on the way
-  only pauses it, unless the script also moved the party. If they still
-  are not near enough at the end: "You cannot reach <Name>."
+  A click on someone (game_walk_to_character_at) takes the shortest way to
+  a cell from which they can be talked to (game_talk_near: the test of
+  TALK TO WHO), following them if they move, and talks to them once the
+  walk is done (gui_talk_to: as if chosen in TALK TO WHO). If there is no
+  such way the party does not move: "You cannot reach <Name>." A script
+  message on the way only pauses the walk, unless the script also moved
+  the party.
+
+  The search covers WALK_MAX_SIDE cells square around start and goal; a
+  plan visits at most that many cells, and is made again only when the
+  way is blocked or the person walked to moves to another cell.
+
+  One character id can stand in several places of a map (generic people:
+  a "Hobbit" in each room); only the last one placed is at the
+  character's x, y, so the walk follows the one clicked by its slot in
+  the map's character list (map_character_slot_at, map_slot_position).
 */
 
-#define WALK_MARGIN 12          /* cells searched beyond start and goal */
 #define WALK_MAX_SIDE 160
 #define WALK_MAX_PATH (WALK_MAX_SIDE * WALK_MAX_SIDE)
+#define TALK_CLOSE 8            /* walk up to two cells from them ... */
+#define TALK_DETOUR 8           /* ... if that is at most 8 steps more */
 
 static int walk_active = 0;
 static int walk_follow = 0;     /* the button is still held */
@@ -970,6 +982,7 @@ static int walk_path[WALK_MAX_PATH];    /* directions */
 static int walk_path_len, walk_path_pos;
 static int walk_x, walk_y;      /* cell the party should be on */
 static int talk_target = -1;    /* walking to talk to this character */
+static int talk_slot = -1;      /* ... the one in this map character slot */
 static int talk_paused = 0;     /* a dialog interrupted that walk */
 
 
@@ -987,6 +1000,7 @@ game_walk_cancel(void)
 {
     game_walk_stop();
     talk_target = -1;
+    talk_slot = -1;
     talk_paused = 0;
 }
 
@@ -999,14 +1013,39 @@ game_talk_cancel(void)
 }
 
 
-/* path from the party to the goal, or as near it as possible */
+/* where the character walked to is (character x, y); 0 if gone */
+static int
+game_talk_position(int *x, int *y)
+{
+    return talk_target >= 0
+        && map_slot_position(talk_slot, talk_target, x, y);
+}
+
+
+/* could the leader, at character position lx, ly, talk to someone at
+   x, y? The test TALK TO WHO makes (map_npc_stay_near) */
+static int
+game_talk_near(int lx, int ly, int x, int y)
+{
+    return abs(lx - x) < MAP_NEAR_DISTANCE && abs(ly - y) < MAP_NEAR_DISTANCE;
+}
+
+
+/*
+  path from the party to the goal cell, or as near it as possible; when
+  walking to someone (talk_target), the shortest path to a cell from
+  which they can be talked to, or none; the way up close to them
+  (TALK_CLOSE) if it is not much longer. Returns 1 if there are steps to
+  take.
+*/
 static int
 game_walk_plan(void)
 {
     static int prev[WALK_MAX_PATH];     /* index of the cell we came from */
     static int queue[WALK_MAX_PATH];
+    static int steps[WALK_MAX_PATH];    /* from the start */
     int sx = leader->x / 4, sy = leader->y / 4;
-    int x0, y0, x1, y1, w, h;
+    int x0, y0, w, h, tx = 0, ty = 0, talk, px, py, limit = -1;
     int head = 0, tail = 0, best, bestd, d, i, c, n, x, y, dir;
     static const int dx[4] = { -1, 1, 0, 0 };
     static const int dy[4] = { 0, 0, -1, 1 };
@@ -1014,31 +1053,47 @@ game_walk_plan(void)
         CHARACTER_UP, CHARACTER_DOWN
     };
 
-    x0 = (sx < walk_goal_x ? sx : walk_goal_x) - WALK_MARGIN;
-    y0 = (sy < walk_goal_y ? sy : walk_goal_y) - WALK_MARGIN;
-    x1 = (sx > walk_goal_x ? sx : walk_goal_x) + WALK_MARGIN;
-    y1 = (sy > walk_goal_y ? sy : walk_goal_y) + WALK_MARGIN;
+    walk_path_len = walk_path_pos = 0;
+    walk_x = sx;
+    walk_y = sy;
+
+    talk = talk_target >= 0;
+    if (talk && !game_talk_position(&tx, &ty))
+        return 0;
+
+    /* a square of WALK_MAX_SIDE cells centred on start and goal */
+    if (abs(sx - walk_goal_x) >= WALK_MAX_SIDE - 8
+        || abs(sy - walk_goal_y) >= WALK_MAX_SIDE - 8)
+        return 0;
+    x0 = (sx + walk_goal_x) / 2 - WALK_MAX_SIDE / 2;
+    y0 = (sy + walk_goal_y) / 2 - WALK_MAX_SIDE / 2;
     if (x0 < 0)
         x0 = 0;
     if (y0 < 0)
         y0 = 0;
-    w = x1 - x0 + 1;
-    h = y1 - y0 + 1;
-    if (w > WALK_MAX_SIDE || h > WALK_MAX_SIDE)
-        return 0;
+    w = h = WALK_MAX_SIDE;
 
     for (i = 0; i < w * h; ++i)
         prev[i] = -2;           /* not reached */
 
     c = (sy - y0) * w + (sx - x0);
     prev[c] = -1;
+    steps[c] = 0;
     queue[tail++] = c;
     best = c;
-    bestd = abs(sx - walk_goal_x) + abs(sy - walk_goal_y);
+    /* talking: 2 until a cell in talk range is found, 1 until one close
+       to them, then 0 (steps of 4 move the leader by 4 in x or y,
+       whatever the start) */
+    if (talk)
+        bestd = game_talk_near(leader->x, leader->y, tx, ty) ? 0 : 2;
+    else
+        bestd = abs(sx - walk_goal_x) + abs(sy - walk_goal_y);
 
     while (head < tail && bestd > 0) {
         c = queue[head++];
-        for (i = 0; i < 4; ++i) {
+        if (limit >= 0 && steps[c] >= limit)
+            break;              /* close is too far round: in range will do */
+        for (i = 0; i < 4 && bestd > 0; ++i) {
             x = c % w + dx[i];
             y = c / w + dy[i];
             if (x < 0 || y < 0 || x >= w || y >= h)
@@ -1048,17 +1103,28 @@ game_walk_plan(void)
                 || !map_can_move_to(leader, x0 + x, y0 + y))
                 continue;
             prev[n] = c;
+            steps[n] = steps[c] + 1;
             queue[tail++] = n;
-            d = abs(x0 + x - walk_goal_x) + abs(y0 + y - walk_goal_y);
+            if (talk) {
+                px = leader->x + 4 * (x0 + x - sx);
+                py = leader->y + 4 * (y0 + y - sy);
+                d = !game_talk_near(px, py, tx, ty) ? 2
+                    : abs(px - tx) > TALK_CLOSE
+                    || abs(py - ty) > TALK_CLOSE;
+                if (d < 2 && limit < 0)
+                    limit = steps[n] + TALK_DETOUR;
+            } else
+                d = abs(x0 + x - walk_goal_x) + abs(y0 + y - walk_goal_y);
             if (d < bestd) {
                 bestd = d;
                 best = n;
             }
         }
     }
+    if (talk && bestd > 1)
+        return 0;               /* never near enough: do not walk */
 
     /* walk back from the best cell, then reverse */
-    walk_path_len = 0;
     for (c = best; prev[c] >= 0; c = prev[c]) {
         n = prev[c];
         for (dir = 0; dir < 4; ++dir)
@@ -1072,9 +1138,6 @@ game_walk_plan(void)
         walk_path[walk_path_len - 1 - i] = d;
     }
 
-    walk_path_pos = 0;
-    walk_x = sx;
-    walk_y = sy;
     return walk_path_len > 0;
 }
 
@@ -1098,6 +1161,7 @@ void
 game_walk_to(int sx, int sy)
 {
     talk_target = -1;           /* a new click: forget whom to talk to */
+    talk_slot = -1;
     talk_paused = 0;
     if (leader == NULL || combat_get_mode()
         || !game_walk_goal(sx, sy, &walk_goal_x, &walk_goal_y))
@@ -1140,9 +1204,9 @@ game_walk_step(int *left, int *right, int *up, int *down)
         return;
     }
 
-    /* walking to someone: their cell is the goal, wherever they go */
+    /* walking to someone: plan again whenever they change cells */
     if (talk_target >= 0) {
-        if (!map_character_position(talk_target, &gx, &gy)) {
+        if (!game_talk_position(&gx, &gy)) {
             game_walk_cancel();
             return;
         }
@@ -1165,7 +1229,7 @@ game_walk_step(int *left, int *right, int *up, int *down)
 
     /* someone stepped in the way: find another way, once */
     if (!map_can_move_to(leader, nx, ny)) {
-        if (!game_walk_plan() || walk_path_len == 0) {
+        if (!game_walk_plan()) {
             game_walk_stop();
             return;
         }
@@ -1188,47 +1252,57 @@ game_walk_step(int *left, int *right, int *up, int *down)
 
 
 
-/* is character id near enough to talk to? The test TALK TO WHO makes
-   (map_npc_stay_near), without its limit of ten names */
-static int
-game_talk_in_range(int id)
+/* "You cannot reach <Name>." */
+static void
+game_talk_unreachable(int id)
 {
-    int x, y;
+    char message[64];
 
-    if (leader == NULL || id == leader->id
-        || !map_character_position(id, &x, &y)
-        || game_in_party(character_get(id)))
-        return 0;
-    return abs(leader->x - x) < MAP_NEAR_DISTANCE
-        && abs(leader->y - y) < MAP_NEAR_DISTANCE;
+    snprintf(message, sizeof(message), "You cannot reach %s.",
+             character_get(id)->name);
+    gui_message(message, 1);
 }
 
 
 int
-game_walk_to_character(int id)
+game_walk_to_character_at(int id, int slot)
 {
     int x, y;
 
     game_walk_cancel();
     if (leader == NULL || combat_get_mode())
         return 1;               /* nothing to do, nor for a walk */
-    if (!map_character_position(id, &x, &y))
+    if (id == leader->id || !map_slot_position(slot, id, &x, &y)
+        || game_in_party(character_get(id)))
         return 0;
 
-    if (game_talk_in_range(id)) {
+    if (game_talk_near(leader->x, leader->y, x, y)) {
         gui_talk_to(id);
         return 1;
     }
 
     talk_target = id;
-    walk_x = leader->x / 4;     /* where the party is: see game_talk_arrival */
-    walk_y = leader->y / 4;
+    talk_slot = slot;
     walk_goal_x = x / 4;
     walk_goal_y = y / 4;
-    walk_active = 1;
     walk_follow = 0;
-    walk_path_len = walk_path_pos = 0;  /* planned at the next step */
+    if (!game_walk_plan()) {
+        /* no way to them: stay */
+        game_walk_cancel();
+        game_talk_unreachable(id);
+        return 1;
+    }
+    walk_active = 1;
     return 1;
+}
+
+
+int
+game_walk_to_character(int id)
+{
+    if (!character_exists(id))
+        return 0;
+    return game_walk_to_character_at(id, character_get(id)->map_id);
 }
 
 
@@ -1242,13 +1316,12 @@ static void
 game_talk_arrival(void)
 {
     int id = talk_target, x, y;
-    char message[64];
 
     if (id < 0 || walk_active || game_spot_running || leader == NULL
         || leader->action != CHARACTER_STAY || gui_mode())
         return;
 
-    if (!map_character_position(id, &x, &y)) {
+    if (!game_talk_position(&x, &y)) {
         game_walk_cancel();     /* they left */
         return;
     }
@@ -1260,7 +1333,7 @@ game_talk_arrival(void)
         return;
     }
 
-    if (game_talk_in_range(id)) {
+    if (game_talk_near(leader->x, leader->y, x, y)) {
         game_walk_cancel();
         gui_talk_to(id);
         return;
@@ -1269,10 +1342,9 @@ game_talk_arrival(void)
     if (talk_paused) {
         talk_paused = 0;
     } else if (x / 4 == walk_goal_x && y / 4 == walk_goal_y) {
+        /* the plan found no way (any more) */
         game_walk_cancel();
-        snprintf(message, sizeof(message), "You cannot reach %s.",
-                 character_get(id)->name);
-        gui_message(message, 1);
+        game_talk_unreachable(id);
         return;
     }
 

@@ -59,15 +59,23 @@ at a data folder.
   `map_can_move_to()` cells, walked by feeding `game_leader_movement()`
   the same direction wishes as the arrow keys (so spots fire). Keys, a
   dialog, a map change or being moved stop it. A click on a character
-  (`map_character_at()`: boxes `map_display()` records via
+  (`map_character_slot_at()`: boxes `map_display()` records via
   `shape_bounds_begin/end()`, front-most first, party ignored, 2 px
-  slack) goes to `game_walk_to_character()` instead (setting
-  `click_talk`): the goal is their cell and follows them; a dialog only
-  pauses it (`talk_paused`), any key in `gui_frame()` /
-  `game_talk_cancel()` drops it; `game_talk_arrival()` (after
-  `game_leader_movement()`, no script running, leader standing) calls
-  `gui_talk_to()` once within `map_npc_stay_near()` range, else "You
-  cannot reach <Name>.".
+  slack) goes to `game_walk_to_character_at(id, slot)` instead (setting
+  `click_talk`). The slot matters: generic people ("Hobbit") stand in
+  several `map_characters` entries under one id, and the character's
+  x/y (`map_character_position()`) is only the last one placed, so the
+  walk tracks the clicked entry (`map_slot_position()`). The BFS (160
+  cells square around party and goal) then ends at the first cell
+  within `MAP_NEAR_DISTANCE` (the `map_npc_stay_near()` / T test, walls
+  not considered), or at one within 2 cells of them if that is at most
+  8 steps longer; with no such cell the party does not move and gets
+  "You cannot reach <Name>." at once. It is planned again when they
+  change cells; a dialog only pauses it (`talk_paused`), any key in
+  `gui_frame()` / `game_talk_cancel()` drops it; `game_talk_arrival()`
+  (after `game_leader_movement()`, no script running, leader standing)
+  calls `gui_talk_to()` once in range, else gives the message. Plain
+  clicks still walk as near as they can.
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus

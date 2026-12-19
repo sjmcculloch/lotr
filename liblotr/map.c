@@ -760,6 +760,15 @@ map_screen_to_map(int sx, int sy, int *mx, int *my)
 int
 map_character_at(int sx, int sy)
 {
+    return map_character_slot_at(sx, sy, NULL);
+}
+
+
+/* the same, and which of the map's characters it is: one character (a
+   "Hobbit") can stand in several places at once */
+int
+map_character_slot_at(int sx, int sy, int *slot)
+{
     int mx, my, x, y, i, id, slack;
     const int *box;
     Character *character;
@@ -787,6 +796,8 @@ map_character_at(int sx, int sy)
                     return -1;  /* clicked on the party: walk */
                 continue;
             }
+            if (slot != NULL)
+                *slot = map_displayed_characters[5 * i + 4];
             return id;
         }
 
@@ -862,6 +873,18 @@ map_character_position(int id, int *x, int *y)
         return 0;
     *x = map_characters[character->map_id][MAP_CHAR_X];
     *y = map_characters[character->map_id][MAP_CHAR_Y];
+    return 1;
+}
+
+
+int
+map_slot_position(int slot, int id, int *x, int *y)
+{
+    if (id <= 0 || slot < 0 || slot >= map_characters_num
+        || map_characters[slot][MAP_CHAR_ID] != id)
+        return 0;
+    *x = map_characters[slot][MAP_CHAR_X];
+    *y = map_characters[slot][MAP_CHAR_Y];
     return 1;
 }
 

@@ -4315,10 +4315,12 @@ gui_mouse_key(void)
                 return hit;
             if (dialog_mode == DIALOG_NONE) {
                 if (hit < 0) {
-                    int id = gui_click_talk ? map_character_at(x, y) : -1;
+                    int slot = -1;
+                    int id = gui_click_talk
+                        ? map_character_slot_at(x, y, &slot) : -1;
 
                     /* not on the map after all: walk there */
-                    if (id < 0 || !game_walk_to_character(id))
+                    if (id < 0 || !game_walk_to_character_at(id, slot))
                         game_walk_to(x, y);
                 }
                 return 0;

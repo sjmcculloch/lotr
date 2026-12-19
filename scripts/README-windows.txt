@@ -65,8 +65,10 @@ Click on someone on the map and your party walks up to them and the
 conversation opens, as if you had pressed T, Talk and chosen them; if
 they are close enough already it opens at once. eXit then goes straight
 back to the map. If they move, the party follows; a message on the way
-only pauses the walk. Someone who cannot be reached, or has nothing to
-say, tells you so. Any key, an arrow or another click cancels the walk.
+only pauses the walk. If there is no way to them (a wall between, no
+door), the party stays where it is and you are told "You cannot reach"
+them; someone with nothing to say tells you so. Any key, an arrow or
+another click cancels the walk.
 Someone who would join your party right now (willing, and fewer than
 ten of you) gets a choice instead, titled with their name: 1. Talk opens
 the conversation, 2. Recruit takes them into the party exactly as T,

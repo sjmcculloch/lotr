@@ -281,6 +281,11 @@ extern int map_screen_to_map(int sx, int sy, int *mx, int *my);
    party, not in combat), -1 if it is nobody or a party member */
 extern int map_character_at(int sx, int sy);
 
+/* the same, and in *slot (if not NULL) which entry of the map's character
+   list was hit: generic people ("Hobbit") stand in several places under
+   one id, and only the last one placed is where the character's x, y say */
+extern int map_character_slot_at(int sx, int sy, int *slot);
+
 /* mouse hover: who is drawn under screen pixel sx, sy (party members
    too), -1 if no one; box: x, y, w, h of the sprite in screen pixels */
 extern int map_character_hover(int sx, int sy, int *box);
@@ -291,6 +296,10 @@ extern void map_view_area(int *x, int *y, int *w, int *h);
 /* position (as character x, y) of a character on the current map; 0 if
    the character is not on it */
 extern int map_character_position(int id, int *x, int *y);
+
+/* position of entry slot of the map's character list, if it still is
+   character id; 0 otherwise */
+extern int map_slot_position(int slot, int id, int *x, int *y);
 
 /* explored parts of the maps (kept in save games) */
 extern void map_explored_clear(void);
