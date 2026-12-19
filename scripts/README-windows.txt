@@ -83,8 +83,9 @@ widescreen and HD map.
                HD MAP below).
 Up/Down picks a line, Left/Right (or Enter) changes it; changes apply
 at once. They are kept in settings.txt next to lotr.exe, as are F8,
-F10, F11 and the Options menu's M (music) key. The music volume set here overrides the "volume"
-line in cd\music\music.txt. Delete settings.txt to go back to defaults.
+F10, F11 and the Options menu's M (music) key. The music volume set
+here overrides the "volume" line in cd\music\music.txt. Delete
+settings.txt to go back to defaults.
 
 DISPLAY
 -------
@@ -99,9 +100,9 @@ HD MAP
 F8 (or "HD map" in the settings) switches HD on and off. In HD the map
 tiles and characters are drawn at your screen's full resolution instead
 of being enlarged from the 320x200 picture; menus, scrolls and text are
-drawn as before. On its own it looks exactly like the sharp filter: it
-only makes a difference with replacement art in a folder called "hd"
-next to lotr.exe:
+drawn as before. On its own (with the sharp filter) it looks exactly
+like HD off: it only makes a difference with replacement art in a
+folder called "hd" next to lotr.exe:
     hd\tiles\<set>\<id>.png      a 32x32 map tile
     hd\tiles\<set>\<id>_<n>.png  the same tile at step n of its water
                                  or fire animation (optional)
@@ -109,10 +110,15 @@ next to lotr.exe:
 <set> is the tile set (2, 10, 290, 314 or 322), <id> the number of the
 tile or shape. Pictures can be any size (e.g. 128x128 for a tile) and
 are scaled to fit; tiles are darkened at night like the original. Any
-tile or shape without a file is drawn as the original. lotr.log notes
-how many files were found for each tile set. Pressing F8 twice reads
-the folder again. In HD the smooth filter is not used (sharp is); CRT
-keeps its scanlines. The window title shows "HD" while it is on.
+tile or shape without a file is drawn as the original. Water and fire
+tiles only move if they have the numbered files <id>_0.png, <id>_1.png
+...; with just <id>.png they stay still. A tile with both water and
+fire colours follows only one of them (water before fire).
+File names must be exactly as shown: lower-case ".png", no leading
+zeros, at most 4096 pixels wide or high. lotr.log notes how many files
+were found for each tile set. Pressing F8 twice reads the folder again. In HD the smooth filter is shown as sharp; CRT keeps
+its scanlines and looks very nearly, not exactly, the same. The window
+title shows "HD" while it is on.
 (For artists: tools/dumpart in the source code writes every tile and
 shape out as a PNG with these names. It is a developer tool and needs
 the source and the game data; it is not part of this package.)

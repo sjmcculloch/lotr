@@ -119,7 +119,19 @@ at a data folder.
   linear; read with vendored `stb_image.h` (own unit `stb_image.c`).
   Tile set ids in Vol. I: 2, 10, 290, 314, 322. `tools/dumpart <dir>`
   dumps all tiles/shapes with those names plus a census (never inside
-  the repo). With no pack, HD equals sharp pixel for pixel.
+  the repo). With no pack and the sharp filter, HD equals HD off pixel
+  for pixel; the smooth filter is shown as sharp in HD, and CRT in HD is
+  close but not identical (brightness added after scaling, sharper on
+  big windows). Pack names must round-trip exactly (`7.png`, not
+  `007.png` or `7.PNG`); PNGs over 4096 px are refused
+  (`STBI_MAX_DIMENSIONS`). A tile with cycling colours and only
+  `<id>.png` is drawn static; `<id>_<n>.png` frames animate it; a tile
+  using two cycle groups follows only the first (water, underground
+  water, lava, fire). The 4:3 / CRT target is the window's resolution
+  rounded up to whole multiples (no sharp-filter cap), limited only by
+  the renderer's max texture size; `lotr: hd: drawing at WxH` is logged.
+  The settings screen's HD/Display/Fullscreen rows are not redrawn when
+  F8/F10/F11 is pressed while it is open (until the next key there).
 - **Journal:** `journal.c` records paragraphs (by number, text read from
   para.dat when shown; `gui_paragraph_plain()` copes with
   `gui_paragraph_scroll()` zeroing line ends), conversations (speaker,
