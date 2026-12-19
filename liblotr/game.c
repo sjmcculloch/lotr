@@ -962,7 +962,8 @@ game_convert(int game_id)
 
   The search covers WALK_MAX_SIDE cells square around start and goal; a
   plan visits at most that many cells, and is made again only when the
-  way is blocked or the person walked to moves to another cell.
+  way is blocked or the person walked to moves to another cell. Plans
+  start from the cell the leader stands in once the step under way ends.
 
   One character id can stand in several places of a map (generic people:
   a "Hobbit" in each room); only the last one placed is at the
@@ -1031,12 +1032,37 @@ game_talk_near(int lx, int ly, int x, int y)
 }
 
 
+/* where the leader stands, or will stand once the step under way ends
+   (a step takes two frames; the cell is x / 4 only when standing) */
+static void
+game_leader_stand(int *x, int *y)
+{
+    *x = leader->x;
+    *y = leader->y;
+    switch (leader->action) {
+        case CHARACTER_LEFT:
+            *x = (*x + 3) / 4 * 4 - 4;
+            break;
+        case CHARACTER_RIGHT:
+            *x = *x / 4 * 4 + 4;
+            break;
+        case CHARACTER_UP:
+            *y = (*y + 3) / 4 * 4 - 4;
+            break;
+        case CHARACTER_DOWN:
+            *y = *y / 4 * 4 + 4;
+            break;
+    }
+}
+
+
 /*
   path from the party to the goal cell, or as near it as possible; when
   walking to someone (talk_target), the shortest path to a cell from
   which they can be talked to, or none; the way up close to them
-  (TALK_CLOSE) if it is not much longer. Returns 1 if there are steps to
-  take.
+  (TALK_CLOSE) if it is not much longer. Plans from where the leader
+  stands once the step under way (if any) ends. Returns 1 if there are
+  steps to take.
 */
 static int
 game_walk_plan(void)
@@ -1044,7 +1070,7 @@ game_walk_plan(void)
     static int prev[WALK_MAX_PATH];     /* index of the cell we came from */
     static int queue[WALK_MAX_PATH];
     static int steps[WALK_MAX_PATH];    /* from the start */
-    int sx = leader->x / 4, sy = leader->y / 4;
+    int lx, ly, sx, sy;
     int x0, y0, w, h, tx = 0, ty = 0, talk, px, py, limit = -1;
     int head = 0, tail = 0, best, bestd, d, i, c, n, x, y, dir;
     static const int dx[4] = { -1, 1, 0, 0 };
@@ -1053,6 +1079,9 @@ game_walk_plan(void)
         CHARACTER_UP, CHARACTER_DOWN
     };
 
+    game_leader_stand(&lx, &ly);
+    sx = lx / 4;
+    sy = ly / 4;
     walk_path_len = walk_path_pos = 0;
     walk_x = sx;
     walk_y = sy;
@@ -1082,10 +1111,9 @@ game_walk_plan(void)
     queue[tail++] = c;
     best = c;
     /* talking: 2 until a cell in talk range is found, 1 until one close
-       to them, then 0 (steps of 4 move the leader by 4 in x or y,
-       whatever the start) */
+       to them, then 0 */
     if (talk)
-        bestd = game_talk_near(leader->x, leader->y, tx, ty) ? 0 : 2;
+        bestd = game_talk_near(lx, ly, tx, ty) ? 0 : 2;
     else
         bestd = abs(sx - walk_goal_x) + abs(sy - walk_goal_y);
 
@@ -1106,8 +1134,9 @@ game_walk_plan(void)
             steps[n] = steps[c] + 1;
             queue[tail++] = n;
             if (talk) {
-                px = leader->x + 4 * (x0 + x - sx);
-                py = leader->y + 4 * (y0 + y - sy);
+                /* each step moves the leader by 4 */
+                px = lx + 4 * (x0 + x - sx);
+                py = ly + 4 * (y0 + y - sy);
                 d = !game_talk_near(px, py, tx, ty) ? 2
                     : abs(px - tx) > TALK_CLOSE
                     || abs(py - ty) > TALK_CLOSE;
@@ -1267,7 +1296,7 @@ game_talk_unreachable(int id)
 int
 game_walk_to_character_at(int id, int slot)
 {
-    int x, y;
+    int x, y, lx, ly;
 
     game_walk_cancel();
     if (leader == NULL || combat_get_mode())
@@ -1286,6 +1315,13 @@ game_walk_to_character_at(int id, int slot)
     walk_goal_x = x / 4;
     walk_goal_y = y / 4;
     walk_follow = 0;
+    game_leader_stand(&lx, &ly);
+    if (game_talk_near(lx, ly, x, y)) {
+        /* in range once the step under way ends: game_talk_arrival */
+        walk_x = lx / 4;
+        walk_y = ly / 4;
+        return 1;
+    }
     if (!game_walk_plan()) {
         /* no way to them: stay */
         game_walk_cancel();
