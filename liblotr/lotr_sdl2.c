@@ -723,6 +723,10 @@ lotr_mouse_pointer(int shape)
         lotr_cursor_arrow = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
     cursor = shape == LOTR_POINTER_HAND ? lotr_cursor_hand
         : lotr_cursor_arrow;
+    /* never leave the hand up for want of an arrow; SDL owns the
+       default cursor, so it is not kept in lotr_cursor_arrow */
+    if (cursor == NULL && shape == LOTR_POINTER_ARROW)
+        cursor = SDL_GetDefaultCursor();
     if (cursor == NULL)
         return;                 /* no such pointer here: keep what is shown */
     SDL_SetCursor(cursor);
@@ -808,6 +812,9 @@ lotr_apply_view(void)
     SDL_RenderSetIntegerScale(main_window_renderer,
                               aspect_43 ? SDL_FALSE : SDL_TRUE);
     scanline_scale = 0;
+    /* the pointer is kept in logical coordinates, which a new logical
+       size makes stale: it points at nothing until it moves again */
+    lotr_pointer_valid = 0;
 }
 
 
