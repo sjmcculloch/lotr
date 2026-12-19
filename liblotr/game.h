@@ -54,8 +54,15 @@ extern int game_save_info(int n, int *map, int *leader_id, time_t *mtime);
 /* walk the party to the map spot under screen pixel x, y (mouse) */
 extern void game_walk_to(int x, int y);
 
-/* stop walking to a clicked spot */
+/* walk up to character id and talk to them (mouse); at once if they are
+   near enough already */
+extern void game_walk_to_character(int id);
+
+/* stop walking to a clicked spot or character */
 extern void game_walk_cancel(void);
+
+/* forget the character being walked to, and stop if walking to them */
+extern void game_talk_cancel(void);
 
 /* is the game in a state that can be saved (no script, combat) */
 extern int game_can_save(void);

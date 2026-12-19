@@ -753,6 +753,10 @@ main_menu_show(void)
    back to the map instead of to TALK TO WHO */
 static int talk_direct = 0;
 
+/* a click on someone on the map walks up to them and talks (setting
+   click_talk) */
+int gui_click_talk = 1;
+
 void
 quit_menu()
 {
@@ -4045,8 +4049,14 @@ gui_mouse_key(void)
             if (hit > 0)
                 return hit;
             if (dialog_mode == DIALOG_NONE) {
-                if (hit < 0)
-                    game_walk_to(x, y);
+                if (hit < 0) {
+                    int id = gui_click_talk ? map_character_at(x, y) : -1;
+
+                    if (id >= 0)
+                        game_walk_to_character(id);
+                    else
+                        game_walk_to(x, y);
+                }
                 return 0;
             }
             /* reading: a click anywhere goes on */
@@ -4173,6 +4183,9 @@ gui_frame(void)
         return dialog_mode;
 
     if (dialog_mode == DIALOG_NONE) {
+
+        /* any key stops walking up to someone to talk */
+        game_talk_cancel();
 
         if (lotr_key_esc()) {
 #ifdef DEMO

@@ -946,6 +946,12 @@ game_convert(int game_id)
   close as it can. Keys, a dialog, a script or anything that moves the
   party stops the walk; holding the button down keeps following the
   pointer.
+
+  A click on someone (game_walk_to_character) walks toward their cell,
+  following them if they move, and talks to them once the walk is done
+  (gui_talk_to: as if chosen in TALK TO WHO). A script message on the way
+  only pauses it. If they still are not near enough at the end: "You
+  cannot reach <Name>."
 */
 
 #define WALK_MARGIN 12          /* cells searched beyond start and goal */
@@ -958,13 +964,34 @@ static int walk_goal_x, walk_goal_y;
 static int walk_path[WALK_MAX_PATH];    /* directions */
 static int walk_path_len, walk_path_pos;
 static int walk_x, walk_y;      /* cell the party should be on */
+static int talk_target = -1;    /* walking to talk to this character */
+static int talk_paused = 0;     /* a dialog interrupted that walk */
+static int talk_paused_x, talk_paused_y;        /* where it did */
+
+
+/* stop walking, but remember whom to talk to */
+static void
+game_walk_stop(void)
+{
+    walk_active = 0;
+    walk_follow = 0;
+}
 
 
 void
 game_walk_cancel(void)
 {
-    walk_active = 0;
-    walk_follow = 0;
+    game_walk_stop();
+    talk_target = -1;
+    talk_paused = 0;
+}
+
+
+void
+game_talk_cancel(void)
+{
+    if (talk_target >= 0)
+        game_walk_cancel();
 }
 
 
@@ -1066,6 +1093,8 @@ game_walk_goal(int sx, int sy, int *gx, int *gy)
 void
 game_walk_to(int sx, int sy)
 {
+    talk_target = -1;           /* a new click: forget whom to talk to */
+    talk_paused = 0;
     if (leader == NULL || combat_get_mode()
         || !game_walk_goal(sx, sy, &walk_goal_x, &walk_goal_y))
         return;
@@ -1106,9 +1135,22 @@ game_walk_step(int *left, int *right, int *up, int *down)
         return;
     }
 
+    /* walking to someone: their cell is the goal, wherever they go */
+    if (talk_target >= 0) {
+        if (!map_character_position(talk_target, &gx, &gy)) {
+            game_walk_cancel();
+            return;
+        }
+        if (gx / 4 != walk_goal_x || gy / 4 != walk_goal_y) {
+            walk_goal_x = gx / 4;
+            walk_goal_y = gy / 4;
+            walk_path_len = walk_path_pos = 0;
+        }
+    }
+
     if (walk_path_pos >= walk_path_len && !game_walk_plan()) {
         if (!walk_follow)
-            game_walk_cancel();
+            game_walk_stop();
         return;
     }
 
@@ -1119,7 +1161,7 @@ game_walk_step(int *left, int *right, int *up, int *down)
     /* someone stepped in the way: find another way, once */
     if (!map_can_move_to(leader, nx, ny)) {
         if (!game_walk_plan() || walk_path_len == 0) {
-            game_walk_cancel();
+            game_walk_stop();
             return;
         }
         dir = walk_path[0];
@@ -1139,6 +1181,94 @@ game_walk_step(int *left, int *right, int *up, int *down)
         walk_active = 0;        /* this is the last step */
 }
 
+
+
+/* is character id near enough to talk to, as TALK TO WHO sees it? */
+static int
+game_talk_in_range(int id)
+{
+    int codes[10], n, i;
+
+    n = map_npc_stay_near(leader, codes, 0);
+    for (i = 0; i < n; ++i)
+        if (codes[i] == id)
+            return 1;
+    return 0;
+}
+
+
+void
+game_walk_to_character(int id)
+{
+    int x, y;
+
+    game_walk_cancel();
+    if (leader == NULL || combat_get_mode()
+        || !map_character_position(id, &x, &y))
+        return;
+
+    if (game_talk_in_range(id)) {
+        gui_talk_to(id);
+        return;
+    }
+
+    talk_target = id;
+    walk_goal_x = x / 4;
+    walk_goal_y = y / 4;
+    walk_active = 1;
+    walk_follow = 0;
+    walk_path_len = walk_path_pos = 0;  /* planned at the next step */
+}
+
+
+/*
+  walking to someone, once no script runs and the party stands still:
+  talk when the walk is done (or was interrupted) near enough, go on after
+  an interruption, and give up if they cannot be reached
+*/
+
+static void
+game_talk_arrival(void)
+{
+    int id = talk_target, x, y;
+    char message[64];
+
+    if (id < 0 || walk_active || game_spot_running || leader == NULL
+        || leader->action != CHARACTER_STAY)
+        return;
+
+    if (!map_character_position(id, &x, &y)) {
+        game_walk_cancel();     /* they left */
+        return;
+    }
+
+    if (game_talk_in_range(id)) {
+        game_walk_cancel();
+        gui_talk_to(id);
+        return;
+    }
+
+    if (talk_paused) {
+        talk_paused = 0;
+        if (leader->x / 4 != talk_paused_x || leader->y / 4 != talk_paused_y) {
+            game_walk_cancel(); /* the script moved the party */
+            return;
+        }
+    } else if (x / 4 == walk_goal_x && y / 4 == walk_goal_y) {
+        game_walk_cancel();
+        snprintf(message, sizeof(message), "You cannot reach %s.",
+                 character_get(id)->name);
+        gui_message(message, 1);
+        return;
+    }
+
+    /* paused, or they moved after the walk ended: walk on */
+    walk_goal_x = x / 4;
+    walk_goal_y = y / 4;
+    walk_active = 1;
+    walk_follow = 0;
+    walk_path_len = walk_path_pos = 0;
+}
 
 
 /*
@@ -1380,11 +1510,22 @@ void
 game_next_frame(void)
 {
 
+    if (combat_get_mode())
+        game_talk_cancel();
+
     if (combat_frame())
         goto end_next_frame;
 
     if (gui_frame()) {
-        game_walk_cancel();
+        /* a dialog stops a walk; one to talk to someone only pauses */
+        if (talk_target >= 0 && (walk_active || talk_paused)) {
+            if (!talk_paused && leader != NULL) {
+                talk_paused_x = leader->x / 4;
+                talk_paused_y = leader->y / 4;
+            }
+            talk_paused = 1;
+        }
+        game_walk_stop();
         goto end_next_frame;
     }
 
@@ -1482,6 +1623,8 @@ exit_found:
             game_leader_movement();
             game_follow_leader();
         }
+
+        game_talk_arrival();
 
     } else {                    /* if( !game_spot_running  ) */
 
