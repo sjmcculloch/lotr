@@ -748,6 +748,62 @@ csv_row(const char *type, const char *id, const char *attr,
     fputc('\n', csv);
 }
 
+/*
+  characters: id (the folder name for per-character HD art,
+  hd/shapes/<id>/), name and the shapes they are drawn with
+*/
+static void
+census_characters(FILE *t)
+{
+    char id[32], name[64];
+    int i, j, n = 0;
+
+    fprintf(t, "\nCharacters\n----------\n"
+            "  Per-character HD art goes in hd/shapes/<id>/<shape>_<frame>.png"
+            "\n  (looked up before the shared hd/shapes/<shape>_<frame>.png)."
+            "\n  Body shapes are 6*shape_id .. +5 (+6..11 for the composite "
+            "Balrog);\n  riders also use horse shapes 6*horse .. +11. "
+            "Combat enemies are copies\n  of these and use the same id. "
+            "Weapon shapes in combat are not listed.\n\n");
+    fprintf(t, "   id  name              shape_id  body shapes  horse "
+            "shapes\n");
+    for (i = 0; i < CHARACTERS_NUM; ++i) {
+        Character *c;
+        char *p;
+
+        if (!character_exists(i))
+            continue;
+        c = character_get(i);
+        xsnprintf(name, sizeof(name), "%s", c->name);
+        for (p = name; *p; ++p)
+            if (*p == '"' || *p == ',' || (unsigned char)*p < ' ')
+                *p = ' ';
+        ++n;
+        fprintf(t, "  %3d  %-16s  ", i, name);
+        xsnprintf(id, sizeof(id), "%d", i);
+        csv_row("character", id, "name", "\"%s\"", name);
+        if (c->shape_id == 0xff) {
+            fprintf(t, "   -      -");
+            csv_row("character", id, "shape_id", "none");
+        } else {
+            int last = 6 * c->shape_id + (c->composite_shape ? 11 : 5);
+            fprintf(t, "%6d    %3d-%-3d", c->shape_id, 6 * c->shape_id, last);
+            csv_row("character", id, "shape_id", "%d", c->shape_id);
+            for (j = 6 * c->shape_id; j <= last; ++j)
+                csv_row("character", id, "shape", "%d", j);
+        }
+        if (c->horse_shape_id != 0xff) {
+            fprintf(t, "     %3d-%-3d", 6 * c->horse_shape_id,
+                    6 * c->horse_shape_id + 11);
+            csv_row("character", id, "horse_shape_id", "%d",
+                    c->horse_shape_id);
+        }
+        fputc('\n', t);
+    }
+    fprintf(t, "  %d characters\n", n);
+}
+
+
 static void
 write_census(void)
 {
@@ -948,6 +1004,8 @@ write_census(void)
         csv_row("shape", id, "outline_pixels", "%d", s->outline);
         csv_row("shape", id, "foreign_pixels", "%d", s->foreign);
     }
+
+    census_characters(t);
 
     fprintf(t, "\nPer-map shapes: what is and is not covered\n"
             "------------------------------------------\n"
