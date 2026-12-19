@@ -1333,15 +1333,6 @@ game_walk_to_character_at(int id, int slot)
 }
 
 
-int
-game_walk_to_character(int id)
-{
-    if (!character_exists(id))
-        return 0;
-    return game_walk_to_character_at(id, character_get(id)->map_id);
-}
-
-
 /*
   walking to someone, once no script runs and the party stands still:
   talk when the walk is done (or was interrupted) near enough, go on after

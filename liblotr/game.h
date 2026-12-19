@@ -61,9 +61,6 @@ extern void game_walk_to(int x, int y);
    is done) */
 extern int game_walk_to_character_at(int id, int slot);
 
-/* the same for the place character id's x, y is */
-extern int game_walk_to_character(int id);
-
 /* stop walking to a clicked spot or character */
 extern void game_walk_cancel(void);
 
