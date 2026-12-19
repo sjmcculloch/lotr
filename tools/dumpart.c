@@ -32,6 +32,16 @@
     tiles/<set>/<id>.png    32x32 tiles (4x4 basic tiles)
     large/<set>/<id>.png    128x128 large tiles (4x4 tiles)
     shapes/<id>_<frame>.png character shape frames, transparent 0x9e
+    maps/<map>.txt          the map's layout in tiles: a line
+                            "<map> <set> <width> <height>" (256 256),
+                            then one line of tile ids per tile row, as
+                            the engine draws them
+    maps/<map>_cells.txt    the same in map cells (large tiles): a line
+                            "<map> <set> <width> <height>" (64 64), then
+                            one line of large tile ids per row, as
+                            map_get_desc() gives them: the <large> in
+                            HD map-cell art names (hd/maps/<map>/
+                            <cx>_<cy>_<large>.png)
     census.txt, census.csv
 
   <set> is map_get_tileset_id(): the map's graphics entry in game_maps,
@@ -587,6 +597,41 @@ census_map(MapInfo *m, TileSet *s)
     }
 }
 
+/* maps/<map>.txt and maps/<map>_cells.txt: the current map's layout */
+static int maps_written;
+
+static void
+dump_map_layout(int map, int set)
+{
+    char path[PATH_MAX + 64];
+    FILE *f;
+    int x, y;
+
+    xsnprintf(path, sizeof(path), "%s/maps/%d.txt", outdir, map);
+    if ((f = fopen(path, "w")) == NULL)
+        die("can not write %s", path);
+    fprintf(f, "%d %d %d %d\n", map, set, 4 * MAP_WIDTH, 4 * MAP_HEIGHT);
+    for (y = 0; y < 4 * MAP_HEIGHT; ++y)
+        for (x = 0; x < 4 * MAP_WIDTH; ++x)
+            fprintf(f, "%d%c", map_get_largetile_part(clamp_large(
+                        map_get_desc(x / 4, y / 4)), x % 4, y % 4),
+                    x == 4 * MAP_WIDTH - 1 ? '\n' : ' ');
+    if (fclose(f))
+        die("can not write %s", path);
+
+    xsnprintf(path, sizeof(path), "%s/maps/%d_cells.txt", outdir, map);
+    if ((f = fopen(path, "w")) == NULL)
+        die("can not write %s", path);
+    fprintf(f, "%d %d %d %d\n", map, set, MAP_WIDTH, MAP_HEIGHT);
+    for (y = 0; y < MAP_HEIGHT; ++y)
+        for (x = 0; x < MAP_WIDTH; ++x)
+            fprintf(f, "%d%c", map_get_desc(x, y),
+                    x == MAP_WIDTH - 1 ? '\n' : ' ');
+    if (fclose(f))
+        die("can not write %s", path);
+    maps_written++;
+}
+
 /* cycle groups map_animate_frame() runs on a map */
 static int
 map_cycles(int map)
@@ -1041,6 +1086,12 @@ main(int argc, char **argv)
     resolve_path(argv[1], outdir);
     check_outdir(outdir);
     mkdir_p(outdir);
+    {
+        char maps_dir[PATH_MAX + 8];
+
+        xsnprintf(maps_dir, sizeof(maps_dir), "%s/maps", outdir);
+        mkdir_p(maps_dir);
+    }
 
     setenv("SDL_VIDEODRIVER", "dummy", 0);
     setenv("SDL_RENDER_DRIVER", "software", 0);
@@ -1086,6 +1137,7 @@ main(int argc, char **argv)
         s->cyc_active |= map_cycles(i);
         census_map(m, s);
         census_map_shapes(m);
+        dump_map_layout(i, sid);
     }
 
     dump_shapes();
@@ -1095,5 +1147,7 @@ main(int argc, char **argv)
            "%d tile sets, %d maps\nto %s (see census.txt)\n",
            files_written[0], files_written[1], files_written[2],
            files_written[3], nsets, nmaps, outdir);
+    printf("wrote the layouts of %d maps to %s/maps\n", maps_written,
+           outdir);
     return 0;
 }
