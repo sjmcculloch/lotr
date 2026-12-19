@@ -69,6 +69,24 @@ static Uint8 shape_files[HD_SHAPES];
 static Uint8 shape_tried[HD_SHAPES];
 static SDL_Texture *shape_tex[HD_SHAPES][HD_FRAMES];
 
+/* pack shapes for one character: hd/shapes/<character>/<id>_<frame>.png;
+   sparse, a list of the files each character folder has */
+#define HD_CHARACTERS 1024      /* character ids (Vol. I has 240) */
+typedef struct
+{
+    int shape, frame;
+    int tried;
+    SDL_Texture *texture;
+} CharFile;
+typedef struct
+{
+    int n, size;
+    CharFile *files;
+} CharDir;
+static CharDir *char_dirs = NULL;
+static int nchar_dirs = 0;
+static short char_dir_of[HD_CHARACTERS];        /* 1 + index, 0 none */
+
 /* original shape frames through the palette, rebuilt when a colour they
    use changes */
 typedef struct
@@ -179,13 +197,56 @@ hd_index_tiles(int set)
 }
 
 
+/* list a character folder; the number of usable files */
+static int
+hd_index_character(const char *dir, int c)
+{
+    DIR *d;
+    struct dirent *e;
+    CharDir *cd;
+    int a, b;
+
+    if ((d = opendir(dir)) == NULL)
+        return 0;               /* not a folder */
+    if (char_dirs == NULL) {
+        char_dirs = calloc(HD_CHARACTERS, sizeof(CharDir));
+        if (char_dirs == NULL) {
+            closedir(d);
+            return 0;
+        }
+    }
+    cd = &char_dirs[nchar_dirs++];
+    char_dir_of[c] = (short)nchar_dirs;
+    while ((e = readdir(d)) != NULL)
+        if (hd_parse_name(e->d_name, &a, &b) && a < HD_SHAPES && b >= 0
+            && b < HD_FRAMES) {
+            if (cd->n == cd->size) {
+                int size = cd->size ? 2 * cd->size : 16;
+                CharFile *f = realloc(cd->files, size * sizeof(CharFile));
+                if (f == NULL)
+                    break;
+                cd->files = f;
+                cd->size = size;
+            }
+            cd->files[cd->n].shape = a;
+            cd->files[cd->n].frame = b;
+            cd->files[cd->n].tried = 0;
+            cd->files[cd->n].texture = NULL;
+            cd->n++;
+        }
+    closedir(d);
+    return cd->n;
+}
+
+
 static void
 hd_index_shapes(void)
 {
-    char dir[1100];
+    char dir[1100], sub[1400];
     DIR *d;
     struct dirent *e;
-    int a, b, count = 0;
+    int a, b, count = 0, folders = 0, chfiles = 0;
+    const char *end;
 
     shapes_indexed = 1;
     memset(shape_files, 0, sizeof(shape_files));
@@ -197,10 +258,20 @@ hd_index_shapes(void)
                 && b < HD_FRAMES) {
                 shape_files[a] |= 1 << b;
                 ++count;
+            } else if ((end = hd_parse_number(e->d_name, &a)) != NULL
+                       && *end == 0 && a < HD_CHARACTERS
+                       && !char_dir_of[a]) {
+                snprintf(sub, sizeof(sub), "%s/%s", dir, e->d_name);
+                b = hd_index_character(sub, a);
+                if (char_dir_of[a]) {
+                    ++folders;
+                    chfiles += b;
+                }
             }
         closedir(d);
     }
-    fprintf(stderr, "lotr: hd: shapes: %d pack files in %s\n", count, dir);
+    fprintf(stderr, "lotr: hd: shapes: %d pack files in %s, %d character "
+            "folders with %d files\n", count, dir, folders, chfiles);
 }
 
 
@@ -253,6 +324,31 @@ hd_tile(SDL_Renderer *renderer, int id, int f)
         tile_tex[id][f] = hd_load(renderer, path);
     }
     return tile_tex[id][f];
+}
+
+
+/* pack texture of a shape frame for character c, or NULL */
+static SDL_Texture *
+hd_char_shape(SDL_Renderer *renderer, int c, int id, int frame)
+{
+    char path[1200];
+    CharDir *cd;
+    int i;
+
+    if (c < 0 || c >= HD_CHARACTERS || !char_dir_of[c])
+        return NULL;
+    cd = &char_dirs[char_dir_of[c] - 1];
+    for (i = 0; i < cd->n; ++i)
+        if (cd->files[i].shape == id && cd->files[i].frame == frame) {
+            if (!cd->files[i].tried) {
+                cd->files[i].tried = 1;
+                snprintf(path, sizeof(path), "%s/shapes/%d/%d_%d.png",
+                         lotr_hd_directory(), c, id, frame);
+                cd->files[i].texture = hd_load(renderer, path);
+            }
+            return cd->files[i].texture;
+        }
+    return NULL;
 }
 
 
@@ -568,7 +664,11 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
             if (item->id < 0 || item->id >= HD_SHAPES || item->frame < 0
                 || item->frame >= HD_FRAMES)
                 continue;
-            t = hd_shape(renderer, item->id, item->frame);
+            /* this character's own art, the shared art, the original */
+            t = hd_char_shape(renderer, item->character, item->id,
+                              item->frame);
+            if (t == NULL)
+                t = hd_shape(renderer, item->id, item->frame);
             if (t == NULL)
                 t = hd_fallback(renderer, item, palette);
             if (t != NULL)
@@ -605,6 +705,16 @@ hd_flush(void)
             fallback[i][f].pixels = NULL;
         }
     memset(shape_tried, 0, sizeof(shape_tried));
+    for (i = 0; i < nchar_dirs; ++i) {
+        for (f = 0; f < char_dirs[i].n; ++f)
+            if (char_dirs[i].files[f].texture)
+                SDL_DestroyTexture(char_dirs[i].files[f].texture);
+        free(char_dirs[i].files);
+    }
+    free(char_dirs);
+    char_dirs = NULL;
+    nchar_dirs = 0;
+    memset(char_dir_of, 0, sizeof(char_dir_of));
     shapes_indexed = 0;
 
     if (base_tex)
