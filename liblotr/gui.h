@@ -152,6 +152,10 @@ extern void gui_player_dead(Character *who, int show_message);
 /* proceed all gui frames */
 extern void gui_proceed_frames(void);
 
+/* talk to a character directly (clicked on the map): as if chosen in
+   TALK TO WHO, but leaving the conversation goes back to the map */
+extern void gui_talk_to(int id);
+
 
 #ifdef TTT
 /* dialog when starting TTT */

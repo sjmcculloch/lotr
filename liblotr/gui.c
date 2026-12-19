@@ -749,11 +749,16 @@ main_menu_show(void)
   quits all menus
 */
 
+/* the conversation was started by clicking on someone: leaving it goes
+   back to the map instead of to TALK TO WHO */
+static int talk_direct = 0;
+
 void
 quit_menu()
 {
     dialog_mode = DIALOG_NONE;
     choosed_character = NULL;
+    talk_direct = 0;
 
     if (combat_get_mode()) {
         main_menu_show();
@@ -2919,6 +2924,7 @@ void
 dialog_talk_main_show(void)
 {
 
+    talk_direct = 0;
     main_menu_show();
     dialog_mode = DIALOG_TALK_MAIN;
 
@@ -3055,6 +3061,36 @@ dialog_talk_who_show(void)
 
 
 /*
+  end of a conversation: back to TALK TO WHO, or to the map when it was
+  started by clicking on someone
+*/
+
+void dialog_talk_show(int character_id, int text_id);
+
+static void
+dialog_talk_leave(void)
+{
+    if (talk_direct)
+        quit_menu();
+    else
+        dialog_talk_who_show();
+}
+
+
+void
+gui_talk_to(int id)
+{
+    if (!character_exists(id))
+        return;
+    talk_direct = 1;
+    /* exactly what choosing them in TALK TO WHO does */
+    if (spot_action(game_get_actual_spot(), SPOT_ACTION_TALK, 0xff, id))
+        return;
+    dialog_talk_show(id, -1);
+}
+
+
+/*
   show talk dialog
  */
 
@@ -3098,7 +3134,15 @@ dialog_talk_show(int character_id, int text_id)
 #else
         if (character->texts[0] == 0 && character->texts[1] <= 0) {
             /* character has nothing to say */
-            dialog_talk_who_show();
+            if (talk_direct) {
+                char message[64];
+
+                snprintf(message, sizeof(message), "%s has nothing to say.",
+                         character->name);
+                gui_message(message, 1);
+                talk_direct = 0;
+            } else
+                dialog_talk_who_show();
             return;
         }
 
@@ -3240,7 +3284,7 @@ dialog_question_key(int key)
         if (!wizard_mode) {
 #endif
             if (dialog_question_len == 0) {
-                dialog_talk_who_show();
+                dialog_talk_leave();
                 return;
             }
 
@@ -3447,9 +3491,10 @@ dialog_talk_key(int key)
                            dialog_talk_character_id))
             return;
 
-        dialog_talk_who_show();
+        dialog_talk_leave();
     }
-    if (key == 'q')
+    /* only when offered: with just "eXit" there is no one to ask */
+    if (key == 'q' && dialog_questioned_character != NULL)
         dialog_question_show();
 }
 
