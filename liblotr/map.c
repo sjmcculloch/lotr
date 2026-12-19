@@ -794,6 +794,61 @@ map_character_at(int sx, int sy)
 }
 
 
+/*
+  mouse hover: who is drawn under screen pixel sx, sy, party members
+  included; the same slack as map_character_at() for anyone else, so the
+  one named is the one a click talks to. box gets the sprite's box in
+  screen pixels.
+*/
+
+int
+map_character_hover(int sx, int sy, int *box_out)
+{
+    int mx, my, x, y, i, id, slack;
+    const int *box;
+    Character *character;
+
+    if (combat_get_mode() || !map_screen_to_map(sx, sy, &mx, &my))
+        return -1;
+    x = sx - map_view_left;
+    y = sy - map_view_top;
+
+    for (slack = 0; slack <= MAP_CLICK_SLACK; slack += MAP_CLICK_SLACK)
+        for (i = map_num_disp_char - 1; i >= 0; --i) {
+            box = map_displayed_boxes + 4 * i;
+            id = map_displayed_characters[5 * i + 2];
+            if (box[2] <= 0 || !character_exists(id))
+                continue;
+            character = character_get(id);
+            if (character->ring_mode == 2 || character->shape_id == 0xff)
+                continue;
+            if (x < box[0] - slack || x >= box[0] + box[2] + slack
+                || y < box[1] - slack || y >= box[1] + box[3] + slack)
+                continue;
+            if (slack && game_in_party(character))
+                continue;
+            box_out[0] = box[0] + map_view_left;
+            box_out[1] = box[1] + map_view_top;
+            box_out[2] = box[2];
+            box_out[3] = box[3];
+            return id;
+        }
+
+    return -1;
+}
+
+
+/* the map window as last displayed, in screen pixels */
+void
+map_view_area(int *x, int *y, int *w, int *h)
+{
+    *x = map_view_left;
+    *y = map_view_top;
+    *w = map_width;
+    *h = map_height;
+}
+
+
 int
 map_character_position(int id, int *x, int *y)
 {
