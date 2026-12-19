@@ -44,10 +44,13 @@
 
 
 
-#define TILESIZE         8
-#define BASICTILENUM  1280
-#define TILENUM       1280
-#define LARGETILENUM   768
+#define TILESIZE      MAP_TILESIZE
+#define BASICTILENUM  MAP_BASICTILE_NUM
+#define TILENUM       MAP_TILE_NUM
+#define LARGETILENUM  MAP_LARGETILE_NUM
+
+/* tile set loaded by map_set_tiles(), see map_get_tileset_id() */
+static int map_tileset_id = -1;
 
 /* map id */
 int map_id = 0;
@@ -2068,3 +2071,67 @@ map_get_pythonspot(int id)
 }
 
 #endif
+
+
+
+/*
+  tile set: the graphics loaded by the last map_set_tiles(); the id is
+  set by the caller (game_load_map: the map's graphics entry in
+  game_maps, i.e. 0x100 * archive (map0/map1) + first resource index)
+*/
+
+void
+map_set_tileset_id(int id)
+{
+    map_tileset_id = id;
+}
+
+int
+map_get_tileset_id(void)
+{
+    return map_tileset_id;
+}
+
+
+/* raw tile tables of the current tile set (ids are not range checked by
+   the data: callers clamp) */
+
+Pixmap *
+map_get_basictile(int id)
+{
+    if (id < 0 || id >= BASICTILENUM)
+        return NULL;
+    return basictiles[id];
+}
+
+int
+map_get_tile_part(int tile, int col, int row)
+{
+    if (tile < 0 || tile >= TILENUM || col < 0 || col > 3 || row < 0
+        || row > 3)
+        return -1;
+    return tiles[tile][col][row];
+}
+
+int
+map_get_largetile_part(int largetile, int col, int row)
+{
+    if (largetile < 0 || largetile >= LARGETILENUM || col < 0 || col > 3
+        || row < 0 || row > 3)
+        return -1;
+    return largetiles[largetile][col][row];
+}
+
+int
+map_get_desc(int x, int y)
+{
+    if (x < 0 || x >= MAP_WIDTH || y < 0 || y >= MAP_HEIGHT)
+        return -1;
+    return map_desc[x][y];
+}
+
+const Palette *
+map_get_palette(void)
+{
+    return map_palette;
+}

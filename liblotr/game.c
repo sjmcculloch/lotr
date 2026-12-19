@@ -300,6 +300,7 @@ game_load_map(int map)
                       game_maps[map][2] % 0x100 + 4);
         map_set_palette_resource(archive, game_maps[map][2] % 0x100 + 3);
         archive_close(archive);
+        map_set_tileset_id(game_maps[map][2]);
         loaded_map_graphics = game_maps[map][2];
     }
 

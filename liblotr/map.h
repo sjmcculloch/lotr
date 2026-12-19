@@ -43,6 +43,13 @@
 #define MAP_EXPLORED_MAPS 16
 #define MAP_EXPLORED_SIZE (MAP_WIDTH * MAP_HEIGHT / 8)
 
+/* map graphics: basic tiles are 8x8 pixels, tiles 4x4 basic tiles,
+   large tiles 4x4 tiles */
+#define MAP_TILESIZE         8
+#define MAP_BASICTILE_NUM 1280
+#define MAP_TILE_NUM      1280
+#define MAP_LARGETILE_NUM  768
+
 /* building dimens */
 #define BUILDING_WIDTH 32
 #define BUILDING_HEIGHT 128
@@ -276,5 +283,18 @@ extern int map_is_explored(int map, int x, int y);   /* large tiles */
 /* the whole current map shrunk to w x h map colours, unexplored parts in
    colour unexplored */
 extern void map_render_overview(Uint8 *out, int w, int h, int unexplored);
+
+/* tile set of the current map graphics (stable id, also used to find
+   replacement art); -1 before any map is loaded */
+extern void map_set_tileset_id(int id);
+extern int map_get_tileset_id(void);
+
+/* raw tile tables of the current tile set; out of range arguments give
+   NULL / -1, entries themselves may be out of range */
+extern Pixmap *map_get_basictile(int id);
+extern int map_get_tile_part(int tile, int col, int row);  /* basic id */
+extern int map_get_largetile_part(int largetile, int col, int row); /* tile */
+extern int map_get_desc(int x, int y);  /* large tile id */
+extern const Palette *map_get_palette(void);   /* unfaded, 6 bit VGA */
 
 #endif /* _MAP_H */
