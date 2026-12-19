@@ -1241,7 +1241,7 @@ game_talk_arrival(void)
     char message[64];
 
     if (id < 0 || walk_active || game_spot_running || leader == NULL
-        || leader->action != CHARACTER_STAY)
+        || leader->action != CHARACTER_STAY || gui_mode())
         return;
 
     if (!map_character_position(id, &x, &y)) {
