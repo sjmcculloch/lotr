@@ -71,7 +71,9 @@ typedef struct {
     char keyword[24];
 } JournalTopic;
 
-/* record an answered question (repeats are skipped) */
+/* record an answered question (repeats are skipped; at most
+   JOURNAL_TOPICS_MAX, far more than the game has) */
+#define JOURNAL_TOPICS_MAX 4096
 extern void journal_add_topic(int who, const char *keyword);
 
 extern int journal_topics_size(void);

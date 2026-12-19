@@ -350,7 +350,7 @@ journal_add_topic(int who, const char *keyword)
 {
     int i;
 
-    if (keyword == NULL || !keyword[0])
+    if (keyword == NULL || !keyword[0] || topics_num >= JOURNAL_TOPICS_MAX)
         return;
     for (i = 0; i < topics_num; ++i)
         if (topics[i].who == who
@@ -429,7 +429,7 @@ journal_topics_load(xmlNodePtr node)
 {
     xmlNodePtr topic;
     char *keyword;
-    int i;
+    int i, read = 0;
 
     topics_num = 0;
 
@@ -443,10 +443,14 @@ journal_topics_load(xmlNodePtr node)
         return;
     }
 
-    for (topic = xmlFirstElementChild(node); topic != NULL;
+    /* each one is compared with those before it: a crafted save with
+       very many must not make loading slow */
+    for (topic = xmlFirstElementChild(node);
+         topic != NULL && read < JOURNAL_TOPICS_MAX;
          topic = xmlNextElementSibling(topic)) {
         if (xmlStrcmp(topic->name, (const xmlChar *)"topic"))
             continue;
+        read++;
         keyword = journal_load_string(topic, "keyword");
         journal_add_topic(lotr_load_prop_int_default(topic, "who", -1),
                           keyword);
