@@ -3385,7 +3385,7 @@ dialog_question_key(int key)
     int reg;
 #endif
 
-    if (key == KEY_BACKSPACE)
+    if (key == KEY_BACKSPACE && dialog_question_len > 0)
         dialog_question_len--;
 
     if (question_topics_num > 0) {
