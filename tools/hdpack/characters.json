@@ -1,0 +1,67 @@
+{
+  "_comment": [
+    "How each character of the HD pack was made: generate_character.py",
+    "reads the PixelLab side (name .. animations), build_all.py and",
+    "build_character.py the fitting side (character .. attack). 'character'",
+    "is the game's character id (hd/shapes/<character>/), 'shape_id' the",
+    "census shape_id (shapes 6*shape_id .. +5). 'source' is the folder name",
+    "under the source root. 'animations' are passed to PixelLab's",
+    "animate_character as they are (plus character_id and animation_name).",
+    "attack: direction:source direction:frame[:flip], '' = frame",
+    "attack_frame of the same direction."
+  ],
+  "defaults": {
+    "body_type": "humanoid",
+    "size": 60,
+    "view": "high top-down",
+    "slant": 0.4,
+    "shadow": 12,
+    "shape_id": 0,
+    "attack": "",
+    "attack_frame": 3,
+    "directions": ["south", "east", "north", "west"],
+    "animations": {
+      "walk": {
+        "template_animation_id": "walking-4-frames"
+      },
+      "attack": {
+        "mode": "v3",
+        "action_description": "a quick forward stab: he steps forward and thrusts his right fist straight ahead as if stabbing with a short sword, left arm kept close to his body, feet staying on the ground",
+        "frame_count": 4
+      }
+    }
+  },
+  "characters": [
+    {
+      "source": "frodo",
+      "character": 160,
+      "name": "Frodo small",
+      "pixellab_id": "16ba7cf7-2bca-4620-8e69-43ac624a8d04",
+      "description": "Frodo Baggins, a young hobbit, seen from high above. He looks down at the path in front of his feet, never at the viewer: head bowed forward, eyes lowered and hidden in the shadow of his fringe, so mostly the top of his dark curly brown hair shows. Short stocky halfling, cream linen shirt with full loose sleeves, dark brown waistcoat, dark brown knee breeches, large bare feet, no hat, no weapon, arms relaxed at his sides. Classic early-1990s fantasy computer RPG map sprite."
+    },
+    {
+      "source": "sam",
+      "character": 161,
+      "name": "Sam small",
+      "pixellab_id": "3357c390-bb87-4ba7-9db0-3bfd3aead589",
+      "description": "Samwise Gamgee, a sturdy, plump young hobbit gardener, seen from high above. He looks down at the path in front of his feet, never at the viewer: head bowed forward, eyes lowered and hidden under his fringe, so mostly the top of his short curly sandy-ginger hair shows. Broad and stocky halfling, pale cream shirt with rolled sleeves, light grey-green waistcoat, a brown leather satchel strap across his chest, brown knee breeches, large bare feet, no hat, no weapon, arms relaxed at his sides. Classic early-1990s fantasy computer RPG map sprite.",
+      "attack": "south:south:4,east:west:3:flip"
+    },
+    {
+      "source": "pippin",
+      "character": 162,
+      "name": "Pippin small",
+      "pixellab_id": "9a085fa3-4f85-4fcc-9226-4b9dbbbe4aa4",
+      "description": "Peregrin Took (Pippin), the youngest and slightest of the hobbits, seen from high above. He looks down at the path in front of his feet, never at the viewer: head bowed forward, eyes lowered and hidden under his fringe, so mostly the top of his hair shows. Light brown curly hair. Slim small halfling, dark green jacket over a cream shirt, a grey-blue knitted scarf around his neck, tan knee breeches, large bare feet, no hat, no weapon, arms relaxed at his sides. Classic early-1990s fantasy computer RPG map sprite.",
+      "attack": "south:south:4,east:east:4"
+    },
+    {
+      "source": "merry",
+      "character": 163,
+      "name": "Merry small",
+      "pixellab_id": "20890582-19df-4dbf-9c6a-ff9d498b5c3c",
+      "description": "Meriadoc Brandybuck (Merry), a cheerful young hobbit, seen from high above. He looks down at the path in front of his feet, never at the viewer: head bowed forward, eyes lowered and hidden under his fringe, so mostly the top of his hair shows. Curly dark-blond hair. Stocky halfling of medium build, bright mustard-yellow waistcoat over a white shirt, grey-brown jacket worn open, dark grey knee breeches, large bare feet, no hat, no weapon, arms relaxed at his sides. Classic early-1990s fantasy computer RPG map sprite.",
+      "attack": "east:west:3:flip"
+    }
+  ]
+}

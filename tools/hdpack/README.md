@@ -1,0 +1,159 @@
+# hdpack: making HD art for the engine's HD renderer
+
+The HD renderer (F8, `hd` setting) draws art from a pack in `hd/` next to
+the exe (or `$LOTR_HD`):
+
+    hd/tiles/<set>/<id>.png                  map tiles
+    hd/shapes/<shape>_<frame>.png            character shapes, all characters
+    hd/shapes/<character>/<shape>_<frame>.png  one character only (first)
+
+These tools make such a pack. They are Python 3, standard library only (no
+PIL, no ffmpeg).
+
+| file                    | what it does                                        |
+|-------------------------|-----------------------------------------------------|
+| `generate_character.py` | create/animate a character with PixelLab, wait, download its frames |
+| `build_character.py`    | fit one character's frames to the game: 24 HD shape frames |
+| `build_all.py`          | rebuild every character listed in `characters.json` |
+| `characters.json`       | the recipe of each character (prompts, PixelLab id, fitting settings) |
+| `make_test_tiles.py`    | labelled 4x test tiles for one tile set             |
+| `pixellab.py`           | minimal client for PixelLab's MCP server (module + CLI) |
+| `pngio.py`, `recipes.py`| PNG reader/writer, recipe loader                    |
+
+## Keep the art out of the repo
+
+The repo is public. The game's art is Interplay's, and art generated from it
+or for it does not belong here either. Keep all of these **outside** the
+work tree, e.g. next to the game:
+
+    C:\games\lotr\artdump\      dumpart output (original art + census)
+    C:\games\lotr\hd-source\    PixelLab frames, one folder per character
+    C:\games\lotr\hd\           the installed pack
+
+Only the tools and the recipes (`characters.json`: prompts, ids, settings)
+are kept in git.
+
+## Workflow
+
+1. **Dump the original art** (once): `tools/dumpart <artdump dir>`. It
+   writes `shapes/<shape>_<frame>.png`, `tiles/<set>/<id>.png` and
+   `census.txt` / `census.csv`; the census lists every character with its
+   id and `shape_id`.
+
+2. **Generate** a character with PixelLab (https://www.pixellab.ai). The
+   token is read from `$PIXELLAB_TOKEN` or from the `pixellab` MCP server
+   in the Claude Code config (`~/.claude.json`); it is never printed.
+   `create` and `animate` **spend generations** (observed: create 2, a
+   4-direction walk 12, a 4-direction v3 attack 4 = 18 per character);
+   `-n` prints the request without sending it. `status`, `wait`, `download`
+   and `pixellab.py --list` are free.
+
+       ./generate_character.py create --recipe frodo     # prints the new id
+       # put the id into characters.json as pixellab_id, then
+       ./generate_character.py wait --recipe frodo
+       ./generate_character.py animate --recipe frodo walk
+       ./generate_character.py animate --recipe frodo attack
+       ./generate_character.py wait --recipe frodo --animations walk attack
+       ./generate_character.py download --recipe frodo --out <hd-source>/frodo
+
+   Without a recipe: `create --name N --description D [--size 60]
+   [--view "high top-down"]`, `animate <id> walk --template
+   walking-4-frames`, `animate <id> attack --action "..." --frames 4`.
+   PixelLab runs at most 8 jobs at once, one per direction, so walk in 4
+   directions for two characters fills it; `animate` then waits and retries
+   by itself. If an animation name was requested twice, `download` uses the
+   first group listed and says so (`--group <id>` picks another).
+
+   Look at the frames before going on; regenerate (and pay again) if the
+   character is wrong. A different attack frame is often enough: see
+   `--attack` below.
+
+3. **Build** the HD frames:
+
+       ./build_character.py --orig <artdump>/shapes --source <hd-source>/frodo \
+           --out <hd>/shapes/160 [--slant 0.4] [--shadow 12] \
+           [--attack "south:south:4,east:west:3:flip"]
+
+   or every character of `characters.json` at once:
+
+       ./build_all.py --orig <artdump>/shapes --sources <hd-source> --hd <hd>
+
+   The build is deterministic: the same source frames give byte-identical
+   PNGs.
+
+4. **Copy** `<hd>/shapes/<character>/` into the game's `hd/shapes/`
+   (or point `$LOTR_HD` at the build) and look at it in the game with F8.
+
+For tiles, `make_test_tiles.py --dump <artdump> --hd <hd> --set 2` writes
+every tile of set 2 scaled 4x with a white edge line and its id, which shows
+where each tile ends up (palette-cycling tiles are left out).
+
+## What was learned fitting the hobbits
+
+The original sprites are 24x24, drawn at a slant with a drop shadow. A
+generated figure only looks like it belongs when it copies that:
+
+- **Size.** PixelLab's `size` is the canvas, not the figure. At `size` 60
+  with view `high top-down` the body comes out about 14 game pixels tall
+  (56 HD pixels), like the originals; larger sizes made giants.
+- **Slant, not rotation.** The original art is an oblique projection: the
+  feet are level and every row above them is shifted left in proportion to
+  its height (0.4 px per px). `build_character.py` does exactly that, in
+  whole pixels, so the pixel art stays crisp. Rotating the image instead
+  tilts the feet and blurs or breaks the outline.
+- **Shadow.** The original drop shadow is the figure's own silhouette in
+  black, 3 game pixels (12 HD pixels) up and to the left, drawn under it.
+- **One anchor per direction.** PixelLab centres every frame on its canvas,
+  and the canvas is larger for animations. Each frame is centred on the
+  same work canvas and moved by one fixed offset per direction, computed
+  from the standing frame: its bounding box centre and feet line are
+  matched to the original standing frame's (whose box includes its
+  shadow). Anchoring each frame on its own makes the figure jitter.
+- **Prompts.** Describe the figure "seen from high above", looking down at
+  the path, eyes hidden under the fringe, so it does not look up at the
+  viewer. The descriptions in `characters.json` are the ones used.
+- **Attack poses.** The v3 attack animation is uneven between directions.
+  `--attack` picks the frame per direction, from any direction, optionally
+  mirrored: `dir:source dir:frame[:flip]`, comma separated, e.g. Sam's
+  `south:south:4,east:west:3:flip`. Directions not named use frame 3.
+
+## Output layout
+
+A character with census `shape_id` s uses shapes 6s .. 6s+5:
+
+| shape  | meaning   | frames                                  |
+|--------|-----------|-----------------------------------------|
+| 6s+0   | walk up   | 0-3                                      |
+| 6s+1   | walk right| 0-3                                      |
+| 6s+2   | walk down | 0-3                                      |
+| 6s+3   | walk left | 0-3                                      |
+| 6s+4   | attack    | frame = direction (0 up, 1 right, 2 down, 3 left) |
+| 6s+5   | standing  | frame = direction                        |
+
+PixelLab directions map north = up, east = right, south = down, west = left.
+All four hobbits (characters 160 Frodo, 161 Sam, 162 Pippin, 163 Merry) have
+shape_id 0, so they share shapes 0-5 and need per-character folders.
+
+## Adding another character
+
+1. Find its id and `shape_id` in the census ("Characters" section).
+2. Add an entry to `characters.json`: `source` (folder name), `character`,
+   `shape_id`, `name`, `description`; override `size`, `slant`, `attack`
+   etc. as needed.
+3. Generate, download, build as above; set `pixellab_id` once known, so
+   the recipe records how the art was made.
+
+Limitations:
+
+- Frame size is taken from the original standing frame of each direction
+  (4x its size), so 32x32 or 25-wide shapes (`liblotr/shapes_param.h`:
+  wolves, elves, dwarves) get 128x128 / 100-wide frames. But the anchor,
+  the slant of 0.4, the 12 px shadow and the size of 60 were only tuned on
+  the 24x24 hobbits; check other characters in the game.
+- Composite shapes (the Balrog, 12 shapes) and riders' horse shapes are not
+  handled; neither are combat weapon shapes.
+- All six shapes are assumed to have 4 frames, as every character in Vol. I
+  does.
+- `wait` decides that PixelLab is still busy by looking for words such as
+  "processing" or "pending" in `get_character`'s text, the only status the
+  server reports per animation.
