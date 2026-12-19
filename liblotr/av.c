@@ -34,6 +34,7 @@
 #include "mpg.h"
 #include "timing.h"
 #include "utils.h"
+#include "drawlist.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -122,6 +123,9 @@ av_play(char *name)
     int x, y, fr, av_frame_num;
     int k;
     int pos;
+
+    /* a film replaces whatever map was on screen */
+    drawlist_invalidate();
 
     fullname = lotr_add_suffix(name, "av");
 

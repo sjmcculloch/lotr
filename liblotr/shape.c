@@ -32,6 +32,7 @@
 #include "graphics.h"
 #include "shape.h"
 #include "utils.h"
+#include "drawlist.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -119,6 +120,7 @@ shapes_init(void)
         } else {
             data = decompress_ndxarchive(archive, i, &size);
             shapes_cache[i] = lotr_malloc(sizeof(Shape));
+            shapes_cache[i]->id = i;
 
             w = shapes_param[i][0];
             h = size / shapes_param[i][0] / shapes_param[i][1];
@@ -321,13 +323,18 @@ shape_draw(Shape *shape, int state, int x, int y)
     if (shape->pixmaps[0] == NULL)
         return;
 
-    if (shape->pixmaps[state] == NULL)
+    if (shape->pixmaps[state] == NULL) {
         pixmap = shape->pixmaps[0];
-    else
+        state = 0;
+    } else
         pixmap = shape->pixmaps[state];
 
-
+    /* only while map_display() records; x, y are relative to the map */
+    drawlist_shape(shape->id, state, x - pixmap->width, y - pixmap->height,
+                   pixmap->width, pixmap->height, pixmap->data,
+                   pixmap->hasalpha ? pixmap->alpha : -1);
     pixmap_draw(pixmap, x - pixmap->width, y - pixmap->height);
+    drawlist_item_done();
 
 }
 

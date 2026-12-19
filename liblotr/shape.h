@@ -37,6 +37,7 @@ typedef struct
 {
     Pixmap *pixmaps[4];
     int pixmaps_num;
+    int id;                     /* index in the shapes archive */
 } Shape;
 
 

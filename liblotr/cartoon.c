@@ -34,6 +34,7 @@
 #include "archive.h"
 #include "credit.h"
 #include "utils.h"
+#include "drawlist.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -176,6 +177,9 @@ cartoon_play(char *name)
     /* double buffer screen */
     Pixmap *bufscreen;
 
+
+    /* a cartoon replaces whatever map was on screen */
+    drawlist_invalidate();
 
     if (showcredit) {
         creditpixmap = pixmap_new(100, 16);

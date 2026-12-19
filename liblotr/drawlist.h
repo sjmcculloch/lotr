@@ -1,0 +1,134 @@
+/****************************************************************************
+
+    drawlist.h
+    record of what map_display() drew, for the HD renderer
+
+
+    Lord of the Rings game engine
+
+    This code is free software; you can redistribute it and/or
+    modify it under the terms of the GNU Lesser General Public
+    License as published by the Free Software Foundation; either
+    version 2.1 of the License, or (at your option) any later version.
+
+*****************************************************************************/
+
+
+#ifndef _DRAWLIST_H
+#define _DRAWLIST_H
+
+#include <SDL.h>
+
+
+/*
+  map_display() records the map it draws: which 32x32 tiles and which
+  shape frames went where, in drawing order, plus two copies of the map
+  window's pixels. The 8-bit screen is drawn exactly as before; the
+  record only lets the HD renderer (hd.c) draw the same map again at the
+  window's real resolution.
+
+  base     the map window after the tiles (or the dark / fog fill),
+           before spots and characters
+  picture  the map window at the end of map_display()
+  mask     1 for every pixel of the map window last written by anything
+           the record does not describe: spots, and everything drawn over
+           the map since (menus, scrolls, text, combat effects ...)
+
+  Positions are game pixels relative to the map window; items may lie
+  partly outside it (the renderer clips).
+*/
+
+#define DRAWLIST_TILE  0
+#define DRAWLIST_SHAPE 1
+
+/* palette cycling groups (map_animate_frame()) */
+#define DRAWLIST_MAX_CYCLES 4
+
+typedef struct
+{
+    int type;                   /* DRAWLIST_TILE or DRAWLIST_SHAPE */
+    int id;                     /* tile id (in the tile set) or shape id */
+    int frame;                  /* shape: frame drawn; tile: cycle group
+                                   index into the header's cycles, -1 none */
+    int x, y, w, h;             /* top left and size, game pixels */
+    const Uint8 *pixels;        /* shape: its w*h pixels, else NULL */
+    int alpha;                  /* shape: transparent index, else -1 */
+} DrawItem;
+
+typedef struct
+{
+    int first, last;            /* colours rotated together */
+} DrawCycle;
+
+typedef struct
+{
+    int valid;                  /* a map is on screen as recorded */
+    unsigned generation;        /* changes with every map_display() */
+
+    int screen_w, screen_h;     /* size of the game's screen */
+    int x, y, w, h;             /* map window on the screen */
+
+    int tileset;                /* map_get_tileset_id() */
+    int map_id;
+    int mode;                   /* MAP_NORMAL, MAP_DARK, ... */
+    int fog;                    /* MAP_FOG fill colour */
+    int light;                  /* 0 none, 1 torch, 2 illuminated */
+    int fade;                   /* percent, when recorded */
+    int cycle_step;             /* palette rotations, when recorded */
+    int ncycles;
+    DrawCycle cycles[DRAWLIST_MAX_CYCLES];
+
+    int n;                      /* items */
+    DrawItem *items;
+
+    Uint8 *base;                /* w * h */
+    Uint8 *picture;             /* w * h */
+    Uint8 *mask;                /* w * h */
+
+    /* palette state now (changes between map_display() calls) */
+    int live_fade;
+    int live_cycle_step;
+} DrawList;
+
+
+/* the record; check ->valid */
+extern const DrawList *drawlist_get(void);
+
+/* forget the record: the map is no longer what is on screen */
+extern void drawlist_invalidate(void);
+
+
+/* map_display(): start after the map window is set */
+extern void drawlist_begin(int tileset, int map_id, int mode, int fog,
+                           int light);
+
+/* palette cycling groups active on this map */
+extern void drawlist_set_cycles(const DrawCycle *cycles, int n);
+
+/* a 32x32 tile; x, y relative to the map window */
+extern void drawlist_tile(int id, int x, int y);
+
+/* the tiles (or dark / fog) are drawn */
+extern void drawlist_base(void);
+
+/* a shape frame drawn by the next pixmap_draw(); then drawlist_item_done() */
+extern void drawlist_shape(int id, int frame, int x, int y, int w, int h,
+                           const Uint8 *pixels, int alpha);
+extern void drawlist_item_done(void);
+
+/* map_display() is done */
+extern void drawlist_end(void);
+
+
+/* palette state: map fade (percent) and palette rotations so far */
+extern void drawlist_set_palette_state(int fade, int cycle_step);
+
+
+/* graphics.c: pixels of the screen were written */
+extern void drawlist_note_rect(int x, int y, int w, int h);
+extern void drawlist_note_pixels(int x, int y, const Uint8 *data, int pitch,
+                                 int w, int h, int alpha);
+/* the whole screen was replaced (graphics_load_screen()) */
+extern void drawlist_note_restore(const Uint8 *screen);
+
+#endif /* _DRAWLIST_H */

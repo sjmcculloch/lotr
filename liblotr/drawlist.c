@@ -1,0 +1,375 @@
+/****************************************************************************
+
+    drawlist.c
+    record of what map_display() drew, for the HD renderer
+
+
+    Lord of the Rings game engine
+
+    This code is free software; you can redistribute it and/or
+    modify it under the terms of the GNU Lesser General Public
+    License as published by the Free Software Foundation; either
+    version 2.1 of the License, or (at your option) any later version.
+
+*****************************************************************************/
+
+
+#include "lotr.h"
+#include "drawlist.h"
+#include "graphics.h"
+#include "map.h"
+#include <stdlib.h>
+#include <string.h>
+
+
+extern int window_x, window_y, window_w, window_h;
+extern Uint8 *main_screen;
+
+static DrawList list;
+static int list_size = 0;       /* items allocated */
+static int map_size = 0;        /* bytes allocated for base, picture, mask */
+
+/* 0 not recording, 1 drawing the tiles, 2 drawing spots and characters */
+static int phase = 0;
+static int in_item = 0;         /* the write belongs to a recorded item */
+
+/* cycle group of each tile, for one tile set and set of groups */
+static signed char tile_cycle[MAP_TILE_NUM];
+static int tile_cycle_set = -2;
+static DrawCycle tile_cycle_groups[DRAWLIST_MAX_CYCLES];
+static int tile_cycle_ngroups = -1;
+static Uint8 tile_cycle_known[MAP_TILE_NUM];
+
+
+const DrawList *
+drawlist_get(void)
+{
+    return &list;
+}
+
+
+void
+drawlist_invalidate(void)
+{
+    list.valid = 0;
+    phase = 0;
+    in_item = 0;
+}
+
+
+void
+drawlist_set_palette_state(int fade, int cycle_step)
+{
+    list.live_fade = fade;
+    list.live_cycle_step = cycle_step;
+}
+
+
+void
+drawlist_begin(int tileset, int map_id, int mode, int fog, int light)
+{
+    int size = window_w * window_h;
+
+    list.valid = 0;
+    list.generation++;
+    list.screen_w = screen_width;
+    list.screen_h = screen_height;
+    list.x = window_x;
+    list.y = window_y;
+    list.w = window_w;
+    list.h = window_h;
+    list.tileset = tileset;
+    list.map_id = map_id;
+    list.mode = mode;
+    list.fog = fog;
+    list.light = light;
+    list.fade = list.live_fade;
+    list.cycle_step = list.live_cycle_step;
+    list.n = 0;
+
+    if (size > map_size) {
+        free(list.base);
+        free(list.picture);
+        free(list.mask);
+        list.base = malloc(size);
+        list.picture = malloc(size);
+        list.mask = malloc(size);
+        if (list.base == NULL || list.picture == NULL || list.mask == NULL) {
+            free(list.base);
+            free(list.picture);
+            free(list.mask);
+            list.base = list.picture = list.mask = NULL;
+            map_size = 0;
+            phase = 0;
+            return;
+        }
+        map_size = size;
+    }
+
+    phase = size > 0 ? 1 : 0;
+    in_item = 0;
+}
+
+
+void
+drawlist_set_cycles(const DrawCycle *cycles, int n)
+{
+    if (n > DRAWLIST_MAX_CYCLES)
+        n = DRAWLIST_MAX_CYCLES;
+    if (n < 0)
+        n = 0;
+    memcpy(list.cycles, cycles, n * sizeof(DrawCycle));
+    list.ncycles = n;
+}
+
+
+static DrawItem *
+drawlist_add(void)
+{
+    if (list.n == list_size) {
+        int n = list_size ? 2 * list_size : 512;
+        DrawItem *items = realloc(list.items, n * sizeof(DrawItem));
+        if (items == NULL)
+            return NULL;
+        list.items = items;
+        list_size = n;
+    }
+    return &list.items[list.n++];
+}
+
+
+/* first cycle group whose colours the tile uses, -1 if none */
+static int
+drawlist_tile_cycle(int id)
+{
+    int col, row, i, g;
+    int found = -1;
+
+    if (id < 0 || id >= MAP_TILE_NUM || list.ncycles == 0)
+        return -1;
+
+    if (tile_cycle_set != list.tileset
+        || tile_cycle_ngroups != list.ncycles
+        || memcmp(tile_cycle_groups, list.cycles,
+                  list.ncycles * sizeof(DrawCycle))) {
+        memset(tile_cycle_known, 0, sizeof(tile_cycle_known));
+        tile_cycle_set = list.tileset;
+        tile_cycle_ngroups = list.ncycles;
+        memcpy(tile_cycle_groups, list.cycles,
+               list.ncycles * sizeof(DrawCycle));
+    }
+
+    if (tile_cycle_known[id])
+        return tile_cycle[id];
+
+    for (row = 0; row < 4; ++row)
+        for (col = 0; col < 4; ++col) {
+            Pixmap *p = map_get_basictile(map_get_tile_part(id, col, row));
+            if (p == NULL)
+                continue;
+            for (i = 0; i < p->width * p->height; ++i)
+                for (g = 0; g < list.ncycles; ++g)
+                    if (p->data[i] >= list.cycles[g].first
+                        && p->data[i] <= list.cycles[g].last
+                        && (found < 0 || g < found))
+                        found = g;
+        }
+
+    tile_cycle[id] = (signed char)found;
+    tile_cycle_known[id] = 1;
+    return found;
+}
+
+
+void
+drawlist_tile(int id, int x, int y)
+{
+    DrawItem *item;
+
+    if (phase != 1 || (item = drawlist_add()) == NULL)
+        return;
+    item->type = DRAWLIST_TILE;
+    item->id = id;
+    item->frame = drawlist_tile_cycle(id);
+    item->x = x;
+    item->y = y;
+    item->w = item->h = 4 * MAP_TILESIZE;
+    item->pixels = NULL;
+    item->alpha = -1;
+}
+
+
+/* copy the map window of the screen */
+static void
+drawlist_copy_window(Uint8 *dst)
+{
+    int j;
+
+    for (j = 0; j < list.h; ++j)
+        memcpy(dst + j * list.w,
+               main_screen + (list.y + j) * list.screen_w + list.x, list.w);
+}
+
+
+void
+drawlist_base(void)
+{
+    if (phase != 1)
+        return;
+    drawlist_copy_window(list.base);
+    memset(list.mask, 0, list.w * list.h);
+    phase = 2;
+}
+
+
+void
+drawlist_shape(int id, int frame, int x, int y, int w, int h,
+               const Uint8 *pixels, int alpha)
+{
+    DrawItem *item;
+
+    if (phase != 2 || (item = drawlist_add()) == NULL)
+        return;
+    item->type = DRAWLIST_SHAPE;
+    item->id = id;
+    item->frame = frame;
+    item->x = x;
+    item->y = y;
+    item->w = w;
+    item->h = h;
+    item->pixels = pixels;
+    item->alpha = alpha;
+    in_item = 1;
+}
+
+
+void
+drawlist_item_done(void)
+{
+    in_item = 0;
+}
+
+
+void
+drawlist_end(void)
+{
+    if (phase == 1)
+        drawlist_base();
+    if (phase != 2)
+        return;
+    drawlist_copy_window(list.picture);
+    phase = 0;
+    in_item = 0;
+    list.valid = 1;
+}
+
+
+/*
+  writes to the screen: what map_display() records is drawn by the
+  renderer, everything else must come from the 8-bit screen
+*/
+
+/* value for the mask, or -1 if the write needs no note */
+static int
+drawlist_mark(void)
+{
+    if (phase == 2)
+        return in_item ? 0 : 1;
+    if (phase == 0 && list.valid)
+        return 1;
+    return -1;
+}
+
+
+void
+drawlist_note_rect(int x, int y, int w, int h)
+{
+    int v = drawlist_mark();
+    int j;
+
+    if (v < 0)
+        return;
+
+    /* relative to the map window, clipped to it */
+    x -= list.x;
+    y -= list.y;
+    if (x < 0) {
+        w += x;
+        x = 0;
+    }
+    if (y < 0) {
+        h += y;
+        y = 0;
+    }
+    if (x + w > list.w)
+        w = list.w - x;
+    if (y + h > list.h)
+        h = list.h - y;
+    if (w <= 0 || h <= 0)
+        return;
+
+    for (j = 0; j < h; ++j)
+        memset(list.mask + (y + j) * list.w + x, v, w);
+}
+
+
+void
+drawlist_note_pixels(int x, int y, const Uint8 *data, int pitch, int w,
+                     int h, int alpha)
+{
+    int v = drawlist_mark();
+    int i, j;
+
+    if (v < 0)
+        return;
+    if (alpha < 0) {
+        drawlist_note_rect(x, y, w, h);
+        return;
+    }
+
+    x -= list.x;
+    y -= list.y;
+    if (x < 0) {
+        data -= x;
+        w += x;
+        x = 0;
+    }
+    if (y < 0) {
+        data -= y * pitch;
+        h += y;
+        y = 0;
+    }
+    if (x + w > list.w)
+        w = list.w - x;
+    if (y + h > list.h)
+        h = list.h - y;
+    if (w <= 0 || h <= 0)
+        return;
+
+    for (j = 0; j < h; ++j) {
+        Uint8 *m = list.mask + (y + j) * list.w + x;
+        const Uint8 *d = data + j * pitch;
+        for (i = 0; i < w; ++i)
+            if (d[i] != alpha)
+                m[i] = (Uint8)v;
+    }
+}
+
+
+void
+drawlist_note_restore(const Uint8 *screen)
+{
+    int i, j;
+
+    if (phase != 0 || !list.valid)
+        return;
+
+    /* what equals the map picture is the map again */
+    for (j = 0; j < list.h; ++j) {
+        const Uint8 *s = screen + (list.y + j) * list.screen_w + list.x;
+        const Uint8 *p = list.picture + j * list.w;
+        Uint8 *m = list.mask + j * list.w;
+        for (i = 0; i < list.w; ++i)
+            m[i] = s[i] != p[i];
+    }
+}

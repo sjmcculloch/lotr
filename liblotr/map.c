@@ -36,6 +36,7 @@
 #include "gui.h"
 #include "graphics.h"
 #include "utils.h"
+#include "drawlist.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,6 +65,9 @@ int map_anim_frame;
 
 /* map fade in % */
 int map_fade;
+
+/* palette rotations of map_animate_frame() since the map palette was set */
+static int map_cycle_step = 0;
 
 /* map dimensions */
 int map_width, map_height;
@@ -337,6 +341,7 @@ map_set_fade(int fade)
     map_fade = fade;
 
     graphics_fade_palette(map_fade, 0x00, 0x40); // TODO faces in the water
+    drawlist_set_palette_state(map_fade, map_cycle_step);
 }
 
 
@@ -355,6 +360,7 @@ map_set_tiles(Archive *archive, int basictileindex,
     int i, k, l;
 
     tile_rgb_valid = 0;
+    drawlist_invalidate();
 
     data = decompress_ndxarchive(archive, basictileindex, &size);
     if (size != BASICTILENUM * TILESIZE * TILESIZE) {
@@ -464,6 +470,7 @@ map_set_palette(void)
 {
     /* 0x00 -- 0x40 are tile colors */
     graphics_set_palette(map_palette, 0x00, 0x40);
+    map_cycle_step = 0;
 
     if (map_id % 2 == 0 && map_is_night())
         map_set_fade(NIGHT_FADE);
@@ -486,6 +493,7 @@ map_set_map(Archive *archive, int id, int mapindex)
     int k, l;
 
     map_id = id;
+    drawlist_invalidate();
 #ifdef TTT
     if (building_id != -1)
         map_exit_building();
@@ -856,6 +864,8 @@ map_draw_tile(int tile, int x, int y)
 {
     int i, j;
 
+    drawlist_tile(tile, x, y);
+
     for (j = 0; j < 4; ++j)
         for (i = 0; i < 4; ++i)
             pixmap_draw(basictiles[tiles[tile][i][j]],
@@ -971,6 +981,15 @@ map_display(int x, int y)
         map_view_top = window_y;
     }
 
+    /* record what is drawn for the HD renderer */
+    {
+        DrawCycle cycles[DRAWLIST_MAX_CYCLES];
+
+        drawlist_begin(map_tileset_id, map_id, map_mode, map_mode_param,
+                       map_light_mode);
+        drawlist_set_cycles(cycles, map_get_cycles(cycles));
+    }
+
 
     if (combat_get_mode()) {
         x = map_last_x;
@@ -1067,6 +1086,7 @@ map_display(int x, int y)
     if (map_mode == MAP_FOG)
         graphics_set_screen(map_mode_param);
 
+    drawlist_base();
 
     /*
        draw spots
@@ -1148,6 +1168,8 @@ map_display(int x, int y)
                        map_displayed_characters[i * 5 + 3]);
     }
 
+    drawlist_end();
+
     gui_set_full_window();
 
     if (combat_get_mode() && screen_width > SCREEN_WIDTH) {
@@ -1156,6 +1178,43 @@ map_display(int x, int y)
         main_menu_draw();
     }
 }
+
+
+/*
+  palette cycling groups map_animate_frame() rotates on this map, in the
+  order water, underground water, lava, fire; returns how many
+*/
+
+int
+map_get_cycles(DrawCycle *cycles)
+{
+    int n = 0;
+
+#ifdef TTT
+    if (building_id != -1)
+        return 0;
+#endif
+
+    if (map_id % 2 == 0) {
+        cycles[n].first = 0x09;
+        cycles[n++].last = 0x0e;
+        cycles[n].first = 0x3c;
+        cycles[n++].last = 0x3f;
+    } else {
+        cycles[n].first = 0x31;
+        cycles[n++].last = 0x35;
+#ifndef TTT
+        if (map_id == 9 || map_id == 0xd) {
+            cycles[n].first = 0x1c;
+            cycles[n++].last = 0x1e;
+        }
+        cycles[n].first = 0x3c;
+        cycles[n++].last = 0x3f;
+#endif
+    }
+    return n;
+}
+
 
 
 /*
@@ -1234,6 +1293,9 @@ map_animate_frame(void)
 
     if ((map_anim_frame++) % 8 != 0)
         return;
+
+    ++map_cycle_step;
+    drawlist_set_palette_state(map_fade, map_cycle_step);
 
     if (map_id % 2 == 0) {
         /* water animation */

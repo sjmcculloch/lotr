@@ -21,6 +21,8 @@ liblotr_la_SOURCES = \
 	combat.c \
 	combat.h \
 	credit.h \
+	drawlist.c \
+	drawlist.h \
 	game.c \
 	game.h \
 	graphics.c \

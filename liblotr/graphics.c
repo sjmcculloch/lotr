@@ -30,6 +30,7 @@
 #include "utils.h"
 #include "archive.h"
 #include "graphics.h"
+#include "drawlist.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -236,6 +237,10 @@ pixmap_draw_to_buffer(Uint8 *buffer, Pixmap *pixmap, int x, int y)
 
     s = buffer + (window_y + y) * screen_width + (window_x + x);
 
+    if (buffer == main_screen)
+        drawlist_note_pixels(window_x + x, window_y + y, data, pixmap->width,
+                             w, h, pixmap->hasalpha ? pixmap->alpha : -1);
+
     if (pixmap->hasalpha) {
         for (i = 0; i < h; ++i) {
             for (j = 0; j < w; ++j)
@@ -413,6 +418,7 @@ draw_rectangle(Uint8 c, int x, int y, int xx, int yy)
         s = main_screen + (window_y + y) * screen_width + window_x + a;
         for (i = 0; i < l; ++i, ++s)
             *s = c;
+        drawlist_note_rect(window_x + a, window_y + y, l, 1);
     }
 
     /* lower line */
@@ -420,6 +426,7 @@ draw_rectangle(Uint8 c, int x, int y, int xx, int yy)
         s = main_screen + (window_y + yy) * screen_width + window_x + a;
         for (i = 0; i < l; ++i, ++s)
             *s = c;
+        drawlist_note_rect(window_x + a, window_y + yy, l, 1);
     }
 
 
@@ -435,6 +442,7 @@ draw_rectangle(Uint8 c, int x, int y, int xx, int yy)
         s = main_screen + (window_y + a) * screen_width + window_x + x;
         for (i = 0; i < l; ++i, s += screen_width)
             *s = c;
+        drawlist_note_rect(window_x + x, window_y + a, 1, l);
     }
 
 
@@ -443,6 +451,7 @@ draw_rectangle(Uint8 c, int x, int y, int xx, int yy)
         s = main_screen + (window_y + a) * screen_width + window_x + xx;
         for (i = 0; i < l; ++i, s += screen_width)
             *s = c;
+        drawlist_note_rect(window_x + xx, window_y + a, 1, l);
     }
 
 
@@ -599,6 +608,7 @@ graphics_init(void)
     /* widescreen, unless a tool has asked for its own size already */
     if (screen_width == SCREEN_WIDTH)
         screen_width = lotr_screen_width_wanted();
+    drawlist_invalidate();
     main_screen = malloc(screen_width * screen_height * sizeof(Uint8));
     memset(main_screen, 0, screen_width * screen_height);
     window_x = window_y = 0;
@@ -627,6 +637,7 @@ graphics_apply_screen_mode(void)
     screen = malloc(w * screen_height);
     if (screen == NULL)
         return 0;
+    drawlist_invalidate();
     memset(screen, 0, w * screen_height);
     free(main_screen);
     main_screen = screen;
@@ -674,6 +685,14 @@ graphics_set_screen(int color)
 {
     Uint8 *s;
     int j;
+
+    /* the whole screen: whatever map was on it is gone */
+    if (window_x == 0 && window_y == 0 && window_w == screen_width
+        && window_h >= screen_height - 1)
+        drawlist_invalidate();
+    else
+        drawlist_note_rect(window_x, window_y, window_w, window_h);
+
     s = main_screen + window_x + window_y * screen_width;
     for (j = 0; j < window_h; ++j) {
         memset(s, color, window_w);
@@ -698,6 +717,8 @@ graphics_set_background(char *name)
     Uint8 *data;
     Uint8 *picture_data;
     Pixmap *background;
+
+    drawlist_invalidate();
 
     snprintf(palname, sizeof(palname), "%s.pal", name);
     pal = lotr_fopen(palname, "rb");
@@ -761,6 +782,7 @@ void
 graphics_load_screen(Uint8 *backupscreen)
 {
     memcpy(main_screen, backupscreen, screen_width * screen_height);
+    drawlist_note_restore(main_screen);
 }
 
 

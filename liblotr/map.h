@@ -32,6 +32,7 @@
 #include "archive.h"
 #include "character.h"
 #include "spot.h"
+#include "drawlist.h"
 #include <libxml/parser.h>
 
 
@@ -288,6 +289,11 @@ extern void map_render_overview(Uint8 *out, int w, int h, int unexplored);
    replacement art); -1 before any map is loaded */
 extern void map_set_tileset_id(int id);
 extern int map_get_tileset_id(void);
+
+/* palette cycling groups map_animate_frame() rotates on this map (water,
+   underground water, lava, fire order); returns how many, at most
+   DRAWLIST_MAX_CYCLES */
+extern int map_get_cycles(DrawCycle *cycles);
 
 /* raw tile tables of the current tile set; out of range arguments give
    NULL / -1, entries themselves may be out of range */
