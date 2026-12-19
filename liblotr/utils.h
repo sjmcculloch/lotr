@@ -96,6 +96,9 @@ extern xmlNodePtr lotr_get_subnode(xmlNodePtr node, const xmlChar *name,
 /* return data directory */
 extern char *lotr_data_directory(void);
 
+/* folder of the HD art pack ($LOTR_HD, else "hd" next to the exe) */
+extern const char *lotr_hd_directory(void);
+
 
 #if defined(AMIGA_OS4) || defined(WIN32)
 #  define random() rand()

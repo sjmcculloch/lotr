@@ -29,6 +29,8 @@ liblotr_la_SOURCES = \
 	graphics.h \
 	gui.c \
 	gui.h \
+	hd.c \
+	hd.h \
 	hq4x.c \
 	hqx.h \
 	hqx_common.h \

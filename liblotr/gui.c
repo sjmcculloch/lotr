@@ -1598,6 +1598,7 @@ enum {
     SETTING_FULLSCREEN,
     SETTING_ASPECT,
     SETTING_WIDESCREEN,
+    SETTING_HD,
     SETTINGS_NUM
 };
 
@@ -1623,7 +1624,7 @@ dialog_settings_draw(void)
 {
     static const char *labels[SETTINGS_NUM] = {
         "Music", "Music volume", "Effects volume", "Display", "Fullscreen",
-        "Pixel shape", "Widescreen"
+        "Pixel shape", "Widescreen", "HD map"
     };
     static const char *display_names[LOTR_DISPLAY_FILTERS] = {
         "Sharp", "Smooth", "CRT"
@@ -1662,9 +1663,13 @@ dialog_settings_draw(void)
                 snprintf(value, sizeof(value), "%s",
                          lotr_aspect_43() ? "4:3 (original)" : "Square");
                 break;
-            default:
+            case SETTING_WIDESCREEN:
                 snprintf(value, sizeof(value), "%s",
                          lotr_widescreen() ? "On" : "Off");
+                break;
+            default:
+                snprintf(value, sizeof(value), "%s",
+                         lotr_hd() ? "On" : "Off");
                 break;
         }
         snprintf(lines[n++], SETTINGS_LINE_SIZE, "%c %-15s %.18s",
@@ -1741,6 +1746,9 @@ dialog_settings_key(int key)
                 break;
             case SETTING_FULLSCREEN:
                 lotr_set_fullscreen(!lotr_fullscreen());
+                break;
+            case SETTING_HD:
+                lotr_set_hd(!lotr_hd());
                 break;
             case SETTING_ASPECT:
             case SETTING_WIDESCREEN:

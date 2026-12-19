@@ -705,3 +705,25 @@ lotr_data_directory(void)
 
     return dir;
 }
+
+
+
+/*
+  folder of the HD art pack: $LOTR_HD, else "hd" next to the executable
+*/
+const char *
+lotr_hd_directory(void)
+{
+    static char dir[1024] = "";
+
+    if (dir[0] == 0) {
+        const char *env = getenv("LOTR_HD");
+
+        if (env != NULL && env[0])
+            snprintf(dir, sizeof(dir), "%s", env);
+        else
+            snprintf(dir, sizeof(dir), "%shd", lotr_base_path());
+    }
+
+    return dir;
+}

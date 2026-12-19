@@ -31,6 +31,7 @@
 #include "midi.h"
 #include "cdmusic.h"
 #include "hqx.h"
+#include "hd.h"
 #include "utils.h"
 #include <SDL.h>
 #ifdef HAVE_LIBSDL_MIXER
@@ -59,6 +60,12 @@ static SDL_Texture *filter_texture = NULL;
 static int filter_texture_w, filter_texture_h;
 static Uint32 *filter_pixels = NULL;
 
+/* HD presentation (F8), see hd.c; drawn into this texture when the
+   picture is not shown at a whole scale with square pixels */
+static int hd_on = 0;
+static SDL_Texture *hd_texture = NULL;
+static int hd_texture_w, hd_texture_h;
+
 /* CRT scanline overlay, built for one whole-number window scale */
 static SDL_Texture *scanline_texture = NULL;
 static int scanline_scale = 0;
@@ -72,6 +79,7 @@ static void lotr_apply_view(void);
 static int lotr_view_height(void);
 static int lotr_view_to_screen(int lx, int ly, int *x, int *y);
 static void lotr_mouse_push(int button, int x, int y);
+static void lotr_update_title(void);
 
 /* CRT: brighten by this many 256ths to make up for the light the
    scanlines take away (about 1/8) */
@@ -238,6 +246,9 @@ lotr_system_init(void)
                     lotr_display_filter_set(i);
         if (lotr_setting_get("fullscreen", name, sizeof(name)))
             lotr_apply_fullscreen(!SDL_strcasecmp(name, "on"));
+        if (lotr_setting_get("hd", name, sizeof(name)))
+            hd_on = !SDL_strcasecmp(name, "on");
+        lotr_update_title();
     }
 
     lotr_reset_keyboard();
@@ -284,6 +295,9 @@ lotr_system_close(void)
         Mix_CloseAudio();
 #endif
 
+    hd_flush();
+    if (hd_texture)
+        SDL_DestroyTexture(hd_texture);
     if (filter_texture)
         SDL_DestroyTexture(filter_texture);
     if (scanline_texture)
@@ -399,6 +413,13 @@ lotr_poll_events(void)
                     break;
                 }
 
+                /* F8 switches HD on and off; never reaches the game */
+                if (event.key.keysym.sym == SDLK_F8) {
+                    if (!event.key.repeat)
+                        lotr_set_hd(!hd_on);
+                    break;
+                }
+
                 if (lotr_input_disabled)
                     break;
 
@@ -511,6 +532,14 @@ lotr_poll_events(void)
                     lotr_mouse_push(up ? LOTR_MOUSE_WHEEL_UP
                                     : LOTR_MOUSE_WHEEL_DOWN, 0, 0);
                 }
+                break;
+
+            /* the renderer lost its textures (Direct3D) */
+            case SDL_RENDER_DEVICE_RESET:
+                hd_flush();
+                if (hd_texture)
+                    SDL_DestroyTexture(hd_texture);
+                hd_texture = NULL;
                 break;
 
                 /* SDL_QUIT event (window close) */
@@ -799,24 +828,32 @@ lotr_display_filter_name(void)
 }
 
 
-void
-lotr_display_filter_set(int filter)
+/* the window title says which filter is on and HD, unless default */
+static void
+lotr_update_title(void)
 {
     char title[64];
 
+    if (main_window == NULL)
+        return;
+    if (display_filter == LOTR_DISPLAY_SHARP)
+        snprintf(title, sizeof(title), "Lord of the Rings%s",
+                 hd_on ? " (HD)" : "");
+    else
+        snprintf(title, sizeof(title), "Lord of the Rings (%s%s)",
+                 display_filter == LOTR_DISPLAY_SMOOTH ? "smooth" : "CRT",
+                 hd_on ? ", HD" : "");
+    SDL_SetWindowTitle(main_window, title);
+}
+
+
+void
+lotr_display_filter_set(int filter)
+{
     if (filter < 0 || filter >= LOTR_DISPLAY_FILTERS)
         return;
     display_filter = filter;
-
-    /* the window title says which filter is on, unless it is the default */
-    if (main_window != NULL) {
-        if (filter == LOTR_DISPLAY_SHARP)
-            snprintf(title, sizeof(title), "Lord of the Rings");
-        else
-            snprintf(title, sizeof(title), "Lord of the Rings (%s)",
-                     filter == LOTR_DISPLAY_SMOOTH ? "smooth" : "CRT");
-        SDL_SetWindowTitle(main_window, title);
-    }
+    lotr_update_title();
 }
 
 
@@ -827,6 +864,31 @@ lotr_display_filter_step(int delta)
                             % LOTR_DISPLAY_FILTERS);
     lotr_setting_set("display", lotr_display_filter_name());
     fprintf(stderr, "lotr: display filter: %s\n", lotr_display_filter_name());
+}
+
+
+
+/*
+  HD presentation, remembered in settings.txt
+*/
+
+int
+lotr_hd(void)
+{
+    return hd_on;
+}
+
+
+void
+lotr_set_hd(int on)
+{
+    /* switching on reads the pack again, for artists trying it out */
+    if (on && !hd_on)
+        hd_flush();
+    hd_on = on != 0;
+    lotr_update_title();
+    lotr_setting_set("hd", hd_on ? "on" : "off");
+    fprintf(stderr, "lotr: hd: %s\n", hd_on ? "on" : "off");
 }
 
 
@@ -1063,16 +1125,14 @@ lotr_present_crt(SDL_Surface *frame)
   row and column looks the same and only their edges blend
 */
 
+/* whole numbers at or above the window pixels per game pixel, at most
+   SHARP_PRESCALE_MAX */
 static void
-lotr_present_sharp_scaled(SDL_Surface *frame)
+lotr_prescale(int *pkx, int *pky)
 {
-    SDL_Texture *texture;
-    const Uint32 *src;
-    Uint32 *dst;
     float sx, sy;
-    int kx, ky, w, x, y, i;
+    int kx, ky;
 
-    /* whole numbers at or above the window pixels per game pixel */
     SDL_RenderGetScale(main_window_renderer, &sx, &sy);
     sy = sy * lotr_view_height() / fb_h;
     kx = (int)sx;
@@ -1089,7 +1149,20 @@ lotr_present_sharp_scaled(SDL_Surface *frame)
         kx = SHARP_PRESCALE_MAX;
     if (ky > SHARP_PRESCALE_MAX)
         ky = SHARP_PRESCALE_MAX;
+    *pkx = kx;
+    *pky = ky;
+}
 
+
+static void
+lotr_present_sharp_scaled(SDL_Surface *frame)
+{
+    SDL_Texture *texture;
+    const Uint32 *src;
+    Uint32 *dst;
+    int kx, ky, w, x, y, i;
+
+    lotr_prescale(&kx, &ky);
     w = fb_w * kx;
     texture = lotr_filter_texture(w, fb_h * ky);
     if (texture == NULL)
@@ -1109,6 +1182,66 @@ lotr_present_sharp_scaled(SDL_Surface *frame)
 
     SDL_UpdateTexture(texture, NULL, filter_pixels, w * sizeof(Uint32));
     SDL_RenderCopy(main_window_renderer, texture, NULL, NULL);
+}
+
+
+/*
+  HD: the map from the draw list at the window's resolution (hd.c), the
+  rest of the screen over it. With square pixels at a whole scale it is
+  drawn straight to the window; otherwise into a texture at whole
+  multiples of the game's pixels, then smoothly to the window as the
+  sharp filter does. Smooth (hq4x) is not used; CRT keeps its brightness
+  and scanlines. Returns 0 if it could not draw.
+*/
+
+static int
+lotr_present_hd(Uint8 *newscreen)
+{
+    int kx, ky;
+
+    if (!aspect_43 && display_filter != LOTR_DISPLAY_CRT) {
+        hd_draw(main_window_renderer, newscreen, active_palette, 1, 1);
+        return 1;
+    }
+
+    if (!SDL_RenderTargetSupported(main_window_renderer))
+        return 0;
+    lotr_prescale(&kx, &ky);
+    if (hd_texture != NULL
+        && (hd_texture_w != fb_w * kx || hd_texture_h != fb_h * ky)) {
+        SDL_DestroyTexture(hd_texture);
+        hd_texture = NULL;
+    }
+    if (hd_texture == NULL) {
+        hd_texture = SDL_CreateTexture(main_window_renderer,
+                                       SDL_PIXELFORMAT_ARGB8888,
+                                       SDL_TEXTUREACCESS_TARGET,
+                                       fb_w * kx, fb_h * ky);
+        if (hd_texture == NULL)
+            return 0;
+        SDL_SetTextureScaleMode(hd_texture, SDL_ScaleModeLinear);
+        hd_texture_w = fb_w * kx;
+        hd_texture_h = fb_h * ky;
+    }
+
+    if (SDL_SetRenderTarget(main_window_renderer, hd_texture) != 0)
+        return 0;
+    SDL_RenderClear(main_window_renderer);
+    hd_draw(main_window_renderer, newscreen, active_palette, kx, ky);
+    SDL_SetRenderTarget(main_window_renderer, NULL);
+
+    SDL_RenderCopy(main_window_renderer, hd_texture, NULL, NULL);
+    if (display_filter == LOTR_DISPLAY_CRT) {
+        /* brighter by CRT_BOOST / 256, as lotr_present_crt() */
+        Uint8 m = (CRT_BOOST - 256) * 255 / 256;
+        SDL_SetTextureBlendMode(hd_texture, SDL_BLENDMODE_ADD);
+        SDL_SetTextureColorMod(hd_texture, m, m, m);
+        SDL_RenderCopy(main_window_renderer, hd_texture, NULL, NULL);
+        SDL_SetTextureColorMod(hd_texture, 255, 255, 255);
+        SDL_SetTextureBlendMode(hd_texture, SDL_BLENDMODE_NONE);
+        lotr_draw_scanlines();
+    }
+    return 1;
 }
 
 
@@ -1133,7 +1266,9 @@ lotr_show_screen(Uint8 *newscreen)
 
     SDL_RenderClear(main_window_renderer);
 
-    if (display_filter == LOTR_DISPLAY_SHARP && !aspect_43) {
+    if (hd_on && hd_ready(fb_w, fb_h) && lotr_present_hd(newscreen)) {
+        /* drawn */
+    } else if (display_filter == LOTR_DISPLAY_SHARP && !aspect_43) {
         texture = SDL_CreateTextureFromSurface(main_window_renderer, src);
         SDL_RenderCopy(main_window_renderer, texture, NULL, NULL);
         SDL_DestroyTexture(texture);

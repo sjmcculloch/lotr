@@ -155,6 +155,12 @@ extern int lotr_screen_width_wanted(void);
 /* the game's screen changed size */
 extern void lotr_system_set_screen_size(int w, int h);
 
+/* HD presentation (F8): the map drawn at the window's resolution from
+   map_display()'s draw list, with art from the "hd" pack if present;
+   remembered in settings.txt */
+extern int lotr_hd(void);
+extern void lotr_set_hd(int on);
+
 /* fullscreen on? */
 extern int lotr_fullscreen(void);
 
