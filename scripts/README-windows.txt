@@ -40,6 +40,7 @@ MOUSE
 -----
   Left click on the map    walk there (around obstacles); hold the
                            button to keep following the pointer
+  Left click on someone    walk up to them and talk (see TALKING)
   Right click on the map   main menu
   Left click in a menu     the line or button clicked, e.g. a slot,
                            "eXit", "(Y/N)", the < > arrows
@@ -51,6 +52,29 @@ MOUSE
                            the portrait chooses a character
 The keyboard works as before. A key, or a dialog opening, stops a walk.
 The pointer hides after a few seconds without moving.
+
+TALKING
+-------
+Click on someone on the map and your party walks up to them and the
+conversation opens, as if you had pressed T, Talk and chosen them; if
+they are close enough already it opens at once. eXit then goes straight
+back to the map. If they move, the party follows; a message on the way
+only pauses the walk. Someone who cannot be reached, or has nothing to
+say, tells you so. Any key, an arrow or another click cancels the walk.
+T works exactly as before. "Click to talk" in the settings turns this
+off (a click on someone then only walks there).
+
+"Talk topics" in the settings (off by default) lists topics under
+ABOUT WHAT? as 1.NEWS, 2.KID, ...: click one or press its number to ask
+it, exactly as if you had typed it. With more than nine, Up/Down or the
+wheel shows the rest. You can still type anything; Enter on an empty
+line or a right click goes back.
+  Seen   only topics you have already asked someone about, or read in
+         your journal (what people said, messages, paragraphs)
+  All    everything the person can answer: this gives away clues the
+         game expects you to find
+Topics you asked about before come first, then NEWS. What you have
+asked is part of each saved game.
 
 MAP
 ---
@@ -73,7 +97,7 @@ SETTINGS
 --------
 Options (O), then C (Configure) opens the settings: music on/off, music
 volume, effects volume, display filter, fullscreen, pixel shape,
-widescreen and HD map.
+widescreen, HD map, Click to talk and Talk topics (see TALKING).
   Pixel shape  "4:3 (original)" shows each pixel 1.2 times taller than
                wide, as the game looked on a 1990 monitor; "Square" is
                the shape this build used before.
@@ -195,6 +219,8 @@ Changes in this build:
     in each saved game
   - map of the explored area (Tab), kept in each saved game
   - mouse: menus, dialogs and the main menu; click on the map to walk
+  - click on someone to walk up and talk to them; optional topics to
+    click when asking questions (Seen / All)
   - CD music cues, fight and victory music as in the original CD
     edition; the right sound effects for hits, misses and "cry"
   - original 4:3 pixel shape and widescreen, in the settings

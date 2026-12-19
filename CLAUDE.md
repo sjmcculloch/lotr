@@ -58,7 +58,16 @@ at a data folder.
   empties it. Clicks on the map go to `game_walk_to()`: a BFS over
   `map_can_move_to()` cells, walked by feeding `game_leader_movement()`
   the same direction wishes as the arrow keys (so spots fire). Keys, a
-  dialog, a map change or being moved stop it.
+  dialog, a map change or being moved stop it. A click on a character
+  (`map_character_at()`: boxes `map_display()` records via
+  `shape_bounds_begin/end()`, front-most first, party ignored, 2 px
+  slack) goes to `game_walk_to_character()` instead (setting
+  `click_talk`): the goal is their cell and follows them; a dialog only
+  pauses it (`talk_paused`), any key in `gui_frame()` /
+  `game_talk_cancel()` drops it; `game_talk_arrival()` (after
+  `game_leader_movement()`, no script running, leader standing) calls
+  `gui_talk_to()` once within `map_npc_stay_near()` range, else "You
+  cannot reach <Name>.".
 - `liblotr/lotr_sdl.c` is the **dead SDL1 backend**. Don't edit or copy from it.
 - **Keys / dialogs:** `gui_frame()` in `gui.c` dispatches on literal chars
   (space, a c g h l m o q s t u v). Options menu: s save, l load, m music,
@@ -68,6 +77,16 @@ at a data folder.
   written when a new map is entered, once `game_can_save()`). Saves are
   plain XML, written to `.tmp` then swapped in; slots 1-9 keep a `.bak`.
   `game_open_save()` validates a file before `game_load()` touches state.
+- **Talk:** T -> `dialog_talk_main_show()` -> TALK TO WHO ->
+  `dialog_talk_show()`; `gui_talk_to(id)` skips the lists and sets
+  `talk_direct` (eXit / empty question go back to the map via
+  `dialog_talk_leave()`; cleared by `quit_menu()` and the TALK menu).
+  Keyword tables (`texts[1..]`, filled by map scripts): walk them with
+  `character_question_entry()`, answer with `character_question_answer()`
+  (the original matcher: first keyword the question starts with).
+  `topics.c` picks the rows for "ABOUT WHAT?" (setting `talk_topics`):
+  each row sends the stored keyword through the same Enter path; digits
+  pick rows (keywords never contain digits); Off is pixel identical.
 - **Data paths:** `lotr_data_directory()` in `utils.c` resolves `$LOTR_DATA`,
   then `<exe dir>/cd`, then the compiled default. Saves: `<exe dir>/saves`
   on Windows, `~/.lotr` elsewhere. Reads go through `lotr_fopen()` /
@@ -174,6 +193,10 @@ at a data folder.
   nodes "text"). Viewer: `dialog_journal_*` in gui.c, key J.
   NPC talk tables are filled by map scripts as you play, so a harness
   needs a loaded save or must set `character->texts` itself.
+  Answered keywords (and who) are also kept as topics
+  (`journal_add_topic()`, saved as `<topics>`; older saves rebuild them
+  from the journal's conversations). `journal_epoch()` changes on
+  clear/load; `topics.c` keeps an upper-case copy of everything read.
 - **Map overview:** `map_display()` marks every large tile on screen as
   explored (`map_explored`, 64x64 bits per map, saved as `<explored>`;
   older saves start empty). `map_render_overview()` shrinks the current
@@ -186,8 +209,10 @@ at a data folder.
   `settings.txt` ("key = value", other lines kept): next to the exe on
   Windows, `~/.lotr` elsewhere. Keys: `display`, `fullscreen` (F11 too),
   `music` (on/off, also Options M), `music_volume` (overrides music.txt),
-  `effects_volume`. Each is read where it is applied: `lotr_system_init()`
-  (display, fullscreen), `sound_init()` (effects), cdmusic `init()` (music).
+  `effects_volume`, `click_talk` (on|off), `talk_topics` (off|seen|all).
+  Each is read where it is applied: `lotr_system_init()`
+  (display, fullscreen), `sound_init()` (effects), cdmusic `init()` (music),
+  `gui_init()` (click_talk, talk_topics).
   The menu font has no `#`; check glyphs before using new symbols.
 - **Music:** the CD editions used CD audio. `cdmusic.c` plays ripped
   `cd/music/trackNN.(ogg|flac|mp3|wav)` with settings in `music.txt`

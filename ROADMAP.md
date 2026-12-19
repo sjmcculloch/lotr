@@ -50,3 +50,8 @@ explicitly out of scope.
       used only while the cell has that large tile; `dumpart` writes each
       map's layout (`maps/<map>.txt`, `maps/<map>_cells.txt`).
     - Later phases (art, torch light falloff, ...) are not planned yet.
+12. ~~**Talking without menus**~~ (done): click someone on the map to walk
+    up and talk (`click_talk`, on by default); optional topic rows to
+    click under "ABOUT WHAT?" (`talk_topics` = off | seen | all), built
+    from the character's keyword table and what the journal says the
+    player has read or asked (`topics.c`).
