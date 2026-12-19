@@ -147,4 +147,9 @@ extern void drawlist_note_pixels(int x, int y, const Uint8 *data, int pitch,
    counts as written */
 extern void drawlist_note_restore(const Uint8 *screen);
 
+/* the mask under x, y, w, h (screen) to buf (at least w * h bytes), or
+   back from it if restore: for something shown for one frame only */
+extern void drawlist_mask_copy(int x, int y, int w, int h, Uint8 *buf,
+                               int restore);
+
 #endif /* _DRAWLIST_H */

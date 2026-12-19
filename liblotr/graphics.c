@@ -665,6 +665,80 @@ graphics_update_screen(void)
 
 
 /*
+  something shown for one frame only (the name under the mouse): what is
+  under screen rectangle x, y, w, h is kept by graphics_overlay_begin(),
+  drawn over as usual, shown, and put back exactly, with the HD renderer's
+  record of it, by graphics_overlay_end()
+*/
+
+static Uint8 *overlay_pixels = NULL, *overlay_mask = NULL;
+static int overlay_x, overlay_y, overlay_w, overlay_h;
+
+int
+graphics_overlay_begin(int x, int y, int w, int h)
+{
+    int j;
+
+    graphics_overlay_end();
+    if (main_screen == NULL)
+        return 0;
+    if (x < 0) {
+        w += x;
+        x = 0;
+    }
+    if (y < 0) {
+        h += y;
+        y = 0;
+    }
+    if (x + w > screen_width)
+        w = screen_width - x;
+    if (y + h > screen_height)
+        h = screen_height - y;
+    if (w <= 0 || h <= 0)
+        return 0;
+
+    overlay_pixels = malloc(w * h);
+    overlay_mask = malloc(w * h);
+    if (overlay_pixels == NULL || overlay_mask == NULL) {
+        free(overlay_pixels);
+        free(overlay_mask);
+        overlay_pixels = overlay_mask = NULL;
+        return 0;
+    }
+    overlay_x = x;
+    overlay_y = y;
+    overlay_w = w;
+    overlay_h = h;
+    for (j = 0; j < h; ++j)
+        memcpy(overlay_pixels + j * w,
+               main_screen + (y + j) * screen_width + x, w);
+    drawlist_mask_copy(x, y, w, h, overlay_mask, 0);
+    return 1;
+}
+
+
+void
+graphics_overlay_end(void)
+{
+    int j;
+
+    if (overlay_pixels == NULL)
+        return;
+    /* (unless the screen changed size meanwhile) */
+    if (main_screen != NULL && overlay_x + overlay_w <= screen_width)
+        for (j = 0; j < overlay_h; ++j)
+            memcpy(main_screen + (overlay_y + j) * screen_width + overlay_x,
+                   overlay_pixels + j * overlay_w, overlay_w);
+    drawlist_mask_copy(overlay_x, overlay_y, overlay_w, overlay_h,
+                       overlay_mask, 1);
+    free(overlay_pixels);
+    free(overlay_mask);
+    overlay_pixels = overlay_mask = NULL;
+}
+
+
+
+/*
   clears the screen
 */
 

@@ -137,6 +137,11 @@ extern int graphics_apply_screen_mode(void);
 /* updates the screen */
 extern void graphics_update_screen(void);
 
+/* shown for one frame only: keep what is under a screen rectangle, then
+   put it back exactly (the HD renderer's record too) */
+extern int graphics_overlay_begin(int x, int y, int w, int h);
+extern void graphics_overlay_end(void);
+
 /* clears the screen */
 extern void graphics_clear_screen(void);
 

@@ -383,3 +383,40 @@ drawlist_note_restore(const Uint8 *screen)
     if (phase == 0 && list.valid)
         memset(list.mask, 1, list.w * list.h);
 }
+
+
+/* clip x, y, w, h (screen) to the map window; 0 if nothing is left */
+static int
+drawlist_clip(int *x, int *y, int *w, int *h)
+{
+    *x -= list.x;
+    *y -= list.y;
+    if (*x < 0) {
+        *w += *x;
+        *x = 0;
+    }
+    if (*y < 0) {
+        *h += *y;
+        *y = 0;
+    }
+    if (*x + *w > list.w)
+        *w = list.w - *x;
+    if (*y + *h > list.h)
+        *h = list.h - *y;
+    return *w > 0 && *h > 0;
+}
+
+
+void
+drawlist_mask_copy(int x, int y, int w, int h, Uint8 *buf, int restore)
+{
+    int j;
+
+    if (!list.valid || list.mask == NULL || !drawlist_clip(&x, &y, &w, &h))
+        return;
+    for (j = 0; j < h; ++j)
+        if (restore)
+            memcpy(list.mask + (y + j) * list.w + x, buf + j * w, w);
+        else
+            memcpy(buf + j * w, list.mask + (y + j) * list.w + x, w);
+}
