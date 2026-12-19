@@ -1188,17 +1188,19 @@ game_walk_step(int *left, int *right, int *up, int *down)
 
 
 
-/* is character id near enough to talk to, as TALK TO WHO sees it? */
+/* is character id near enough to talk to? The test TALK TO WHO makes
+   (map_npc_stay_near), without its limit of ten names */
 static int
 game_talk_in_range(int id)
 {
-    int codes[10], n, i;
+    int x, y;
 
-    n = map_npc_stay_near(leader, codes, 0);
-    for (i = 0; i < n; ++i)
-        if (codes[i] == id)
-            return 1;
-    return 0;
+    if (leader == NULL || id == leader->id
+        || !map_character_position(id, &x, &y)
+        || game_in_party(character_get(id)))
+        return 0;
+    return abs(leader->x - x) < MAP_NEAR_DISTANCE
+        && abs(leader->y - y) < MAP_NEAR_DISTANCE;
 }
 
 
