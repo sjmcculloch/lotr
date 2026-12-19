@@ -64,5 +64,7 @@ liblotr_la_SOURCES = \
 	stb_image.h \
 	timing.c \
 	timing.h \
+	topics.c \
+	topics.h \
 	utils.c \
 	utils.h
