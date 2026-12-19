@@ -40,6 +40,7 @@
 #include "shape.h"
 #include "sound.h"
 #include "timing.h"
+#include "topics.h"
 #include "utils.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -335,6 +336,8 @@ static void gui_clickmap_add(int x, int y, int w, int h, int key);
 
 /* keys only the mouse produces: a row of a list (settings) */
 #define GUI_MOUSE_KEY_ROW 0x20000
+/* right click where it means "back" but no key does (question topics) */
+#define GUI_MOUSE_KEY_BACK 0x20100
 
 /* registers line `line` of the last scroll drawn as a whole */
 static void
@@ -3270,8 +3273,56 @@ dialog_talk_show(int character_id, int text_id)
 
 char dialog_question_text[DEFAULT_SCROLL_WIDTH + 1];
 int dialog_question_len;
-const char *dialog_question_scroll_text[7];
+const char *dialog_question_scroll_text[12];
 int dialog_cursor;
+
+/* topics to click (setting talk_topics): up to 9 rows under the typing
+   line, paged with Up/Down when there are more */
+#define QUESTION_TOPIC_ROWS 9
+static Topic question_topics[TOPICS_MAX];
+static int question_topics_num = 0;     /* 0: no rows, as the original */
+static int question_topics_offset = 0;
+static int question_lines = 7;
+static char question_rows[QUESTION_TOPIC_ROWS][DEFAULT_SCROLL_WIDTH + 1];
+
+
+static void
+dialog_question_draw(void)
+{
+    int i;
+
+    draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, question_lines,
+                dialog_question_scroll_text);
+
+    /* a whole row is the topic's number, whatever words are in it */
+    for (i = 0; i < QUESTION_TOPIC_ROWS; ++i)
+        if (question_topics_offset + i < question_topics_num)
+            gui_clickmap_add_scroll_line(2 + i, '1' + i);
+}
+
+
+/* rows for the topics from question_topics_offset on */
+static void
+dialog_question_rows(void)
+{
+    int i, k;
+
+    for (i = 2; i < question_lines; ++i)
+        dialog_question_scroll_text[i] = "";
+
+    for (i = 0; i < QUESTION_TOPIC_ROWS; ++i) {
+        k = question_topics_offset + i;
+        if (k >= question_topics_num)
+            break;
+        snprintf(question_rows[i], sizeof(question_rows[i]), "%d.%s", i + 1,
+                 question_topics[k].label);
+        dialog_question_scroll_text[2 + i] = question_rows[i];
+    }
+
+    if (question_topics_num > QUESTION_TOPIC_ROWS)
+        dialog_question_scroll_text[question_lines - 1] = "   UP DOWN";
+}
+
 
 void
 dialog_question_show()
@@ -3289,15 +3340,31 @@ dialog_question_show()
     dialog_question_text[0] = 0;
     dialog_cursor = 0;
 
+    question_topics_num = 0;
+    question_topics_offset = 0;
+    if (gui_talk_topics != TALK_TOPICS_OFF && !wizard_mode
+        && dialog_questioned_character != NULL) {
+        topics_corpus_sync(gui_paragraph_plain);
+        question_topics_num =
+            topics_list(dialog_questioned_character,
+                        gui_talk_topics == TALK_TOPICS_ALL ? TOPICS_ALL
+                        : TOPICS_SEEN, DEFAULT_SCROLL_WIDTH - 2,
+                        question_topics, TOPICS_MAX);
+    }
+
+    /* "ABOUT WHAT?", the typing line, rows (at least 5), "UP DOWN" */
+    if (question_topics_num <= 5)
+        question_lines = 7;
+    else if (question_topics_num <= QUESTION_TOPIC_ROWS)
+        question_lines = 2 + question_topics_num;
+    else
+        question_lines = 3 + QUESTION_TOPIC_ROWS;
+
     dialog_question_scroll_text[0] = "ABOUT WHAT?";
     dialog_question_scroll_text[1] = dialog_question_text;
-    dialog_question_scroll_text[2] = "";
-    dialog_question_scroll_text[3] = "";
-    dialog_question_scroll_text[4] = "";
-    dialog_question_scroll_text[5] = "";
-    dialog_question_scroll_text[6] = "";
+    dialog_question_rows();
 
-    draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, 7, dialog_question_scroll_text);
+    dialog_question_draw();
 }
 
 
@@ -3320,6 +3387,41 @@ dialog_question_key(int key)
 
     if (key == KEY_BACKSPACE)
         dialog_question_len--;
+
+    if (question_topics_num > 0) {
+        /* right click: leave, as Enter on an empty line does */
+        if (key == GUI_MOUSE_KEY_BACK) {
+            dialog_talk_leave();
+            return;
+        }
+
+        if (key == KEY_UP || key == KEY_DOWN) {
+            int last = (question_topics_num - 1) / QUESTION_TOPIC_ROWS
+                * QUESTION_TOPIC_ROWS;
+
+            question_topics_offset += key == KEY_DOWN ? QUESTION_TOPIC_ROWS
+                : -QUESTION_TOPIC_ROWS;
+            if (question_topics_offset < 0)
+                question_topics_offset = 0;
+            if (question_topics_offset > last)
+                question_topics_offset = last;
+            dialog_question_rows();
+            dialog_question_draw();
+            return;
+        }
+
+        /* a topic: exactly as if its keyword was typed */
+        if (key >= '1' && key <= '9') {
+            int k = question_topics_offset + key - '1';
+
+            if (k >= question_topics_num)
+                return;
+            snprintf(dialog_question_text, sizeof(dialog_question_text),
+                     "%s", question_topics[k].keyword);
+            dialog_question_len = strlen(dialog_question_text);
+            key = KEY_ENTER;
+        }
+    }
 
     if (key == KEY_ENTER) {
 
@@ -4119,7 +4221,8 @@ gui_mouse_key(void)
                 case MAIN_MENU:
                     /* in combat X would end the character's turn */
                     return combat_get_mode() ? 0 : 'x';
-                case DIALOG_QUESTION:  /* typing */
+                case DIALOG_QUESTION:  /* typing; with topics: back */
+                    return question_topics_num > 0 ? GUI_MOUSE_KEY_BACK : 0;
                 case DIALOG_MESSAGE_YN:
                 case DIALOG_DIED:
                     return 0;
@@ -4205,8 +4308,7 @@ gui_frame(void)
             0x80 - 4 + abs(dialog_cursor);
         dialog_question_text[dialog_question_len + 1] = 0;
 
-        draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, 7,
-                    dialog_question_scroll_text);
+        dialog_question_draw();
         dialog_cursor++;
         if (dialog_cursor == 4)
             dialog_cursor = -2;
