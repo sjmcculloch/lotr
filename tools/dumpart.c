@@ -184,19 +184,35 @@ hash_bytes(Uint64 h, const void *data, size_t n)
    output directory safety
    --------------------------------------------------------------------- */
 
-/* is path (absolute, resolved) equal to or below dir? */
+/*
+  is path (absolute, resolved) equal to or below dir? Compared by device
+  and inode, not by name, so a case-insensitive file system (/mnt/c)
+  cannot hide it; parts of path that do not exist yet are skipped
+*/
 static int
 path_inside(const char *path, const char *dir)
 {
-    size_t n = strlen(dir);
+    char p[PATH_MAX];
+    struct stat d, st;
+    char *slash;
 
-    if (n == 0)
+    if (stat(dir, &d) != 0)
         return 0;
-    if (n == 1 && dir[0] == '/')
-        return 1;
-    if (strncmp(path, dir, n))
-        return 0;
-    return path[n] == 0 || path[n] == '/';
+    xsnprintf(p, sizeof(p), "%s", path);
+    for (;;) {
+        if (stat(p, &st) == 0 && st.st_dev == d.st_dev
+            && st.st_ino == d.st_ino)
+            return 1;
+        if (strcmp(p, "/") == 0)
+            return 0;
+        slash = strrchr(p, '/');
+        if (slash == NULL)
+            return 0;
+        if (slash == p)
+            p[1] = 0;
+        else
+            *slash = 0;
+    }
 }
 
 /*
