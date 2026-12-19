@@ -359,17 +359,10 @@ drawlist_note_pixels(int x, int y, const Uint8 *data, int pitch, int w,
 void
 drawlist_note_restore(const Uint8 *screen)
 {
-    int i, j;
+    (void)screen;
 
-    if (phase != 0 || !list.valid)
-        return;
-
-    /* what equals the map picture is the map again */
-    for (j = 0; j < list.h; ++j) {
-        const Uint8 *s = screen + (list.y + j) * list.screen_w + list.x;
-        const Uint8 *p = list.picture + j * list.w;
-        Uint8 *m = list.mask + j * list.w;
-        for (i = 0; i < list.w; ++i)
-            m[i] = s[i] != p[i];
-    }
+    /* whatever was restored is not known to be the recorded map: show it
+       as it is until the next map_display() */
+    if (phase == 0 && list.valid)
+        memset(list.mask, 1, list.w * list.h);
 }

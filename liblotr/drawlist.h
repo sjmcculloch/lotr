@@ -128,7 +128,8 @@ extern void drawlist_set_palette_state(int fade, int cycle_step);
 extern void drawlist_note_rect(int x, int y, int w, int h);
 extern void drawlist_note_pixels(int x, int y, const Uint8 *data, int pitch,
                                  int w, int h, int alpha);
-/* the whole screen was replaced (graphics_load_screen()) */
+/* the whole screen was replaced (graphics_load_screen()): all of it
+   counts as written */
 extern void drawlist_note_restore(const Uint8 *screen);
 
 #endif /* _DRAWLIST_H */
