@@ -962,8 +962,11 @@ game_convert(int game_id)
 
   The search covers WALK_MAX_SIDE cells square around start and goal; a
   plan visits at most that many cells, and is made again only when the
-  way is blocked or the person walked to moves to another cell. Plans
-  start from the cell the leader stands in once the step under way ends.
+  way is blocked or the person walked to moves to another cell. A plain
+  click whose goal can not be reached goes only as near as the box
+  around start and goal (plus WALK_MARGIN) allows, not round the whole
+  square. Plans start from the cell the leader stands in once the step
+  under way ends.
 
   One character id can stand in several places of a map (generic people:
   a "Hobbit" in each room); only the last one placed is at the
@@ -971,6 +974,7 @@ game_convert(int game_id)
   the map's character list (map_character_slot_at, map_slot_position).
 */
 
+#define WALK_MARGIN 12          /* plain walks: cells beyond start and goal */
 #define WALK_MAX_SIDE 160
 #define WALK_MAX_PATH (WALK_MAX_SIDE * WALK_MAX_SIDE)
 #define TALK_CLOSE 8            /* walk up to two cells from them ... */
@@ -1056,6 +1060,76 @@ game_leader_stand(int *x, int *y)
 }
 
 
+static int walk_prev[WALK_MAX_PATH];    /* index of the cell we came from */
+static int walk_queue[WALK_MAX_PATH];
+static int walk_steps[WALK_MAX_PATH];   /* from the start */
+
+/*
+  breadth first search over the cells of the area x0, y0, w x h from
+  the leader, standing at character position lx, ly (cell sx, sy), toward the goal; for a talk walk (talk),
+  toward someone at character position tx, ty. Returns the index of the
+  best cell reached, its distance in *bestd: for a talk walk 2 out of
+  range, 1 in range, 0 close; else the cells' distance to the goal
+*/
+static int
+game_walk_search(int x0, int y0, int w, int h, int lx, int ly,
+                 int talk, int tx, int ty, int *bestd)
+{
+    int sx = lx / 4, sy = ly / 4, limit = -1;
+    int head = 0, tail = 0, best, d, i, c, n, x, y, px, py;
+    static const int dx[4] = { -1, 1, 0, 0 };
+    static const int dy[4] = { 0, 0, -1, 1 };
+
+    for (i = 0; i < w * h; ++i)
+        walk_prev[i] = -2;      /* not reached */
+
+    c = (sy - y0) * w + (sx - x0);
+    walk_prev[c] = -1;
+    walk_steps[c] = 0;
+    walk_queue[tail++] = c;
+    best = c;
+    if (talk)
+        *bestd = game_talk_near(lx, ly, tx, ty) ? 0 : 2;
+    else
+        *bestd = abs(sx - walk_goal_x) + abs(sy - walk_goal_y);
+
+    while (head < tail && *bestd > 0) {
+        c = walk_queue[head++];
+        if (limit >= 0 && walk_steps[c] >= limit)
+            break;              /* close is too far round: in range will do */
+        for (i = 0; i < 4 && *bestd > 0; ++i) {
+            x = c % w + dx[i];
+            y = c / w + dy[i];
+            if (x < 0 || y < 0 || x >= w || y >= h)
+                continue;
+            n = y * w + x;
+            if (walk_prev[n] != -2
+                || !map_can_move_to(leader, x0 + x, y0 + y))
+                continue;
+            walk_prev[n] = c;
+            walk_steps[n] = walk_steps[c] + 1;
+            walk_queue[tail++] = n;
+            if (talk) {
+                /* each step moves the leader by 4 */
+                px = lx + 4 * (x0 + x - sx);
+                py = ly + 4 * (y0 + y - sy);
+                d = !game_talk_near(px, py, tx, ty) ? 2
+                    : abs(px - tx) > TALK_CLOSE
+                    || abs(py - ty) > TALK_CLOSE;
+                if (d < 2 && limit < 0)
+                    limit = walk_steps[n] + TALK_DETOUR;
+            } else
+                d = abs(x0 + x - walk_goal_x) + abs(y0 + y - walk_goal_y);
+            if (d < *bestd) {
+                *bestd = d;
+                best = n;
+            }
+        }
+    }
+    return best;
+}
+
+
 /*
   path from the party to the goal cell, or as near it as possible; when
   walking to someone (talk_target), the shortest path to a cell from
@@ -1063,16 +1137,18 @@ game_leader_stand(int *x, int *y)
   (TALK_CLOSE) if it is not much longer. Plans from where the leader
   stands once the step under way (if any) ends. Returns 1 if there are
   steps to take.
+
+  A plain walk first searches the bounding box of start and goal plus
+  WALK_MARGIN, then the whole WALK_MAX_SIDE square; if the goal can not be
+  reached in either, it walks to the cell of the box nearest the goal (so
+  no long detour toward an unreachable goal).
 */
 static int
 game_walk_plan(void)
 {
-    static int prev[WALK_MAX_PATH];     /* index of the cell we came from */
-    static int queue[WALK_MAX_PATH];
-    static int steps[WALK_MAX_PATH];    /* from the start */
-    int lx, ly, sx, sy;
-    int x0, y0, w, h, tx = 0, ty = 0, talk, px, py, limit = -1;
-    int head = 0, tail = 0, best, bestd, d, i, c, n, x, y, dir;
+    int lx, ly, sx, sy, tx = 0, ty = 0, talk;
+    int x0, y0, w, h, bx0, by0, bx1, by1, bw = 0, bh = 0;
+    int best = 0, bestd, d, i, c, n, dir;
     static const int dx[4] = { -1, 1, 0, 0 };
     static const int dy[4] = { 0, 0, -1, 1 };
     static const int dirs[4] = { CHARACTER_LEFT, CHARACTER_RIGHT,
@@ -1094,68 +1170,60 @@ game_walk_plan(void)
     if (abs(sx - walk_goal_x) >= WALK_MAX_SIDE - 8
         || abs(sy - walk_goal_y) >= WALK_MAX_SIDE - 8)
         return 0;
+    w = h = WALK_MAX_SIDE;
     x0 = (sx + walk_goal_x) / 2 - WALK_MAX_SIDE / 2;
     y0 = (sy + walk_goal_y) / 2 - WALK_MAX_SIDE / 2;
     if (x0 < 0)
         x0 = 0;
     if (y0 < 0)
         y0 = 0;
-    w = h = WALK_MAX_SIDE;
 
-    for (i = 0; i < w * h; ++i)
-        prev[i] = -2;           /* not reached */
+    if (talk) {
+        best = game_walk_search(x0, y0, w, h, lx, ly, 1, tx, ty, &bestd);
+        if (bestd > 1)
+            return 0;           /* never near enough: do not walk */
+    } else {
+        /* the box around start and goal (as plain walks always had) */
+        bx0 = (sx < walk_goal_x ? sx : walk_goal_x) - WALK_MARGIN;
+        by0 = (sy < walk_goal_y ? sy : walk_goal_y) - WALK_MARGIN;
+        bx1 = (sx > walk_goal_x ? sx : walk_goal_x) + WALK_MARGIN;
+        by1 = (sy > walk_goal_y ? sy : walk_goal_y) + WALK_MARGIN;
+        if (bx0 < 0)
+            bx0 = 0;
+        if (by0 < 0)
+            by0 = 0;
+        bw = bx1 - bx0 + 1;
+        bh = by1 - by0 + 1;
+        if (bw > WALK_MAX_SIDE || bh > WALK_MAX_SIDE)
+            bw = bh = 0;        /* too big: the square only */
 
-    c = (sy - y0) * w + (sx - x0);
-    prev[c] = -1;
-    steps[c] = 0;
-    queue[tail++] = c;
-    best = c;
-    /* talking: 2 until a cell in talk range is found, 1 until one close
-       to them, then 0 */
-    if (talk)
-        bestd = game_talk_near(lx, ly, tx, ty) ? 0 : 2;
-    else
-        bestd = abs(sx - walk_goal_x) + abs(sy - walk_goal_y);
-
-    while (head < tail && bestd > 0) {
-        c = queue[head++];
-        if (limit >= 0 && steps[c] >= limit)
-            break;              /* close is too far round: in range will do */
-        for (i = 0; i < 4 && bestd > 0; ++i) {
-            x = c % w + dx[i];
-            y = c / w + dy[i];
-            if (x < 0 || y < 0 || x >= w || y >= h)
-                continue;
-            n = y * w + x;
-            if (prev[n] != -2
-                || !map_can_move_to(leader, x0 + x, y0 + y))
-                continue;
-            prev[n] = c;
-            steps[n] = steps[c] + 1;
-            queue[tail++] = n;
-            if (talk) {
-                /* each step moves the leader by 4 */
-                px = lx + 4 * (x0 + x - sx);
-                py = ly + 4 * (y0 + y - sy);
-                d = !game_talk_near(px, py, tx, ty) ? 2
-                    : abs(px - tx) > TALK_CLOSE
-                    || abs(py - ty) > TALK_CLOSE;
-                if (d < 2 && limit < 0)
-                    limit = steps[n] + TALK_DETOUR;
-            } else
-                d = abs(x0 + x - walk_goal_x) + abs(y0 + y - walk_goal_y);
-            if (d < bestd) {
-                bestd = d;
-                best = n;
+        bestd = 1;
+        if (bw > 0)
+            best = game_walk_search(bx0, by0, bw, bh, lx, ly, 0, 0, 0,
+                                    &bestd);
+        if (bestd > 0) {
+            /* not in the box: a way round, further out? */
+            best = game_walk_search(x0, y0, w, h, lx, ly, 0, 0, 0, &bestd);
+            if (bestd > 0) {
+                /* none: as near as the box allows */
+                if (bw == 0)
+                    return 0;
+                best = game_walk_search(bx0, by0, bw, bh, lx, ly, 0, 0, 0,
+                                        &bestd);
+                x0 = bx0;
+                y0 = by0;
+                w = bw;
             }
+        } else {
+            x0 = bx0;
+            y0 = by0;
+            w = bw;
         }
     }
-    if (talk && bestd > 1)
-        return 0;               /* never near enough: do not walk */
 
     /* walk back from the best cell, then reverse */
-    for (c = best; prev[c] >= 0; c = prev[c]) {
-        n = prev[c];
+    for (c = best; walk_prev[c] >= 0; c = walk_prev[c]) {
+        n = walk_prev[c];
         for (dir = 0; dir < 4; ++dir)
             if (n % w + dx[dir] == c % w && n / w + dy[dir] == c / w)
                 break;
