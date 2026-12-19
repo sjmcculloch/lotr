@@ -2,6 +2,7 @@ AM_CPPFLAGS = -I../liblotr -DPREFIX='"@prefix@"' $(SDL_CFLAGS) $(XML2_CFLAGS)
 
 bin_PROGRAMS = \
 	dendx \
+	dumpart \
 	getbuildings_ttt \
 	getcharacters \
 	getcharacters_ttt \
@@ -16,6 +17,10 @@ bin_PROGRAMS = \
 
 dendx_LDADD = ../liblotr/liblotr.la
 dendx_SOURCES = dendx.c
+
+dumpart_LDADD = ../liblotr/liblotr.la $(SDL_LIBS) -lm
+dumpart_CPPFLAGS = $(AM_CPPFLAGS) -DDUMPART_SRCDIR='"$(abs_top_srcdir)"'
+dumpart_SOURCES = dumpart.c stb_image_write.c stb_image_write.h
 
 getbuildings_ttt_LDADD = ../liblotr/liblotr.la
 getbuildings_ttt_SOURCES = getbuildings_ttt.c

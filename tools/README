@@ -6,3 +6,8 @@ copy lord.exe to this directory, compile the tools and run them
 
 
 
+dumpart <output-dir> (needs LOTR_DATA or the data in the usual place)
+dumps every map tile, large tile, basic tile and character shape frame
+to PNG files named by id, per tile set (map_get_tileset_id()), plus
+census.txt / census.csv. The art is Interplay's: the output directory
+must be outside any git work tree, and the tool refuses otherwise.
