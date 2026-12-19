@@ -60,7 +60,8 @@ extern int topics_find(const char *text, const char *keyword, char *full,
   (up to the default reply), each one the matcher really answers with its
   own entry; a keyword that is a prefix of another with the same answer
   is shown once, as the longer. In TOPICS_SEEN only what was asked of
-  anyone before or read. Order: asked of this character, NEWS, the rest.
+  anyone before or read, and NEWS always. Order: asked of this character,
+  NEWS, the rest.
   Labels are at most label_width characters. Returns how many.
 */
 extern int topics_list(const Character *character, int mode,

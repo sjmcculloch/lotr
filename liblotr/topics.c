@@ -214,6 +214,14 @@ topics_asked(const TopicGroup *g, char keywords[][TOPIC_LEN], int who)
 }
 
 
+/* the group NEWS brings */
+static int
+topics_is_news(const TopicGroup *g, char keywords[][TOPIC_LEN])
+{
+    return !strcmp(keywords[g->send], "NEWS");
+}
+
+
 int
 topics_list(const Character *character, int mode, int label_width,
             Topic *out, int max)
@@ -283,11 +291,12 @@ topics_list(const Character *character, int mode, int label_width,
             b->dropped = 1;
         }
 
-    /* which to show */
+    /* which to show; NEWS, the opener anyone answers, gives nothing away */
     for (i = 0; i < groups_num; ++i) {
         if (groups[i].dropped)
             continue;
-        if (mode == TOPICS_SEEN && !topics_asked(groups + i, keywords, -1)) {
+        if (mode == TOPICS_SEEN && !topics_is_news(groups + i, keywords)
+            && !topics_asked(groups + i, keywords, -1)) {
             for (g = 0; g < groups[i].members_num; ++g)
                 if (topics_find(text, keywords[groups[i].members[g]], NULL,
                                 0))
@@ -304,7 +313,7 @@ topics_list(const Character *character, int mode, int label_width,
         for (i = 0; i < order_num && n < max; ++i) {
             TopicGroup *t = groups + order[i];
             int asked = topics_asked(t, keywords, character->id);
-            int news = !strcmp(keywords[t->send], "NEWS");
+            int news = topics_is_news(t, keywords);
 
             if ((pass == 0 && !asked) || (pass == 1 && (asked || !news))
                 || (pass == 2 && (asked || news)))

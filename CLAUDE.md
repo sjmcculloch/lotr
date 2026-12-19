@@ -87,6 +87,9 @@ at a data folder.
   `topics.c` picks the rows for "ABOUT WHAT?" (setting `talk_topics`):
   each row sends the stored keyword through the same Enter path; digits
   pick rows (keywords never contain digits); Off is pixel identical.
+  Seen offers what was asked of anyone or read, plus NEWS always (the
+  universal opener gives nothing away); order: asked of this NPC, NEWS,
+  the rest.
 - **Data paths:** `lotr_data_directory()` in `utils.c` resolves `$LOTR_DATA`,
   then `<exe dir>/cd`, then the compiled default. Saves: `<exe dir>/saves`
   on Windows, `~/.lotr` elsewhere. Reads go through `lotr_fopen()` /

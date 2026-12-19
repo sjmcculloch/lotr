@@ -70,7 +70,8 @@ it, exactly as if you had typed it. With more than nine, Up/Down or the
 wheel shows the rest. You can still type anything; Enter on an empty
 line or a right click goes back.
   Seen   only topics you have already asked someone about, or read in
-         your journal (what people said, messages, paragraphs)
+         your journal (what people said, messages, paragraphs); NEWS is
+         always there for anyone who answers it
   All    everything the person can answer: this gives away clues the
          game expects you to find
 Topics you asked about before come first, then NEWS. What you have
