@@ -95,6 +95,11 @@ int gui_click_talk = 1;
 #define TALK_TOPICS_ALL  2
 int gui_talk_topics = TALK_TOPICS_OFF;
 
+/* the name of whoever is under the mouse pointer on the map, and a hand
+   pointer over someone a click would talk to (setting hover_names =
+   on|off) */
+int gui_hover_names = 1;
+
 /* Show cart10 after DIALOG_DIED */
 static int dialog_died_show_cartoon = FALSE;
 
@@ -166,6 +171,8 @@ gui_init(void)
 
         if (lotr_setting_get("click_talk", v, sizeof(v)))
             gui_click_talk = strcmp(v, "off") != 0;
+        if (lotr_setting_get("hover_names", v, sizeof(v)))
+            gui_hover_names = strcmp(v, "off") != 0;
         if (lotr_setting_get("talk_topics", v, sizeof(v)))
             gui_talk_topics = !strcmp(v, "all") ? TALK_TOPICS_ALL
                 : !strcmp(v, "seen") ? TALK_TOPICS_SEEN : TALK_TOPICS_OFF;
@@ -1629,6 +1636,7 @@ enum {
     SETTING_HD,
     SETTING_CLICK_TALK,
     SETTING_TALK_TOPICS,
+    SETTING_HOVER_NAMES,
     SETTINGS_NUM
 };
 
@@ -1655,7 +1663,7 @@ dialog_settings_draw(void)
     static const char *labels[SETTINGS_NUM] = {
         "Music", "Music volume", "Effects volume", "Display", "Fullscreen",
         "Pixel shape", "Widescreen", "HD map", "Click to talk",
-        "Talk topics"
+        "Talk topics", "Names on hover"
     };
     static const char *topics_names[3] = { "Off", "Seen", "All (spoilers)" };
     static const char *display_names[LOTR_DISPLAY_FILTERS] = {
@@ -1706,6 +1714,10 @@ dialog_settings_draw(void)
             case SETTING_TALK_TOPICS:
                 snprintf(value, sizeof(value), "%s",
                          topics_names[gui_talk_topics]);
+                break;
+            case SETTING_HOVER_NAMES:
+                snprintf(value, sizeof(value), "%s",
+                         gui_hover_names ? "On" : "Off");
                 break;
             default:
                 snprintf(value, sizeof(value), "%s",
@@ -1793,6 +1805,11 @@ dialog_settings_key(int key)
             case SETTING_CLICK_TALK:
                 gui_click_talk = !gui_click_talk;
                 lotr_setting_set("click_talk", gui_click_talk ? "on" : "off");
+                break;
+            case SETTING_HOVER_NAMES:
+                gui_hover_names = !gui_hover_names;
+                lotr_setting_set("hover_names",
+                                 gui_hover_names ? "on" : "off");
                 break;
             case SETTING_TALK_TOPICS:
                 gui_talk_topics = (gui_talk_topics + 3 + delta) % 3;
@@ -4347,6 +4364,115 @@ gui_mouse_key(void)
 
 
 
+/*
+  mouse hover: the name of whoever is under the pointer, in a small label
+  over (or under) them. It is drawn for one frame only: what it covers is
+  put back once the frame is shown, so it never ends up in saved screens,
+  under dialogs or in the HD renderer's record.
+*/
+
+#define HOVER_BORDER 0x52       /* the scrolls' parchment */
+#define HOVER_FILL   0x40       /* black */
+#define HOVER_PARTY  0x53       /* light parchment: one of the party */
+#define HOVER_OTHER  0x42       /* gold: anyone else */
+#define HOVER_GAP    1          /* between the sprite and the label */
+
+static int hover_drawn = 0;
+
+void
+gui_hover_begin(int map_shown)
+{
+    int x, y, id, box[4];
+    int mx, my, mw, mh;
+    int lx, ly, w, h, len, i, j, k, ink, paper;
+    Character *character;
+    Pixmap *label;
+    Pixmap *glyph;
+
+    hover_drawn = 0;
+    if (!map_shown || !gui_hover_names || dialog_mode != DIALOG_NONE
+        || combat_get_mode() || !lotr_mouse_position(&x, &y)
+        || (id = map_character_hover(x, y, box)) < 0) {
+        lotr_mouse_pointer(LOTR_POINTER_ARROW);
+        return;
+    }
+
+    character = character_get(id);
+    ink = game_in_party(character) ? HOVER_PARTY : HOVER_OTHER;
+    lotr_mouse_pointer(gui_click_talk && !game_in_party(character)
+                       ? LOTR_POINTER_HAND : LOTR_POINTER_ARROW);
+
+    /* the name, without trailing blanks */
+    len = 0;
+    while (len < (int)sizeof(character->name) && character->name[len])
+        ++len;
+    while (len > 0 && character->name[len - 1] == ' ')
+        --len;
+    if (len == 0)
+        return;
+
+    /* a black box with a parchment border and rounded corners */
+    w = len * SCROLL_ELEMENT_SIZE + 4;
+    h = SCROLL_ELEMENT_SIZE + 4;
+    label = pixmap_new(w, h);
+    memset(label->data, HOVER_FILL, w * h);
+    for (i = 0; i < w; ++i)
+        label->data[i] = label->data[(h - 1) * w + i] = HOVER_BORDER;
+    for (j = 0; j < h; ++j)
+        label->data[j * w] = label->data[j * w + w - 1] = HOVER_BORDER;
+    label->data[0] = label->data[w - 1] = 0xff;
+    label->data[(h - 1) * w] = label->data[h * w - 1] = 0xff;
+    pixmap_set_alpha(label, 0xff);
+
+    /* the menu font's letters, in the label's colour */
+    paper = gui_font[(Uint8)' ']->data[0];
+    for (k = 0; k < len; ++k) {
+        glyph = gui_font[(Uint8)character->name[k]];
+        if (glyph == NULL)
+            continue;
+        for (j = 0; j < glyph->height && j < SCROLL_ELEMENT_SIZE; ++j)
+            for (i = 0; i < glyph->width && i < SCROLL_ELEMENT_SIZE; ++i)
+                if (glyph->data[j * glyph->width + i] != paper)
+                    label->data[(2 + j) * w + 2 + k * SCROLL_ELEMENT_SIZE
+                                + i] = (Uint8)ink;
+    }
+
+    /* above the sprite, else below it; inside the map window */
+    map_view_area(&mx, &my, &mw, &mh);
+    lx = box[0] + box[2] / 2 - w / 2;
+    if (lx > mx + mw - w)
+        lx = mx + mw - w;
+    if (lx < mx)
+        lx = mx;
+    ly = box[1] - HOVER_GAP - h;
+    if (ly < my)
+        ly = box[1] + box[3] + HOVER_GAP;
+    if (ly > my + mh - h)
+        ly = my + mh - h;
+    if (ly < my)
+        ly = my;
+
+    /* (the map window clips it, should a name ever be wider) */
+    if (graphics_overlay_begin(lx, ly, w < mw ? w : mw, h < mh ? h : mh)) {
+        graphics_set_window(mx, my, mx + mw - 1, my + mh - 1);
+        pixmap_draw(label, lx - mx, ly - my);
+        gui_set_full_window();
+        hover_drawn = 1;
+    }
+    pixmap_free(label);
+}
+
+
+void
+gui_hover_end(void)
+{
+    if (hover_drawn)
+        graphics_overlay_end();
+    hover_drawn = 0;
+}
+
+
+
 #ifndef DEMO
 /*
   F5: save to the quicksave slot
@@ -4406,6 +4532,10 @@ gui_frame(void)
 {
 
     int key;
+
+    /* the hand pointer is for the map only */
+    if (dialog_mode != DIALOG_NONE)
+        lotr_mouse_pointer(LOTR_POINTER_ARROW);
 
     if (dialog_mode == DIALOG_QUESTION) {
         dialog_question_text[dialog_question_len] =

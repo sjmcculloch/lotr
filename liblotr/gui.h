@@ -103,6 +103,12 @@ extern void gui_set_full_window(void);
 /* gui frame - returns nonzero if a dialog is active (game paused) */
 extern int gui_frame(void);
 
+/* the name of whoever is under the mouse on the map, for the frame about
+   to be shown (map_shown: the map was just drawn and nothing owns the
+   screen); gui_hover_end() takes it away again once it is shown */
+extern void gui_hover_begin(int map_shown);
+extern void gui_hover_end(void);
+
 /* returns nonzero if a dialog is active (game paused) */
 extern int gui_mode(void);
 

@@ -126,6 +126,7 @@ av_play(char *name)
 
     /* a film replaces whatever map was on screen */
     drawlist_invalidate();
+    lotr_mouse_pointer(LOTR_POINTER_ARROW);
 
     fullname = lotr_add_suffix(name, "av");
 

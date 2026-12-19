@@ -1523,6 +1523,7 @@ void demo_frame(void);
 void
 game_next_frame(void)
 {
+    int map_shown = 0;
 
     if (combat_get_mode())
         game_talk_cancel();
@@ -1640,13 +1641,17 @@ exit_found:
         game_spot_running = spot_continue(game_actual_spot);
     }
 
-    if (!gui_mode())
+    if (!gui_mode()) {
         game_draw_map();
+        map_shown = !game_spot_running;
+    }
 
 end_next_frame:
 
     map_animate_frame();
+    gui_hover_begin(map_shown);
     graphics_update_screen();
+    gui_hover_end();
 }
 
 

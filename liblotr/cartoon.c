@@ -180,6 +180,7 @@ cartoon_play(char *name)
 
     /* a cartoon replaces whatever map was on screen */
     drawlist_invalidate();
+    lotr_mouse_pointer(LOTR_POINTER_ARROW);
 
     if (showcredit) {
         creditpixmap = pixmap_new(100, 16);
