@@ -72,16 +72,18 @@ saved before this version start with an empty one.
 SETTINGS
 --------
 Options (O), then C (Configure) opens the settings: music on/off, music
-volume, effects volume, display filter, fullscreen, pixel shape and
-widescreen.
+volume, effects volume, display filter, fullscreen, pixel shape,
+widescreen and HD map.
   Pixel shape  "4:3 (original)" shows each pixel 1.2 times taller than
                wide, as the game looked on a 1990 monitor; "Square" is
                the shape this build used before.
   Widescreen   shows more of the map to the left and right so the
-               picture fills a wide monitor; the menu bar is centred. Up/Down picks a
-line, Left/Right (or Enter) changes it; changes apply at once. They are
-kept in settings.txt next to lotr.exe, as are F10, F11 and the Options
-menu's M (music) key. The music volume set here overrides the "volume"
+               picture fills a wide monitor; the menu bar is centred.
+  HD map       draws the map at your screen's full resolution (F8, see
+               HD MAP below).
+Up/Down picks a line, Left/Right (or Enter) changes it; changes apply
+at once. They are kept in settings.txt next to lotr.exe, as are F8,
+F10, F11 and the Options menu's M (music) key. The music volume set here overrides the "volume"
 line in cd\music\music.txt. Delete settings.txt to go back to defaults.
 
 DISPLAY
@@ -91,6 +93,29 @@ smooth (hq4x smoothing) and CRT (soft pixels with scanlines; the
 scanlines show when the window is at least 3x the game's 320x200).
 The window title names the filter. Your choice is kept in settings.txt
 next to lotr.exe. Cutscenes are not filtered.
+
+HD MAP
+------
+F8 (or "HD map" in the settings) switches HD on and off. In HD the map
+tiles and characters are drawn at your screen's full resolution instead
+of being enlarged from the 320x200 picture; menus, scrolls and text are
+drawn as before. On its own it looks exactly like the sharp filter: it
+only makes a difference with replacement art in a folder called "hd"
+next to lotr.exe:
+    hd\tiles\<set>\<id>.png      a 32x32 map tile
+    hd\tiles\<set>\<id>_<n>.png  the same tile at step n of its water
+                                 or fire animation (optional)
+    hd\shapes\<id>_<frame>.png   one frame of a character or creature
+<set> is the tile set (2, 10, 290, 314 or 322), <id> the number of the
+tile or shape. Pictures can be any size (e.g. 128x128 for a tile) and
+are scaled to fit; tiles are darkened at night like the original. Any
+tile or shape without a file is drawn as the original. lotr.log notes
+how many files were found for each tile set. Pressing F8 twice reads
+the folder again. In HD the smooth filter is not used (sharp is); CRT
+keeps its scanlines. The window title shows "HD" while it is on.
+(For artists: tools/dumpart in the source code writes every tile and
+shape out as a PNG with these names. It is a developer tool and needs
+the source and the game data; it is not part of this package.)
 
 SAVING
 ------
@@ -115,6 +140,7 @@ CONTROLS
   J  journal      Tab  map of the explored area
   Esc             cancel / options
   F5 / F9         quicksave / quickload
+  F8              HD map on/off
   F10             display: sharp pixels / smooth (hqx) / CRT scanlines
   Alt+Enter, F11  toggle fullscreen
   Any key         skip a cutscene (ReelMagic movies)
@@ -145,6 +171,9 @@ Changes in this build:
   - CD music cues, fight and victory music as in the original CD
     edition; the right sound effects for hits, misses and "cry"
   - original 4:3 pixel shape and widescreen, in the settings
+  - HD map (F8): map tiles and characters at full screen resolution,
+    with optional replacement art in an "hd" folder (PNG reading by
+    stb_image, public domain)
   - diagnostics written to lotr.log next to lotr.exe
   - plays the CD soundtrack (ripped from the disc) as background music,
     pausing for films and resuming where it left off

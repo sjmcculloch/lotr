@@ -31,3 +31,16 @@ explicitly out of scope.
    generated offline and played when a paragraph is shown (optional).
 10. **Volume II: The Two Towers**: the engine has partial, non-working
     `TTT` support.
+11. **HD presentation layer**: draw the map at the window's real resolution
+    with optional replacement art, keeping the original look as the
+    default (F8, `hd` setting).
+    - ~~Phase 0~~ (done): `tools/dumpart` dumps every tile and shape frame
+      to PNG with a census; tile set ids (`map_get_tileset_id()`) and read
+      accessors for the tile tables.
+    - ~~Phase 1~~ (done): `map_display()` records a draw list
+      (`drawlist.c`); `hd.c` redraws the map from it at window resolution
+      with art from an `hd/` pack (tiles per set, palette-cycle frames,
+      shape frames), falling back to the original pixels, and draws the
+      rest of the screen over it. Identical to the sharp filter without a
+      pack.
+    - Later phases (art, torch light falloff, ...) are not planned yet.

@@ -96,6 +96,30 @@ at a data folder.
   handled in `lotr_poll_events()`. hq4x is vendored (`hq4x.c`, `hqx.h`,
   `hqx_common.h`, from grom358/hqx) with three `LOTR patch` changes; the
   harness checked it byte-identical to the original library.
+- **HD:** F8 / `hd` setting (default off). `map_display()` records a
+  draw list (`drawlist.c/.h`): header (map window, tile set id, map id,
+  mode, fog colour, light mode, fade, palette-cycle step and groups from
+  `map_get_cycles()`), TILE {id, x, y, cycle group} from
+  `map_draw_tile()` and SHAPE {id, frame drawn, rect, pixels} from
+  `shape_draw()` (Shape has `id`), plus copies of the map window after
+  the tiles ("base") and at the end ("picture"), and a mask of map
+  pixels last written by anything unrecorded: graphics.c reports every
+  screen write (`drawlist_note_*`), so spots, menus, scrolls and effects
+  stay marked. Invalidated by full clears, `graphics_set_background`,
+  cartoons, films, map loads, resizes. `hd.c` (backend side, called from
+  `lotr_show_screen()` only while the list is valid) draws base through
+  the active palette (exact fade/cycling/fog), then pack tiles
+  (colour-modulated by fade) and shapes (pack or original pixels), then
+  the 8-bit screen as an overlay that is clear where the map picture
+  still shows. Square pixels draw in logical coordinates; 4:3 and CRT go
+  through a target texture at the sharp prescale. Logical size never
+  changes (mouse unaffected). Pack: `hd/` next to the exe or `$LOTR_HD`
+  (`lotr_hd_directory()`): `tiles/<set>/<id>.png`, `<id>_<n>.png` (after
+  n palette rotations), `shapes/<id>_<frame>.png`; any size, scaled
+  linear; read with vendored `stb_image.h` (own unit `stb_image.c`).
+  Tile set ids in Vol. I: 2, 10, 290, 314, 322. `tools/dumpart <dir>`
+  dumps all tiles/shapes with those names plus a census (never inside
+  the repo). With no pack, HD equals sharp pixel for pixel.
 - **Journal:** `journal.c` records paragraphs (by number, text read from
   para.dat when shown; `gui_paragraph_plain()` copes with
   `gui_paragraph_scroll()` zeroing line ends), conversations (speaker,
