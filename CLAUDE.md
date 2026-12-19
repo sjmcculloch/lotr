@@ -58,23 +58,7 @@ at a data folder.
   empties it. Clicks on the map go to `game_walk_to()`: a BFS over
   `map_can_move_to()` cells, walked by feeding `game_leader_movement()`
   the same direction wishes as the arrow keys (so spots fire). Keys, a
-  dialog, a map change or being moved stop it.
-- **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
-  in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
-  or has not moved since a key press (or window leave / resize / focus
-  loss); `lotr_mouse_pointer(LOTR_POINTER_ARROW|HAND)` sets SDL's system
-  cursor (no-op if it can't be made; freed at close).
-  `game_next_frame()` brackets its `graphics_update_screen()` with
-  `gui_hover_begin(map_shown)` / `gui_hover_end()`: with no dialog, no
-  combat, no spot running and the map just drawn, the name from
-  `map_character_hover()` (like `map_character_at()` but party members
-  too) goes in a label above the sprite's box (below if no room,
-  clamped to the map window) via `graphics_overlay_begin/end()`, which
-  keep and put back the pixels and the HD mask under it: the label
-  exists only while that frame is presented (never in saves, dialogs'
-  backgrounds or the draw list). Hand pointer over a non-party
-  character when click_talk is on; `gui_frame()` with a dialog open,
-  cartoons and films set the arrow. A click on a character
+  dialog, a map change or being moved stop it. A click on a character
   (`map_character_at()`: boxes `map_display()` records via
   `shape_bounds_begin/end()`, front-most first, party ignored, 2 px
   slack) goes to `game_walk_to_character()` instead (setting
@@ -84,6 +68,23 @@ at a data folder.
   `game_leader_movement()`, no script running, leader standing) calls
   `gui_talk_to()` once within `map_npc_stay_near()` range, else "You
   cannot reach <Name>.".
+- **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
+  in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
+  or has not moved since a key press (or window leave / resize / focus
+  loss / view change from Pixel shape or Widescreen);
+  `lotr_mouse_pointer(LOTR_POINTER_ARROW|HAND)` sets SDL's system
+  cursor (no-op if it can't be made, the arrow falls back to SDL's
+  default; freed at close). `game_next_frame()` brackets its
+  `graphics_update_screen()` with `gui_hover_begin(map_shown)` /
+  `gui_hover_end()`: with no dialog, no combat, no spot running and the
+  map just drawn, the name from `map_character_hover()` (like
+  `map_character_at()` but party members too) goes in a label above the
+  sprite's box (below if no room, clamped to the map window) via
+  `graphics_overlay_begin/end()`, which keep and put back the pixels
+  and the HD mask under it: the label exists only while that frame is
+  presented (never in saves, dialogs' backgrounds or the draw list).
+  Hand pointer over a non-party character when click_talk is on;
+  `gui_frame()` with a dialog open, cartoons and films set the arrow.
 - `liblotr/lotr_sdl.c` is the **dead SDL1 backend**. Don't edit or copy from it.
 - **Keys / dialogs:** `gui_frame()` in `gui.c` dispatches on literal chars
   (space, a c g h l m o q s t u v). Options menu: s save, l load, m music,
