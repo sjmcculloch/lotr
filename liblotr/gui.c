@@ -84,6 +84,16 @@ int gui_show_spots = 0;
 
 Palette *gui_palette;
 
+/* a click on someone on the map walks up to them and talks (setting
+   click_talk = on|off) */
+int gui_click_talk = 1;
+
+/* topics to click in the question dialog (setting talk_topics) */
+#define TALK_TOPICS_OFF  0
+#define TALK_TOPICS_SEEN 1      /* only what the player has come across */
+#define TALK_TOPICS_ALL  2
+int gui_talk_topics = TALK_TOPICS_OFF;
+
 /* Show cart10 after DIALOG_DIED */
 static int dialog_died_show_cartoon = FALSE;
 
@@ -149,6 +159,16 @@ gui_init(void)
     /* menu mode initializations */
     dialog_mode = DIALOG_NONE;
     gui_menu_x = gui_menu_y = 0;
+
+    {
+        char v[16];
+
+        if (lotr_setting_get("click_talk", v, sizeof(v)))
+            gui_click_talk = strcmp(v, "off") != 0;
+        if (lotr_setting_get("talk_topics", v, sizeof(v)))
+            gui_talk_topics = !strcmp(v, "all") ? TALK_TOPICS_ALL
+                : !strcmp(v, "seen") ? TALK_TOPICS_SEEN : TALK_TOPICS_OFF;
+    }
 
 
     for (i = 0; i < GUI_COMP_NUM; ++i)
@@ -752,10 +772,6 @@ main_menu_show(void)
 /* the conversation was started by clicking on someone: leaving it goes
    back to the map instead of to TALK TO WHO */
 static int talk_direct = 0;
-
-/* a click on someone on the map walks up to them and talks (setting
-   click_talk) */
-int gui_click_talk = 1;
 
 void
 quit_menu()
@@ -1608,6 +1624,8 @@ enum {
     SETTING_ASPECT,
     SETTING_WIDESCREEN,
     SETTING_HD,
+    SETTING_CLICK_TALK,
+    SETTING_TALK_TOPICS,
     SETTINGS_NUM
 };
 
@@ -1633,8 +1651,10 @@ dialog_settings_draw(void)
 {
     static const char *labels[SETTINGS_NUM] = {
         "Music", "Music volume", "Effects volume", "Display", "Fullscreen",
-        "Pixel shape", "Widescreen", "HD map"
+        "Pixel shape", "Widescreen", "HD map", "Click to talk",
+        "Talk topics"
     };
+    static const char *topics_names[3] = { "Off", "Seen", "All (spoilers)" };
     static const char *display_names[LOTR_DISPLAY_FILTERS] = {
         "Sharp", "Smooth", "CRT"
     };
@@ -1675,6 +1695,14 @@ dialog_settings_draw(void)
             case SETTING_WIDESCREEN:
                 snprintf(value, sizeof(value), "%s",
                          lotr_widescreen() ? "On" : "Off");
+                break;
+            case SETTING_CLICK_TALK:
+                snprintf(value, sizeof(value), "%s",
+                         gui_click_talk ? "On" : "Off");
+                break;
+            case SETTING_TALK_TOPICS:
+                snprintf(value, sizeof(value), "%s",
+                         topics_names[gui_talk_topics]);
                 break;
             default:
                 snprintf(value, sizeof(value), "%s",
@@ -1758,6 +1786,17 @@ dialog_settings_key(int key)
                 break;
             case SETTING_HD:
                 lotr_set_hd(!lotr_hd());
+                break;
+            case SETTING_CLICK_TALK:
+                gui_click_talk = !gui_click_talk;
+                lotr_setting_set("click_talk", gui_click_talk ? "on" : "off");
+                break;
+            case SETTING_TALK_TOPICS:
+                gui_talk_topics = (gui_talk_topics + 3 + delta) % 3;
+                lotr_setting_set("talk_topics",
+                                 gui_talk_topics == TALK_TOPICS_ALL ? "all"
+                                 : gui_talk_topics == TALK_TOPICS_SEEN
+                                 ? "seen" : "off");
                 break;
             case SETTING_ASPECT:
             case SETTING_WIDESCREEN:
