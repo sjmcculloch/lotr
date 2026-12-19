@@ -4195,9 +4195,8 @@ gui_mouse_key(void)
                 if (hit < 0) {
                     int id = gui_click_talk ? map_character_at(x, y) : -1;
 
-                    if (id >= 0)
-                        game_walk_to_character(id);
-                    else
+                    /* not on the map after all: walk there */
+                    if (id < 0 || !game_walk_to_character(id))
                         game_walk_to(x, y);
                 }
                 return 0;

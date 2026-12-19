@@ -55,8 +55,9 @@ extern int game_save_info(int n, int *map, int *leader_id, time_t *mtime);
 extern void game_walk_to(int x, int y);
 
 /* walk up to character id and talk to them (mouse); at once if they are
-   near enough already */
-extern void game_walk_to_character(int id);
+   near enough already; 0 if they are not on the map (then nothing is
+   done) */
+extern int game_walk_to_character(int id);
 
 /* stop walking to a clicked spot or character */
 extern void game_walk_cancel(void);

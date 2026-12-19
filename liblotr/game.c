@@ -1204,19 +1204,20 @@ game_talk_in_range(int id)
 }
 
 
-void
+int
 game_walk_to_character(int id)
 {
     int x, y;
 
     game_walk_cancel();
-    if (leader == NULL || combat_get_mode()
-        || !map_character_position(id, &x, &y))
-        return;
+    if (leader == NULL || combat_get_mode())
+        return 1;               /* nothing to do, nor for a walk */
+    if (!map_character_position(id, &x, &y))
+        return 0;
 
     if (game_talk_in_range(id)) {
         gui_talk_to(id);
-        return;
+        return 1;
     }
 
     talk_target = id;
@@ -1227,6 +1228,7 @@ game_walk_to_character(int id)
     walk_active = 1;
     walk_follow = 0;
     walk_path_len = walk_path_pos = 0;  /* planned at the next step */
+    return 1;
 }
 
 
