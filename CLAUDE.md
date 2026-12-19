@@ -127,7 +127,13 @@ at a data folder.
   linear; read with vendored `stb_image.h` (own unit `stb_image.c`).
   Tile set ids in Vol. I: 2, 10, 290, 314, 322. `tools/dumpart <dir>`
   dumps all tiles/shapes with those names plus a census (never inside
-  the repo). With no pack and the sharp filter, HD equals HD off pixel
+  the repo). `tools/hdpack/` (Python, stdlib only; README.md there)
+  generates characters with PixelLab (`generate_character.py`; create/
+  animate spend generations), fits them to the game
+  (`build_character.py`: 0.4 slant, 12 px shadow, one anchor per
+  direction, 4x the original frame), rebuilds the hobbits from
+  `characters.json` (`build_all.py`, byte-identical to the installed
+  pack) and makes labelled test tiles. With no pack and the sharp filter, HD equals HD off pixel
   for pixel; the smooth filter is shown as sharp in HD, and CRT in HD is
   close but not identical (brightness added after scaling, sharper on
   big windows). Pack names must round-trip exactly (`7.png`, not

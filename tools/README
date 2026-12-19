@@ -11,3 +11,8 @@ dumps every map tile, large tile, basic tile and character shape frame
 to PNG files named by id, per tile set (map_get_tileset_id()), plus
 census.txt / census.csv. The art is Interplay's: the output directory
 must be outside any git work tree, and the tool refuses otherwise.
+
+hdpack/ (Python 3, standard library only): tools for the HD renderer's art
+pack: generate characters with PixelLab, fit them to the game (slant,
+shadow, anchor), rebuild them from characters.json, make labelled test
+tiles. See hdpack/README.md. Source and generated art stay outside the repo.
