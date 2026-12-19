@@ -81,6 +81,14 @@ at a data folder.
   `dialog_talk_show()`; `gui_talk_to(id)` skips the lists and sets
   `talk_direct` (eXit / empty question go back to the map via
   `dialog_talk_leave()`; cleared by `quit_menu()` and the TALK menu).
+  If no TALK spot action would fire (`gui_talk_script_waits()`, the
+  same test as `spot_action()`, which runs first otherwise) and
+  `gui_can_recruit()` (exactly when T, Recruit, them would succeed:
+  willing, not in the party, party < 10, listed by `map_npc_stay_near()`
+  from the leader), it shows DIALOG_TALK_CHOICE (title = name, 1. Talk
+  -> `gui_talk_direct()`, 2. Recruit -> `game_recruit(c, 0)` then the
+  map; eXit/Esc/right click -> map). This tells the player who is
+  willing to join, by design (Scott asked for it).
   Keyword tables (`texts[1..]`, filled by map scripts): walk them with
   `character_question_entry()`, answer with `character_question_answer()`
   (the original matcher: first keyword the question starts with).

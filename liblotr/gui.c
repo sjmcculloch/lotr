@@ -3123,16 +3123,107 @@ dialog_talk_leave(void)
 }
 
 
-void
-gui_talk_to(int id)
+/*
+  would choosing TALK, Recruit and then them succeed right now: listed in
+  RECRUIT WHO? (dialog_recruit_show, from the map the leader is the
+  chosen character) and accepted by game_recruit(character, 0)
+*/
+
+static int
+gui_can_recruit(int id)
 {
-    if (!character_exists(id))
-        return;
+    Character *leader = game_get_leader();
+    Character *character;
+    int codes[10];
+    int i, n;
+
+    if (combat_get_mode() || leader == NULL || !character_exists(id))
+        return 0;
+    character = character_get(id);
+    if (!character->willing_join || game_in_party(character)
+        || game_get_party(codes) >= 10)
+        return 0;
+
+    n = map_npc_stay_near(leader, codes, 0);
+    for (i = 0; i < n; ++i)
+        if (codes[i] == id)
+            return 1;
+    return 0;
+}
+
+
+/* character the Talk / Recruit choice is about */
+static int talk_choice_id = -1;
+
+static void
+dialog_talk_choice_show(int id)
+{
+    Character *character = character_get(id);
+    Character *tmpcharacter = choosed_character;
+
+    talk_choice_id = id;
+
+    /* their portrait, as in the conversation */
+    choosed_character = character;
+    main_menu_show();
+    choosed_character = tmpcharacter;
+    dialog_mode = DIALOG_TALK_CHOICE;
+
+    dialog_list_num = 2;
+    dialog_list_codes[0] = 1;
+    dialog_list_names[0] = "Talk";
+    dialog_list_codes[1] = 2;
+    dialog_list_names[1] = "Recruit";
+
+    dialog_list_name = character->name;
+    dialog_list_offset = 0;
+
+    dialog_list_draw(FALSE);
+}
+
+
+/* talk as if chosen in TALK TO WHO, leaving to the map */
+static void
+gui_talk_direct(int id)
+{
     talk_direct = 1;
     /* exactly what choosing them in TALK TO WHO does */
     if (spot_action(game_get_actual_spot(), SPOT_ACTION_TALK, 0xff, id))
         return;
     dialog_talk_show(id, -1);
+}
+
+
+/* would talking to them run a TALK action of the spot (spot_action) */
+static int
+gui_talk_script_waits(int id)
+{
+    CommandSpot *spot = game_get_actual_spot();
+
+    if (spot == NULL)
+        return 0;
+#ifdef EXTENDED
+    if (spot->pythonspot)
+        return spot_has_action(spot, SPOT_ACTION_TALK, 0xff, id);
+#endif
+    /* spot_action's test: spot_has_action also looks at pos == commands_num */
+    return spot->pos < spot->commands_num
+        && spot_has_action(spot, SPOT_ACTION_TALK, 0xff, id);
+}
+
+
+void
+gui_talk_to(int id)
+{
+    if (!character_exists(id))
+        return;
+    /* a script waiting for this talk comes first; then, for someone who
+       would join, a choice between talking and recruiting */
+    if (!gui_talk_script_waits(id) && gui_can_recruit(id)) {
+        dialog_talk_choice_show(id);
+        return;
+    }
+    gui_talk_direct(id);
 }
 
 
@@ -3818,6 +3909,10 @@ dialog_list_key(int key)
                 dialog_talk_main_show();
                 break;
 
+            case DIALOG_TALK_CHOICE:
+                quit_menu();
+                break;
+
             default:
                 main_menu_show();
         }
@@ -4020,6 +4115,16 @@ dialog_list_key(int key)
                 dialog_dismiss_show();
             if (code == 3)
                 dialog_talk_who_show();
+            break;
+
+        case DIALOG_TALK_CHOICE:
+            if (code == 1)
+                gui_talk_direct(talk_choice_id);
+            if (code == 2) {
+                /* what DIALOG_RECRUIT does, then back to the map */
+                game_recruit(character_get(talk_choice_id), 0);
+                quit_menu();
+            }
             break;
 
         case DIALOG_RECRUIT:
@@ -4496,6 +4601,7 @@ gui_frame(void)
             case DIALOG_TRADE:
             case DIALOG_TALK_MAIN:
             case DIALOG_TALK_WHO:
+            case DIALOG_TALK_CHOICE:
             case DIALOG_RECRUIT:
             case DIALOG_DISMISS:
             case DIALOG_LEADER:

@@ -40,7 +40,8 @@ MOUSE
 -----
   Left click on the map    walk there (around obstacles); hold the
                            button to keep following the pointer
-  Left click on someone    walk up to them and talk (see TALKING)
+  Left click on someone    walk up to them and talk, or recruit them
+                           (see TALKING)
   Right click on the map   main menu
   Left click in a menu     the line or button clicked, e.g. a slot,
                            "eXit", "(Y/N)", the < > arrows
@@ -61,6 +62,12 @@ they are close enough already it opens at once. eXit then goes straight
 back to the map. If they move, the party follows; a message on the way
 only pauses the walk. Someone who cannot be reached, or has nothing to
 say, tells you so. Any key, an arrow or another click cancels the walk.
+Someone who would join your party right now (willing, and fewer than
+ten of you) gets a choice instead, titled with their name: 1. Talk opens
+the conversation, 2. Recruit takes them into the party exactly as T,
+Recruit would; click the line or press its number, eXit, Esc or a right
+click goes back to the map. So a click also shows who is willing to
+join. A scripted event for talking to them still comes first.
 T works exactly as before. "Click to talk" in the settings turns this
 off (a click on someone then only walks there).
 
@@ -220,8 +227,8 @@ Changes in this build:
     in each saved game
   - map of the explored area (Tab), kept in each saved game
   - mouse: menus, dialogs and the main menu; click on the map to walk
-  - click on someone to walk up and talk to them; optional topics to
-    click when asking questions (Seen / All)
+  - click on someone to walk up and talk to them (or recruit them);
+    optional topics to click when asking questions (Seen / All)
   - CD music cues, fight and victory music as in the original CD
     edition; the right sound effects for hits, misses and "cry"
   - original 4:3 pixel shape and widescreen, in the settings

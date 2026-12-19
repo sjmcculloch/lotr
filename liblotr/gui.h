@@ -68,6 +68,7 @@
 
 #define DIALOG_TALK_MAIN   201
 #define DIALOG_TALK_WHO    202
+#define DIALOG_TALK_CHOICE 203  /* clicked someone willing to join */
 
 #define DIALOG_GET         210
 #define DIALOG_RECRUIT     211
