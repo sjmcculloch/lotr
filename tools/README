@@ -15,4 +15,5 @@ must be outside any git work tree, and the tool refuses otherwise.
 hdpack/ (Python 3, standard library only): tools for the HD renderer's art
 pack: generate characters with PixelLab, fit them to the game (slant,
 shadow, anchor), rebuild them from characters.json, make labelled test
-tiles. See hdpack/README.md. Source and generated art stay outside the repo.
+tiles, paint a map's ground as seamless map-cell art (paint_map.py).
+See hdpack/README.md. Source and generated art stay outside the repo.

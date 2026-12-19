@@ -18,6 +18,7 @@ PIL, no ffmpeg).
 | `build_all.py`          | rebuild every character listed in `characters.json` |
 | `characters.json`       | the recipe of each character (prompts, PixelLab id, fitting settings) |
 | `make_test_tiles.py`    | labelled 4x test tiles for one tile set             |
+| `paint_map.py`          | paint a map's ground as seamless map-cell art (Shire rules) |
 | `pixellab.py`           | minimal client for PixelLab's MCP server (module + CLI) |
 | `pngio.py`, `recipes.py`| PNG reader/writer, recipe loader                    |
 
@@ -117,6 +118,66 @@ once and cut into cells:
 Each visible cell is drawn as one quad, so there are no seams inside a
 cell. Between two cells the linear scaling cannot blend across the file
 edge; paint across the cut (one big image, then slice) and the edges match.
+
+## Painting a map's ground
+
+`paint_map.py` paints the ground of a whole map with four seamless
+textures (grass, dirt, leaves, stone) and writes it as map-cell art. Why
+whole-map: per-tile art shows joins, because each tile id is reused next to
+many different neighbours and one picture per id cannot fit them all.
+Painting the map itself, in map coordinates, has nothing to join.
+
+1. **Dump** the art and the map layouts: `tools/dumpart <artdump>`
+   (`tiles/`, `census.csv`, `maps/`). A dump made before dumpart wrote
+   `maps/` can still be used with `--maps <dir>` pointing at a newer one.
+
+2. **Textures**: four small seamless squares, outside the repo. One way:
+   PixelLab's `create_topdown_tileset`, standard mode, tile size 32 (1
+   generation), e.g. lower "grass", upper "dirt path". The sheet is a
+   Wang set; take the all-lower and all-upper base tiles out of it using
+   the bounding boxes in the tileset's metadata, or pass the sheet and
+   crop with `@x,y,size`.
+
+3. **Paint**:
+
+       ./paint_map.py --dump <artdump> --hd <hd> --map 0 \
+           --grass <tex>/sheet.png@0,96,32 --dirt <tex>/sheet.png@64,32,32 \
+           --leaves <tex>/sheet2.png@0,96,32 --stone <tex>/stone.png \
+           [--cells cx0 cy0 cx1 cy1] [--tone 0.66] [--jobs 14]
+
+   `--cells` paints a few cells to try settings; `--tone` sets how bright
+   the textures come out. The output is deterministic.
+
+4. **Copy** `<hd>/maps/<map>/` into the game's `hd/maps/` and look with F8.
+
+What the painter does, per cell, on the cell plus one tile of its real
+neighbours (so two cells agree where they meet):
+
+- classes each original pixel by colour as grass, dirt, leaves, stone or
+  nothing (black, water blue), blurs the classes into weights and paints
+  the strongest one's texture, sampled in map coordinates; 32x32 textures
+  are flipped / transposed per repeat to hide the repetition;
+- shades it by the original's blurred brightness and darkens the rim where
+  two classes meet, then applies `--tone`;
+- keeps the original pixels (brightened, blocky) where the original is
+  busy detail (flowers, fences, houses), stone, dark red-brown (wood,
+  round doors) or has no class;
+- leaves palette-cycling tiles transparent, so water still moves; a cell
+  made only of them gets no file.
+
+Sizes observed for the Shire (map 0, 64x64 cells): 4096 files, about
+340 MB, about 7 minutes on 14 processes.
+
+Limitations:
+
+- The colour rules and constants (top of `paint_map.py`) were tuned for
+  Vol. I tile set 2, the Shire, only. Other tile sets need their own.
+- They are heuristics: a few stray dots of the original stay where a
+  pixel was taken for detail.
+- Only the Shire's round doors were checked; other buildings and
+  man-made things may be painted over or kept unevenly.
+- Animated (palette-cycling) tiles are left transparent: the engine shows
+  the original tiles there, not painted art.
 
 ## What was learned fitting the hobbits
 

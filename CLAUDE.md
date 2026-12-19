@@ -147,9 +147,12 @@ at a data folder.
   (`build_character.py`: 0.4 slant, 12 px shadow, one anchor per
   direction, 4x the original frame), rebuilds the hobbits from
   `characters.json` (`build_all.py`, byte-identical to the installed
-  pack) and makes labelled test tiles. With no pack and the sharp filter, HD equals HD off pixel
-  for pixel; the smooth filter is shown as sharp in HD, and CRT in HD is
-  close but not identical (brightness added after scaling, sharper on
+  pack) and makes labelled test tiles; `paint_map.py` paints a map's
+  ground as map-cell art from four textures (colour rules tuned for the
+  Shire, set 2, only; whole map 0 = 4096 files, ~340 MB, ~7 min).
+  With no pack and the sharp filter, HD equals HD off pixel for pixel;
+  the smooth filter is shown as sharp in HD, and CRT in HD is close but
+  not identical (brightness added after scaling, sharper on
   big windows). Pack names must round-trip exactly (`7.png`, not
   `007.png` or `7.PNG`); PNGs over 4096 px are refused
   (`STBI_MAX_DIMENSIONS`). A tile with cycling colours and only
