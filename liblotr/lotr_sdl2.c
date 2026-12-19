@@ -119,6 +119,15 @@ static struct {
 static Uint32 lotr_mouse_moved_ticks = 0;
 static int lotr_cursor_shown = 1;
 
+/* where the pointer is, in the renderer's logical coordinates; only
+   once it has moved, and not since a key was pressed or it left */
+static int lotr_pointer_valid = 0;
+static int lotr_pointer_lx, lotr_pointer_ly;
+
+/* pointer shapes (lotr_mouse_pointer()); NULL if SDL has none */
+static SDL_Cursor *lotr_cursor_arrow = NULL, *lotr_cursor_hand = NULL;
+static int lotr_cursor_shape = LOTR_POINTER_ARROW;
+
 
 #ifdef HAVE_LIBSDL_MIXER
 Mix_Chunk *sound_samples[MIX_CHANNELS];
@@ -299,6 +308,12 @@ lotr_system_close(void)
     hd_flush();
     if (hd_texture)
         SDL_DestroyTexture(hd_texture);
+    /* SDL puts its default back if the one shown is freed */
+    if (lotr_cursor_hand)
+        SDL_FreeCursor(lotr_cursor_hand);
+    if (lotr_cursor_arrow)
+        SDL_FreeCursor(lotr_cursor_arrow);
+    lotr_cursor_hand = lotr_cursor_arrow = NULL;
     if (filter_texture)
         SDL_DestroyTexture(filter_texture);
     if (scanline_texture)
@@ -421,6 +436,9 @@ lotr_poll_events(void)
                     break;
                 }
 
+                /* a key: the keyboard is in charge until the mouse moves */
+                lotr_pointer_valid = 0;
+
                 if (lotr_input_disabled)
                     break;
 
@@ -499,6 +517,9 @@ lotr_poll_events(void)
 
             case SDL_MOUSEMOTION:
                 lotr_mouse_moved_ticks = SDL_GetTicks();
+                lotr_pointer_valid = 1;
+                lotr_pointer_lx = event.motion.x;
+                lotr_pointer_ly = event.motion.y;
                 if (!lotr_cursor_shown) {
                     SDL_ShowCursor(SDL_ENABLE);
                     lotr_cursor_shown = 1;
@@ -533,6 +554,14 @@ lotr_poll_events(void)
                     lotr_mouse_push(up ? LOTR_MOUSE_WHEEL_UP
                                     : LOTR_MOUSE_WHEEL_DOWN, 0, 0);
                 }
+                break;
+
+            case SDL_WINDOWEVENT:
+                /* the pointer left, or what it pointed at moved */
+                if (event.window.event == SDL_WINDOWEVENT_LEAVE
+                    || event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED
+                    || event.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+                    lotr_pointer_valid = 0;
                 break;
 
             /* the renderer lost its textures (Direct3D) */
@@ -666,6 +695,38 @@ lotr_mouse_held(int *x, int *y)
 
     SDL_RenderWindowToLogical(main_window_renderer, wx, wy, &lx, &ly);
     return lotr_view_to_screen((int)lx, (int)ly, x, y);
+}
+
+
+int
+lotr_mouse_position(int *x, int *y)
+{
+    lotr_poll_events();
+
+    /* a pointer hidden for being still points at nothing */
+    if (!lotr_pointer_valid || !lotr_cursor_shown || lotr_input_disabled)
+        return 0;
+    return lotr_view_to_screen(lotr_pointer_lx, lotr_pointer_ly, x, y);
+}
+
+
+void
+lotr_mouse_pointer(int shape)
+{
+    SDL_Cursor *cursor;
+
+    if (shape == lotr_cursor_shape)
+        return;
+    if (shape == LOTR_POINTER_HAND && lotr_cursor_hand == NULL)
+        lotr_cursor_hand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
+    if (shape == LOTR_POINTER_ARROW && lotr_cursor_arrow == NULL)
+        lotr_cursor_arrow = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
+    cursor = shape == LOTR_POINTER_HAND ? lotr_cursor_hand
+        : lotr_cursor_arrow;
+    if (cursor == NULL)
+        return;                 /* no such pointer here: keep what is shown */
+    SDL_SetCursor(cursor);
+    lotr_cursor_shape = shape;
 }
 
 

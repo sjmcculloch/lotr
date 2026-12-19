@@ -95,6 +95,16 @@ extern int lotr_get_mouse(int *x, int *y);
 /* is the left button held down? where, in screen pixels */
 extern int lotr_mouse_held(int *x, int *y);
 
+/* where the pointer is over the game's screen (screen pixels, like
+   clicks); 0 if it is outside, hidden for being still, or has not moved
+   since the game started or a key was pressed */
+extern int lotr_mouse_position(int *x, int *y);
+
+/* pointer shape */
+#define LOTR_POINTER_ARROW 0
+#define LOTR_POINTER_HAND  1
+extern void lotr_mouse_pointer(int shape);
+
 /* disable keyboard input */
 extern void lotr_input_disable(void);
 
