@@ -1162,10 +1162,16 @@ map_display(int x, int y)
     qsort(map_displayed_characters, map_num_disp_char, sizeof(int) * 5, map_compar_char_pos);
 
     for (i = 0; i < map_num_disp_char; ++i) {
-        character_draw(map_displayed_characters[i * 5 + 2],
+        int id = map_displayed_characters[i * 5 + 2];
+
+        /* the HD renderer can look up art per character */
+        drawlist_set_character(character_exists(id)
+                               ? character_get(id)->type_id : -1);
+        character_draw(id,
                        map_displayed_characters[i * 5 + 0],
                        map_displayed_characters[i * 5 + 1],
                        map_displayed_characters[i * 5 + 3]);
+        drawlist_set_character(-1);
     }
 
     drawlist_end();

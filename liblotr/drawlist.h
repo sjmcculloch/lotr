@@ -53,6 +53,9 @@ typedef struct
     int x, y, w, h;             /* top left and size, game pixels */
     const Uint8 *pixels;        /* shape: its w*h pixels, else NULL */
     int alpha;                  /* shape: transparent index, else -1 */
+    int character;              /* shape: character drawn (its type_id,
+                                   so combat copies count as the
+                                   original), -1 none or a tile */
 } DrawItem;
 
 typedef struct
@@ -110,6 +113,9 @@ extern void drawlist_tile(int id, int x, int y);
 
 /* the tiles (or dark / fog) are drawn */
 extern void drawlist_base(void);
+
+/* the character whose shapes are drawn next, -1 after it */
+extern void drawlist_set_character(int id);
 
 /* a shape frame drawn by the next pixmap_draw(); then drawlist_item_done() */
 extern void drawlist_shape(int id, int frame, int x, int y, int w, int h,

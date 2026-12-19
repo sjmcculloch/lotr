@@ -32,6 +32,7 @@ static int map_size = 0;        /* bytes allocated for base, picture, mask */
 /* 0 not recording, 1 drawing the tiles, 2 drawing spots and characters */
 static int phase = 0;
 static int in_item = 0;         /* the write belongs to a recorded item */
+static int character = -1;      /* drawlist_set_character() */
 
 /* cycle group of each tile, for one tile set and set of groups */
 static signed char tile_cycle[MAP_TILE_NUM];
@@ -54,6 +55,7 @@ drawlist_invalidate(void)
     list.valid = 0;
     phase = 0;
     in_item = 0;
+    character = -1;
 }
 
 
@@ -108,6 +110,14 @@ drawlist_begin(int tileset, int map_id, int mode, int fog, int light)
 
     phase = size > 0 ? 1 : 0;
     in_item = 0;
+    character = -1;
+}
+
+
+void
+drawlist_set_character(int id)
+{
+    character = id;
 }
 
 
@@ -196,6 +206,7 @@ drawlist_tile(int id, int x, int y)
     item->w = item->h = 4 * MAP_TILESIZE;
     item->pixels = NULL;
     item->alpha = -1;
+    item->character = -1;
 }
 
 
@@ -239,6 +250,7 @@ drawlist_shape(int id, int frame, int x, int y, int w, int h,
     item->h = h;
     item->pixels = pixels;
     item->alpha = alpha;
+    item->character = character;
     in_item = 1;
 }
 
@@ -260,6 +272,7 @@ drawlist_end(void)
     drawlist_copy_window(list.picture);
     phase = 0;
     in_item = 0;
+    character = -1;
     list.valid = 1;
 }
 

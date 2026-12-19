@@ -228,6 +228,7 @@ characters_init()
         lotr_characters[i]->will = chardata->will;
 
         lotr_characters[i]->id = i;     /* chardata->id; */
+        lotr_characters[i]->type_id = i;
         lotr_characters[i]->party_id = 0xff;
         lotr_characters[i]->actived = 0;
         lotr_characters[i]->converted = 0;

@@ -81,6 +81,8 @@ typedef struct
     int skills[10];
     int skills_num;
     int id;
+    int type_id;                /* character this is (a copy of): combat
+                                   enemies are copies with ids >= 0x100 */
     int map_id;
     int party_id;               /* used in TTT for multiple party implementation */
     int willing_join;
