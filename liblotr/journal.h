@@ -57,4 +57,30 @@ extern const JournalEntry *journal_entry(int i);
 extern void journal_save(xmlNodePtr node);
 extern void journal_load(xmlNodePtr node);
 
+/* changes whenever the journal is cleared or replaced (not when it grows) */
+extern int journal_epoch(void);
+
+
+/*
+  topics asked: every keyword a character answered (the keyword as the
+  character stores it), and of whom; kept in save games as <topics>
+*/
+
+typedef struct {
+    int who;                    /* character id, -1 if not known */
+    char keyword[24];
+} JournalTopic;
+
+/* record an answered question (repeats are skipped) */
+extern void journal_add_topic(int who, const char *keyword);
+
+extern int journal_topics_size(void);
+extern const JournalTopic *journal_topic(int i);
+
+/* store into / restore from a save game node; a NULL node (older saves)
+   rebuilds them from the conversations in the journal: call it after
+   journal_load() and after the characters are loaded */
+extern void journal_topics_save(xmlNodePtr node);
+extern void journal_topics_load(xmlNodePtr node);
+
 #endif /* _JOURNAL_H */

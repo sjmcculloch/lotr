@@ -23,6 +23,7 @@
 *****************************************************************************/
 
 #include "lotr.h"
+#include "character.h"
 #include "journal.h"
 #include "utils.h"
 #include <SDL.h>
@@ -37,6 +38,11 @@ extern int game_map_id;
 static JournalEntry *entries = NULL;
 static int entries_num = 0;
 static int entries_max = 0;
+static int epoch = 0;
+
+static JournalTopic *topics = NULL;
+static int topics_num = 0;
+static int topics_max = 0;
 
 
 /*
@@ -51,6 +57,15 @@ journal_clear(void)
     for (i = 0; i < entries_num; ++i)
         free(entries[i].text);
     entries_num = 0;
+    topics_num = 0;
+    epoch++;
+}
+
+
+int
+journal_epoch(void)
+{
+    return epoch;
 }
 
 
@@ -321,5 +336,120 @@ journal_load(xmlNodePtr node)
             free(s);
         }
         e->text = journal_load_string(entry, "message");
+    }
+}
+
+
+
+/*
+  topics asked
+*/
+
+void
+journal_add_topic(int who, const char *keyword)
+{
+    int i;
+
+    if (keyword == NULL || !keyword[0])
+        return;
+    for (i = 0; i < topics_num; ++i)
+        if (topics[i].who == who
+            && !strncmp(topics[i].keyword, keyword,
+                        sizeof(topics[i].keyword) - 1))
+            return;
+
+    if (topics_num == topics_max) {
+        topics_max = topics_max ? 2 * topics_max : 64;
+        topics = realloc(topics, topics_max * sizeof(JournalTopic));
+        if (topics == NULL) {
+            fprintf(stderr, "lotr: out of memory for the topics\n");
+            exit(1);
+        }
+    }
+    topics[topics_num].who = who;
+    snprintf(topics[topics_num].keyword, sizeof(topics[0].keyword), "%s",
+             keyword);
+    topics_num++;
+}
+
+
+int
+journal_topics_size(void)
+{
+    return topics_num;
+}
+
+
+const JournalTopic *
+journal_topic(int i)
+{
+    if (i < 0 || i >= topics_num)
+        return NULL;
+    return topics + i;
+}
+
+
+/*
+  <topics><topic><who>169</who><keyword>NEWS</keyword></topic>...</topics>
+*/
+
+void
+journal_topics_save(xmlNodePtr node)
+{
+    xmlNodePtr topic;
+    int i;
+
+    for (i = 0; i < topics_num; ++i) {
+        topic = xmlNewChild(node, NULL, (const xmlChar *)"topic", NULL);
+        lotr_save_prop_int(topic, "who", topics[i].who);
+        xmlNewTextChild(topic, NULL, (const xmlChar *)"keyword",
+                        (const xmlChar *)topics[i].keyword);
+    }
+}
+
+
+/* the character called name, -1 if none or several are */
+static int
+journal_character_named(const char *name)
+{
+    int i, found = -1;
+
+    for (i = 1; i < CHARACTERS_NUM; ++i)
+        if (character_exists(i) && !strcmp(character_get(i)->name, name)) {
+            if (found >= 0)
+                return -1;
+            found = i;
+        }
+    return found;
+}
+
+
+void
+journal_topics_load(xmlNodePtr node)
+{
+    xmlNodePtr topic;
+    char *keyword;
+    int i;
+
+    topics_num = 0;
+
+    if (node == NULL) {
+        /* older save: what the journal recorded (it skips repeated
+           answers and pointers into the book, so this can miss some) */
+        for (i = 0; i < entries_num; ++i)
+            if (entries[i].type == JOURNAL_TALK && entries[i].topic[0])
+                journal_add_topic(journal_character_named(entries[i].speaker),
+                                  entries[i].topic);
+        return;
+    }
+
+    for (topic = xmlFirstElementChild(node); topic != NULL;
+         topic = xmlNextElementSibling(topic)) {
+        if (xmlStrcmp(topic->name, (const xmlChar *)"topic"))
+            continue;
+        keyword = journal_load_string(topic, "keyword");
+        journal_add_topic(lotr_load_prop_int_default(topic, "who", -1),
+                          keyword);
+        free(keyword);
     }
 }

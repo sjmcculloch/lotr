@@ -3342,6 +3342,8 @@ dialog_question_key(int key)
                          "%.*s", len,
                          dialog_questioned_character->texts + 1 + i);
                 dialog_talk_default_answer = 0;
+                journal_add_topic(dialog_questioned_character->id,
+                                  dialog_talk_topic);
             } else {
                 dialog_talk_topic[0] = 0;
                 dialog_talk_default_answer = 1;

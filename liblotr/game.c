@@ -710,6 +710,10 @@ game_save(int n)
     xmlAddChild(root, node);
     journal_save(node);
 
+    node = xmlNewNode(NULL, (const xmlChar *)"topics");
+    xmlAddChild(root, node);
+    journal_topics_save(node);
+
     /* explored parts of each map that has any */
     node = xmlNewNode(NULL, (const xmlChar *)"explored");
     xmlAddChild(root, node);
@@ -855,6 +859,7 @@ game_load(int n)
 
 
     journal_load(lotr_get_subnode(root, (const xmlChar *)"journal", 0));
+    journal_topics_load(lotr_get_subnode(root, (const xmlChar *)"topics", 0));
 
     /* explored parts; older saves have none */
     map_explored_clear();
