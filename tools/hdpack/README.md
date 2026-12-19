@@ -6,6 +6,7 @@ the exe (or `$LOTR_HD`):
     hd/tiles/<set>/<id>.png                  map tiles
     hd/shapes/<shape>_<frame>.png            character shapes, all characters
     hd/shapes/<character>/<shape>_<frame>.png  one character only (first)
+    hd/maps/<map>/<cx>_<cy>_<large>.png      the ground of a map, per cell
 
 These tools make such a pack. They are Python 3, standard library only (no
 PIL, no ffmpeg).
@@ -87,6 +88,35 @@ are kept in git.
 For tiles, `make_test_tiles.py --dump <artdump> --hd <hd> --set 2` writes
 every tile of set 2 scaled 4x with a white edge line and its id, which shows
 where each tile ends up (palette-cycling tiles are left out).
+
+## Map-cell art (seamless ground)
+
+Per-tile art (`hd/tiles`) cannot know its neighbours, so a tile id reused
+all over a map shows joins. Map-cell art is painted for the whole map at
+once and cut into cells:
+
+- A map is 64x64 cells; a cell is 4x4 tiles, 128x128 game pixels. Paint
+  the map (or a part) at e.g. 4x, 512x512 per cell, and save each cell as
+  `hd/maps/<map>/<cx>_<cy>_<large>.png` (decimal, no leading zeros, lower
+  case `.png`). Any size per cell; drawn scaled (linear) to 128x128.
+- `<large>` is the cell's large tile id. `tools/dumpart` writes
+  `maps/<map>.txt` (first line `<map> <set> 256 256`, then one line of
+  tile ids per tile row) and `maps/<map>_cells.txt` (first line
+  `<map> <set> 64 64`, then one line of large tile ids per cell row: the
+  `<large>` to put in the names). The engine uses a file only while the
+  cell still has that large tile, so art made for another map layout is
+  ignored, not drawn in the wrong place.
+- Transparent pixels show the original tiles under them (with their
+  palette cycling, so leave water transparent to keep it moving). They do
+  not show `hd/tiles` art: cell art wins over tile art for the whole cell.
+- Night darkens cell art like tile art. Characters and the rest are drawn
+  over it as usual.
+- `lotr.log` says `lotr: hd: map <map>: <n> cell files in ...` when a map
+  with a folder is first drawn; an unreadable file is reported once.
+
+Each visible cell is drawn as one quad, so there are no seams inside a
+cell. Between two cells the linear scaling cannot blend across the file
+edge; paint across the cut (one big image, then slice) and the edges match.
 
 ## What was learned fitting the hobbits
 

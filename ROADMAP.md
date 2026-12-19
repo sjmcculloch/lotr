@@ -43,4 +43,10 @@ explicitly out of scope.
       shape frames), falling back to the original pixels, and draws the
       rest of the screen over it. Identical to the sharp filter without a
       pack.
+    - ~~Per-character shapes~~ (done): `hd/shapes/<character>/`, art from
+      PixelLab via `tools/hdpack`.
+    - ~~Map-cell art~~ (done): `hd/maps/<map>/<cx>_<cy>_<large>.png`, the
+      ground painted per map cell (4x4 tiles) with no joins between tiles;
+      used only while the cell has that large tile; `dumpart` writes each
+      map's layout (`maps/<map>.txt`, `maps/<map>_cells.txt`).
     - Later phases (art, torch light falloff, ...) are not planned yet.

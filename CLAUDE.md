@@ -99,7 +99,8 @@ at a data folder.
 - **HD:** F8 / `hd` setting (default off). `map_display()` records a
   draw list (`drawlist.c/.h`): header (map window, tile set id, map id,
   mode, fog colour, light mode, fade, palette-cycle step and groups from
-  `map_get_cycles()`), TILE {id, x, y, cycle group} from
+  `map_get_cycles()`), TILE {id, x, y, cycle group, map_x/map_y
+  (place on the map in tiles, cell = /4), large tile of that cell} from
   `map_draw_tile()` and SHAPE {id, frame drawn, rect, pixels, character}
   from `shape_draw()` (Shape has `id`; `character` is the `type_id` of
   the character being drawn, set by `drawlist_set_character()` around
@@ -125,10 +126,23 @@ at a data folder.
   160 Frodo, 161 Sam, 162 Pippin, 163 Merry all use shapes 0-5; ids in
   dumpart's census "Characters" section); any size, scaled
   linear; read with vendored `stb_image.h` (own unit `stb_image.c`).
+  Map-cell art `maps/<map>/<cx>_<cy>_<large>.png` (cx, cy 0..63; a
+  cell is 4x4 tiles, 128x128 game px): seamless ground per map, used
+  only while the item's large tile (map_get_desc) equals `<large>`,
+  drawn once per visible cell as one quad at its first TILE item,
+  fade-modulated; transparent shows the base (not tile pack). Priority
+  cell, tile pack, original. Indexed once per map id, textures lazily
+  in a 64-entry LRU (`hd_set_cell_cache()` for tests), dropped on map
+  change; unreadable files logged once. Vol. I changes `map_desc` only
+  in `map_set_map()` (which invalidates the list); underground and
+  indoor areas are separate map ids (odd maps; set 10 or 314), so
+  outdoor art never covers them; buildings are TTT-only and record -1
+  positions.
   Tile set ids in Vol. I: 2, 10, 290, 314, 322. `tools/dumpart <dir>`
-  dumps all tiles/shapes with those names plus a census (never inside
-  the repo). `tools/hdpack/` (Python, stdlib only; README.md there)
-  generates characters with PixelLab (`generate_character.py`; create/
+  dumps all tiles/shapes with those names plus a census and each map's
+  layout (`maps/<map>.txt` tile ids, `maps/<map>_cells.txt` large tile
+  ids) (never inside the repo). `tools/hdpack/` (Python, stdlib only;
+  README.md there) generates characters with PixelLab (`generate_character.py`; create/
   animate spend generations), fits them to the game
   (`build_character.py`: 0.4 slant, 12 px shadow, one anchor per
   direction, 4x the original frame), rebuilds the hobbits from

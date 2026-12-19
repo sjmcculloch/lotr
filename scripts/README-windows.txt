@@ -109,6 +109,8 @@ folder called "hd" next to lotr.exe:
     hd\shapes\<id>_<frame>.png   one frame of a character or creature
     hd\shapes\<character>\<id>_<frame>.png
                                  the same, for one character only
+    hd\maps\<map>\<x>_<y>_<large>.png
+                                 the ground of one square of a map
 <set> is the tile set (2, 10, 290, 314 or 322), <id> the number of the
 tile or shape. Pictures can be any size (e.g. 128x128 for a tile) and
 are scaled to fit; tiles are darkened at night like the original. Any
@@ -124,13 +126,22 @@ listed in tools/dumpart's census (see below). Water and fire
 tiles only move if they have the numbered files <id>_0.png, <id>_1.png
 ...; with just <id>.png they stay still. A tile with both water and
 fire colours follows only one of them (water before fire).
+Map art (hd\maps) paints the ground of a whole map in one piece, so
+there are no joins between tiles. A map is 64x64 squares (x and y 0 to
+63), each 4x4 tiles (128x128 game pixels; e.g. 512x512 pictures).
+<large> is the number of the square's "large tile" the picture was
+painted for: it is only used while the map still has that large tile
+there. Where a picture is see-through, the original tiles show (water
+keeps moving). Map art comes before hd\tiles. lotr.log notes how many
+map files were found for each map.
 File names must be exactly as shown: lower-case ".png", no leading
 zeros, at most 4096 pixels wide or high. lotr.log notes how many files
 were found for each tile set. Pressing F8 twice reads the folder again. In HD the smooth filter is shown as sharp; CRT keeps
 its scanlines and looks very nearly, not exactly, the same. The window
 title shows "HD" while it is on.
 (For artists: tools/dumpart in the source code writes every tile and
-shape out as a PNG with these names. It is a developer tool and needs
+shape out as a PNG with these names, and each map's layout (which tile
+and large tile is where). It is a developer tool and needs
 the source and the game data; it is not part of this package.)
 
 SAVING
