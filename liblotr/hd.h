@@ -33,6 +33,9 @@ extern int hd_ready(int screen_w, int screen_h);
 extern void hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
                     const SDL_Color *palette, int kx, int ky);
 
+/* map-cell textures kept at most (0: the default); for tests */
+extern void hd_set_cell_cache(int n);
+
 /* forget every texture (the renderer lost them, or shutdown) */
 extern void hd_flush(void);
 

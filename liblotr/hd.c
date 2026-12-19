@@ -24,7 +24,8 @@
     1. the base, through the active palette, scaled with sharp pixels:
        every tile as the original shows it, fade and palette cycling
        included, and the dark / fog fill
-    2. pack tiles over their tiles (darkened by the map fade), then every
+    2. pack art over the tiles (darkened by the map fade): map-cell art
+       where the pack has it for the cell, else per-tile art; then every
        shape in drawing order: from the pack if there is a file, else
        its original pixels through the active palette
     3. the 8-bit screen through the active palette, transparent where it
@@ -37,7 +38,20 @@
     hd/tiles/<set>/<id>_<n>.png  the same after n palette rotations, for
                                  tiles with cycling colours (water, fire)
     hd/shapes/<id>_<frame>.png   frame of shape <id>
+    hd/shapes/<character>/<id>_<frame>.png  the same, one character only
+    hd/maps/<map>/<cx>_<cy>_<large>.png  map cell cx, cy (0..63) of map
+                                 <map>: its 128x128 game pixels (4x4
+                                 tiles), painted for large tile <large>
   Any size; drawn scaled (smoothly) to the original's size on screen.
+
+  Map-cell art lets a painter do the ground of a whole map in one piece,
+  with no joins between tiles. It is used only while the cell still has
+  the large tile in its name, and drawn once per visible cell as one
+  quad (no seams inside it). Where it is transparent the base shows
+  through (the original tiles, palette cycling included), not per-tile
+  pack art. Cells are indexed once per map; their textures are loaded
+  when first seen and kept in a small cache (least recently drawn go
+  first). A file that cannot be read is reported once and not retried.
 */
 
 #include "lotr.h"
@@ -113,6 +127,35 @@ static Uint8 *over_pic = NULL;          /* and map picture */
 static int over_mask_size = 0;
 static SDL_Color over_pal[256];
 static int over_x, over_y, over_mw, over_mh;
+
+/* map-cell art: hd/maps/<map>/<cx>_<cy>_<large>.png */
+#define HD_MAP_IDS    64        /* map ids (Vol. I has 14) */
+#define HD_CELL_CACHE 64        /* cell textures kept (a 864 wide view
+                                   shows at most 8x3 cells) */
+#define HD_CELLS      (MAP_WIDTH * MAP_HEIGHT)
+typedef struct
+{
+    int cell;                   /* cy * MAP_WIDTH + cx */
+    int largetile;
+    int next;                   /* next file of the cell, -1 */
+    int tried;                  /* loaded (or failed) */
+    int failed;                 /* could not be read: never again */
+    Uint32 used;                /* cell_clock when last drawn */
+    SDL_Texture *texture;
+} CellFile;
+typedef struct
+{
+    int n, size;
+    CellFile *files;
+    int head[HD_CELLS];         /* first file of each cell, -1 */
+} CellDir;
+static CellDir *cell_dirs[HD_MAP_IDS];  /* NULL: no files */
+static Uint8 cell_indexed[HD_MAP_IDS];
+static int cell_map = -1;               /* map whose textures are loaded */
+static int cell_loaded = 0;             /* textures loaded */
+static int cell_cache_max = HD_CELL_CACHE;
+static Uint32 cell_clock = 0;           /* hd_draw() calls */
+static Uint32 cell_drawn[HD_CELLS];     /* cell_clock when drawn */
 
 static Uint32 *pixels = NULL;           /* conversion buffer */
 static int pixels_size = 0;
@@ -302,6 +345,160 @@ hd_load(SDL_Renderer *renderer, const char *path)
     SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
     stbi_image_free(data);
     return t;
+}
+
+
+/* "<cx>_<cy>_<large>.png", as the loader writes it back; 0 if not */
+static int
+hd_parse_cell_name(const char *name, int *cx, int *cy, int *large)
+{
+    const char *p;
+
+    if ((p = hd_parse_number(name, cx)) == NULL || *p != '_'
+        || (p = hd_parse_number(p + 1, cy)) == NULL || *p != '_'
+        || (p = hd_parse_number(p + 1, large)) == NULL)
+        return 0;
+    return strcmp(p, ".png") == 0 && *cx < MAP_WIDTH && *cy < MAP_HEIGHT;
+}
+
+
+/* drop the cell textures of the map they were loaded for */
+static void
+hd_free_cells(void)
+{
+    CellDir *cd;
+    int i;
+
+    if (cell_map >= 0 && (cd = cell_dirs[cell_map]) != NULL)
+        for (i = 0; i < cd->n; ++i) {
+            if (cd->files[i].texture)
+                SDL_DestroyTexture(cd->files[i].texture);
+            cd->files[i].texture = NULL;
+            if (!cd->files[i].failed)
+                cd->files[i].tried = 0;
+        }
+    cell_map = -1;
+    cell_loaded = 0;
+}
+
+
+/* list hd/maps/<map>, once per map */
+static void
+hd_index_cells(int map)
+{
+    char dir[1100];
+    DIR *d;
+    struct dirent *e;
+    CellDir *cd = NULL;
+    int cx, cy, large, i;
+
+    cell_indexed[map] = 1;
+    snprintf(dir, sizeof(dir), "%s/maps/%d", lotr_hd_directory(), map);
+    if ((d = opendir(dir)) == NULL)
+        return;                 /* no art for this map: say nothing */
+    while ((e = readdir(d)) != NULL) {
+        CellFile *f;
+
+        if (!hd_parse_cell_name(e->d_name, &cx, &cy, &large))
+            continue;
+        if (cd == NULL) {
+            if ((cd = calloc(1, sizeof(CellDir))) == NULL)
+                break;
+            for (i = 0; i < HD_CELLS; ++i)
+                cd->head[i] = -1;
+        }
+        if (cd->n == cd->size) {
+            int size = cd->size ? 2 * cd->size : 64;
+            f = realloc(cd->files, size * sizeof(CellFile));
+            if (f == NULL)
+                break;
+            cd->files = f;
+            cd->size = size;
+        }
+        f = &cd->files[cd->n];
+        memset(f, 0, sizeof(*f));
+        f->cell = cy * MAP_WIDTH + cx;
+        f->largetile = large;
+        f->next = cd->head[f->cell];
+        cd->head[f->cell] = cd->n++;
+    }
+    closedir(d);
+    cell_dirs[map] = cd;
+    fprintf(stderr, "lotr: hd: map %d: %d cell files in %s\n", map,
+            cd ? cd->n : 0, dir);
+}
+
+
+/* make room for one more cell texture: drop the least recently drawn */
+static void
+hd_cell_evict(CellDir *cd)
+{
+    int i, oldest = -1;
+
+    while (cell_loaded >= cell_cache_max) {
+        for (i = 0; i < cd->n; ++i)
+            if (cd->files[i].texture
+                && (oldest < 0 || cell_clock - cd->files[i].used >
+                    cell_clock - cd->files[oldest].used))
+                oldest = i;
+        if (oldest < 0)
+            return;
+        SDL_DestroyTexture(cd->files[oldest].texture);
+        cd->files[oldest].texture = NULL;
+        cd->files[oldest].tried = 0;
+        --cell_loaded;
+        oldest = -1;
+    }
+}
+
+
+/* art of map cell cell painted for large tile large, or NULL */
+static SDL_Texture *
+hd_cell(SDL_Renderer *renderer, int map, int cell, int large)
+{
+    char path[1200];
+    CellDir *cd;
+    CellFile *f;
+    int i;
+
+    if (map < 0 || map >= HD_MAP_IDS)
+        return NULL;
+    if (!cell_indexed[map])
+        hd_index_cells(map);
+    if (cell_map != map) {
+        hd_free_cells();        /* another map's textures */
+        cell_map = map;
+    }
+    if ((cd = cell_dirs[map]) == NULL)
+        return NULL;
+    for (i = cd->head[cell]; i >= 0; i = cd->files[i].next)
+        if (cd->files[i].largetile == large)
+            break;
+    if (i < 0)
+        return NULL;            /* none, or painted for another tile */
+    f = &cd->files[i];
+    if (!f->tried) {
+        hd_cell_evict(cd);
+        f->tried = 1;
+        snprintf(path, sizeof(path), "%s/maps/%d/%d_%d_%d.png",
+                 lotr_hd_directory(), map, cell % MAP_WIDTH,
+                 cell / MAP_WIDTH, large);
+        f->texture = hd_load(renderer, path);
+        if (f->texture != NULL)
+            ++cell_loaded;
+        else
+            f->failed = 1;
+    }
+    if (f->texture != NULL)
+        f->used = cell_clock;
+    return f->texture;
+}
+
+
+void
+hd_set_cell_cache(int n)
+{
+    cell_cache_max = n > 0 ? n : HD_CELL_CACHE;
 }
 
 
@@ -633,6 +830,7 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
     SDL_RenderSetClipRect(renderer, &map);
     mod = list->live_fade > 0 && list->live_fade < 100
         ? (Uint8)(list->live_fade * 255 / 100) : 255;
+    ++cell_clock;
     for (i = 0; i < list->n; ++i) {
         const DrawItem *item = &list->items[i];
 
@@ -642,6 +840,29 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
         dst.h = item->h * ky;
 
         if (item->type == DRAWLIST_TILE) {
+            /* map-cell art: the whole cell (16 tiles) as one quad, at
+               its first tile drawn */
+            if (item->map_x >= 0 && item->map_y >= 0
+                && item->map_x < 4 * MAP_WIDTH
+                && item->map_y < 4 * MAP_HEIGHT) {
+                int cell = item->map_y / 4 * MAP_WIDTH + item->map_x / 4;
+
+                if (cell_drawn[cell] == cell_clock)
+                    continue;
+                t = hd_cell(renderer, list->map_id, cell, item->largetile);
+                if (t != NULL) {
+                    SDL_Rect cr;
+
+                    cr.x = dst.x - (item->map_x % 4) * item->w * kx;
+                    cr.y = dst.y - (item->map_y % 4) * item->h * ky;
+                    cr.w = 4 * dst.w;
+                    cr.h = 4 * dst.h;
+                    cell_drawn[cell] = cell_clock;
+                    SDL_SetTextureColorMod(t, mod, mod, mod);
+                    SDL_RenderCopy(renderer, t, NULL, &cr);
+                    continue;
+                }
+            }
             if (item->id < 0 || item->id >= MAP_TILE_NUM
                 || !tile_files[item->id])
                 continue;
@@ -694,6 +915,16 @@ hd_flush(void)
 
     hd_free_tiles();
     tiles_set = -2;
+    hd_free_cells();
+    for (i = 0; i < HD_MAP_IDS; ++i) {
+        if (cell_dirs[i] != NULL) {
+            free(cell_dirs[i]->files);
+            free(cell_dirs[i]);
+        }
+        cell_dirs[i] = NULL;
+    }
+    memset(cell_indexed, 0, sizeof(cell_indexed));
+    memset(cell_drawn, 0, sizeof(cell_drawn));
     for (i = 0; i < HD_SHAPES; ++i)
         for (f = 0; f < HD_FRAMES; ++f) {
             if (shape_tex[i][f])
