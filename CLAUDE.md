@@ -258,7 +258,18 @@ at a data folder.
   the pose changes. Turn eases 120 ms, walk/idle blend 150 ms, real
   clock with dt clamped to 100 ms (`hd3d_set_clock()` for tests). While
   a model was drawn, `game_next_frame()` allows between-tick presents
-  even standing (`lotr_hd_animating()`). Setting `hd_models` (on|off,
+  even standing (`lotr_hd_animating()`). Idle actions: optional clips
+  `Act<n>_<d>` (n 1..8, else `Act<n>`); a figure standing still (same
+  place, direction, shape, drawn every HD frame) while
+  `lotr_hd_idle_actions()` is on (`game_next_frame()`: map shown, no
+  combat; off in dialogs and spot scripts) and the map is not fading
+  (`hd3d_set_fading()` from hd.c) waits a random 6-20 s (per-instance
+  xorshift, seeded from slot, character and position), cross-fades in
+  over 400 ms, plays it once, fades back; any change cuts it (150 ms).
+  The installed hobbits have Act1 stretch, Act2 scratch head, Act3 look
+  around (Meshy library 12, 36, 338; Frodo's retargeted from Sam's by
+  world-rotation offsets calibrated on the shared Idle clip, ~1 deg).
+  Setting `hd_models` (on|off,
   settings row "HD 3D figures"); loaded lazily, freed by `hd_flush()`;
   a bad file is logged once and the pack is used. ~0.8 ms per figure
   at 4x, ~1.2 ms at 6x.

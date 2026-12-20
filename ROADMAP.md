@@ -54,10 +54,10 @@ explicitly out of scope.
     - ~~Live 3D figures~~ (done): `hd/models/<character>.glb`, rigged
       models drawn by a software renderer (`hd3d.c`) in the sprite's
       place, with turning, walk/idle blending (`hd_models` setting).
-    - Planned: occasional idle actions for live figures (look around,
-      stretch, scratch head: about three extra clips per model, played
-      at random times while standing on the map, cut short by movement;
-      never in dialogs or combat).
+    - ~~Idle actions for live figures~~ (done): optional `Act<n>_<d>`
+      clips (the hobbits: stretch, scratch head, look around), played
+      at random times (6-20 s) while standing on the map, cut short by
+      movement; never in dialogs, scripts, combat or fades.
     - ~~Props, trial~~ (done): `hd/props/<map>/props.txt`, sprites
       rendered offline from 3D models (Blender, the figures' view and
       toon look) stood on the map and sorted with the characters by a
