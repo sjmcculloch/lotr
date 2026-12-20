@@ -196,8 +196,10 @@ the model in the same hand-drawn style as the pictures, turning
 smoothly, blending between walking and standing and breathing while it
 stands; now and then a figure left standing stretches, scratches its
 head or looks around, if its model has such animations (HD then draws in-between pictures while it is on screen, 80 a
-second, also when nobody walks). It comes before hd\shapes; attacks
-still use the pictures. "HD 3D figures" in the settings (hd_models in
+second, also when nobody walks). It comes before hd\shapes. If the model
+has attack animations, attacks are drawn live too, with the model's own
+dagger, sword or club instead of the original blocky weapon (other
+weapons still use the pictures). "HD 3D figures" in the settings (hd_models in
 settings.txt) switches the models off to compare. A model that cannot
 be read is noted in lotr.log and the pictures are used. Drawing the
 models takes about 1 ms per character per picture on one processor

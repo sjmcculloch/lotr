@@ -247,7 +247,18 @@ at a data folder.
   `cgltf.h`/`cgltf.c`, stb_image also decodes JPEG): `hd/models/<character>.glb`
   (+ optional `.json`: girth[4], height[4], anchor[4][2] in quarter game
   px from the box centre, walk_shapes[4], stand_shape) is drawn before the
-  pack for walk shapes 0-3 and stand shape 5 (attack 4 etc. -> pack PNG).
+  pack for walk shapes 0-3 and stand shape 5; attack shape 4 (json
+  `attack_shape`) only with `Attack_<d>`/`Attack` clips, else pack PNG.
+  Live attacks: the clip plays from its start when shape 4 appears (60 ms
+  in, 150 ms out, turn instant); rigid mesh nodes `weapon_<bank>` under
+  the right hand are shown only while attacking with that bank (overlay
+  id - direction; `hd3d_set_weapon()` from hd.c). hd.c's
+  `hd_attack_overlay()` leaves out the original weapon overlay (the item
+  next to the attack frame, same character and anchor) when
+  `hd3d_attack_weapon()` says the model covers that bank (222 bare
+  hands always; else it needs the node). The hobbits' bake (outside the
+  repo, bake_char2.py) poses Attack by IK (stand, wind-up, thrust, hold,
+  stand over 0.4 s) and carries 228 dagger, 234 sword, 240 club.
   Clips `Walking_<d>`/`Idle_<d>` (d 0 up 1 right 2 down 3 left; else
   `Walking`/`Idle`), sprite-look tweaks baked into them offline. CPU
   skinning, oblique ortho (40 deg, lean 0.4, 13.5 px/m at 4x), 2x

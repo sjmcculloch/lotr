@@ -54,6 +54,9 @@ explicitly out of scope.
     - ~~Live 3D figures~~ (done): `hd/models/<character>.glb`, rigged
       models drawn by a software renderer (`hd3d.c`) in the sprite's
       place, with turning, walk/idle blending (`hd_models` setting).
+    - ~~Live attacks~~ (done): `Attack_<d>` clips and `weapon_<bank>`
+      meshes in the model replace the attack PNG and the original weapon
+      overlay (dagger, sword, club; other weapons keep the overlay).
     - ~~Idle actions for live figures~~ (done): optional `Act<n>_<d>`
       clips (the hobbits: stretch, scratch head, look around), played
       at random times (6-20 s) while standing on the map, cut short by
