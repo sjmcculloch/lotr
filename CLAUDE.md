@@ -211,8 +211,13 @@ at a data folder.
   are shown, `maps/<map>/<cx>_<cy>_<large>_clean.png` replaces the plain
   cell art (painted objects removed, prop shadows baked in). Off (or no
   list) is pixel identical to no pack. Textures per map, halved on load
-  while >= 2x the screen scale. Presentation only: walking, hover and
-  click boxes are the engine's (a hidden character stays clickable).
+  while >= 2x the screen scale, at most 256 MB (least recently drawn
+  dropped; `hdprops_texture_bytes()`). A prop drawn after a party
+  member's shape (`DrawItem.party`, `drawlist_set_party()`) and covering
+  >= 40% of its original pixels (prop's opaque game-pixel mask) fades
+  to 0.4 alpha over 150 ms by `hd3d_clock()`, per present, and back.
+  Presentation only: walking, hover and click boxes are the engine's (a
+  hidden character stays clickable).
   Tile set ids in Vol. I: 2, 10, 290, 314, 322. `tools/dumpart <dir>`
   dumps all tiles/shapes with those names plus a census and each map's
   layout (`maps/<map>.txt` tile ids, `maps/<map>_cells.txt` large tile

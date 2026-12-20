@@ -209,10 +209,11 @@ HD they are drawn over the ground, and a character standing behind one
 it. Where the props stand, the map art may have a second picture,
 hd\maps\<map>\<x>_<y>_<large>_clean.png, with the painted trees and
 doors taken out (and the props' shadows in); it is used instead while
-props are shown. "HD props" in the settings (hd_props in settings.txt)
-switches them off to compare. Props are only pictures: where the party
-can walk is the original game's, and a character hidden behind a prop
-can still be clicked. lotr.log notes how many props were read and any
+props are shown. A prop that hides much of a party member fades to see
+through while it does. "HD props" in the settings (hd_props in
+settings.txt) switches them off to compare. Props are only pictures:
+where the party can walk is the original game's, and a character hidden
+behind a prop can still be clicked. lotr.log notes how many props were read and any
 line of props.txt it could not use.
 File names must be exactly as shown: lower-case ".png", no leading
 zeros, at most 4096 pixels wide or high. lotr.log notes how many files
