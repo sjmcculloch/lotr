@@ -1846,7 +1846,9 @@ end_next_frame:
     graphics_update_screen();
     gui_hover_end();
 
-    if (map_shown && drawlist_moving()) {
+    /* also while nothing moves but a live 3D character on screen, which
+       animates by itself (standing) */
+    if (map_shown && (drawlist_moving() || lotr_hd_animating())) {
         between_ok = 1;
         between_generation = drawlist_get()->generation;
     }

@@ -171,11 +171,20 @@ extern void lotr_system_set_screen_size(int w, int h);
 extern int lotr_hd(void);
 extern void lotr_set_hd(int on);
 
+/* HD live 3D characters (hd/models/<character>.glb) on or off; on by
+   default, remembered in settings.txt (hd_models) */
+extern int lotr_hd_models(void);
+extern void lotr_set_hd_models(int on);
+
 /* HD in-between frames: can the frame just shown be shown again part of
    the way to the next game tick? Only while HD draws the map and the
    pack has in-between walking frames (hd/shapes/<character>/
-   <id>_<frame>_<sub>.png) */
+   <id>_<frame>_<sub>.png) or a live 3D character is on screen */
 extern int lotr_can_show_between(void);
+
+/* is a live 3D character on screen (it moves by itself, so the frame is
+   worth showing again between game ticks even if nothing else moves)? */
+extern int lotr_hd_animating(void);
 
 /* as lotr_show_screen(), t/256 of a game tick later: what the draw list
    expects to move is drawn that far along, walking frames from the

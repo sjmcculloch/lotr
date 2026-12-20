@@ -32,6 +32,7 @@
 #include "cdmusic.h"
 #include "hqx.h"
 #include "hd.h"
+#include "hd3d.h"
 #include "utils.h"
 #include <SDL.h>
 #ifdef HAVE_LIBSDL_MIXER
@@ -259,6 +260,8 @@ lotr_system_init(void)
             lotr_apply_fullscreen(!SDL_strcasecmp(name, "on"));
         if (lotr_setting_get("hd", name, sizeof(name)))
             hd_on = !SDL_strcasecmp(name, "on");
+        if (lotr_setting_get("hd_models", name, sizeof(name)))
+            hd3d_set_enabled(SDL_strcasecmp(name, "off") != 0);
         lotr_update_title();
     }
 
@@ -960,6 +963,32 @@ lotr_set_hd(int on)
     lotr_update_title();
     lotr_setting_set("hd", hd_on ? "on" : "off");
     fprintf(stderr, "lotr: hd: %s\n", hd_on ? "on" : "off");
+}
+
+
+
+/* live 3D characters in HD (hd/models), remembered in settings.txt */
+int
+lotr_hd_models(void)
+{
+    return hd3d_enabled();
+}
+
+
+void
+lotr_set_hd_models(int on)
+{
+    hd3d_set_enabled(on);
+    lotr_setting_set("hd_models", on ? "on" : "off");
+    fprintf(stderr, "lotr: hd: 3D models %s\n", on ? "on" : "off");
+}
+
+
+int
+lotr_hd_animating(void)
+{
+    return main_window_renderer != NULL && hd_on && hd_ready(fb_w, fb_h)
+        && hd3d_drawn();
 }
 
 
