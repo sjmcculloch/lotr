@@ -197,6 +197,22 @@ at a data folder.
   indoor areas are separate map ids (odd maps; set 10 or 314), so
   outdoor art never covers them; buildings are TTT-only and record -1
   positions.
+  Props (`hdprops.c`, `hd_props` setting, default on): `hd/props/<map>/
+  props.txt` (`image <name> <file> <ax> <ay> <ppg> [sort dx dy ...]`,
+  `prop <name> <x> <y> [scale s] [sorty dy]`, map pixels; format in
+  hdprops.c's header) stands offline-rendered sprites on the map in the
+  shape pass: each is drawn just before the first character shape whose
+  feet (the `character_draw()` point, recorded as the item's anchor, -12,
+  -4) are at or south of its sort line (a polyline from the anchor, ends
+  level); the engine's shape order is never changed. Placed from the
+  ground's offset (the list's `view_x/view_y`) in whole window pixels,
+  so pixel-exact with the ground through scrolling and in-between
+  presents; fade-modulated; under the 8-bit overlay. While a map's props
+  are shown, `maps/<map>/<cx>_<cy>_<large>_clean.png` replaces the plain
+  cell art (painted objects removed, prop shadows baked in). Off (or no
+  list) is pixel identical to no pack. Textures per map, halved on load
+  while >= 2x the screen scale. Presentation only: walking, hover and
+  click boxes are the engine's (a hidden character stays clickable).
   Tile set ids in Vol. I: 2, 10, 290, 314, 322. `tools/dumpart <dir>`
   dumps all tiles/shapes with those names plus a census and each map's
   layout (`maps/<map>.txt` tile ids, `maps/<map>_cells.txt` large tile

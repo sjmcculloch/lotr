@@ -112,8 +112,8 @@ SETTINGS
 --------
 Options (O), then C (Configure) opens the settings: music on/off, music
 volume, effects volume, display filter, fullscreen, pixel shape,
-widescreen, HD map, HD 3D figures, Click to talk, Talk topics (see
-TALKING) and Names on hover (see MOUSE).
+widescreen, HD map, HD 3D figures, HD props, Click to talk, Talk
+topics (see TALKING) and Names on hover (see MOUSE).
   Pixel shape  "4:3 (original)" shows each pixel 1.2 times taller than
                wide, as the game looked on a 1990 monitor; "Square" is
                the shape this build used before.
@@ -124,6 +124,9 @@ TALKING) and Names on hover (see MOUSE).
   HD 3D figures  in HD, draws characters that have a 3D model in
                hd\models live from it (see HD MAP below); Off shows
                their pictures instead.
+  HD props     in HD, stands the trees, hedges and hobbit holes of
+               hd\props on the map (see HD MAP below); Off shows the
+               painted ground alone.
 Up/Down picks a line, Left/Right (or Enter) changes it; changes apply
 at once. They are kept in settings.txt next to lotr.exe, as are F8,
 F10, F11 and the Options menu's M (music) key. The music volume set
@@ -198,6 +201,19 @@ settings.txt) switches the models off to compare. A model that cannot
 be read is noted in lotr.log and the pictures are used. Drawing the
 models takes about 1 ms per character per picture on one processor
 core.
+Props (trial): hd\props\<map>\props.txt lists pictures of trees,
+hedges, walls and hobbit holes (in hd\props\<map>\, drawn in the same
+slanted view as the characters) and where they stand on the map. In
+HD they are drawn over the ground, and a character standing behind one
+(north of it) is partly hidden by it, while one in front is drawn over
+it. Where the props stand, the map art may have a second picture,
+hd\maps\<map>\<x>_<y>_<large>_clean.png, with the painted trees and
+doors taken out (and the props' shadows in); it is used instead while
+props are shown. "HD props" in the settings (hd_props in settings.txt)
+switches them off to compare. Props are only pictures: where the party
+can walk is the original game's, and a character hidden behind a prop
+can still be clicked. lotr.log notes how many props were read and any
+line of props.txt it could not use.
 File names must be exactly as shown: lower-case ".png", no leading
 zeros, at most 4096 pixels wide or high. lotr.log notes how many files
 were found for each tile set. Pressing F8 twice reads the folder again. In HD the smooth filter is shown as sharp; CRT keeps
@@ -268,7 +284,7 @@ Changes in this build:
   - HD map (F8): map tiles and characters at full screen resolution,
     with optional replacement art in an "hd" folder (PNG and JPEG
     reading by stb_image, public domain) and live 3D characters (glTF
-    reading by cgltf, MIT licence, Johannes Kuhlmann)
+    reading by cgltf, MIT licence, Johannes Kuhlmann) and props
   - diagnostics written to lotr.log next to lotr.exe
   - plays the CD soundtrack (ripped from the disc) as background music,
     pausing for films and resuming where it left off

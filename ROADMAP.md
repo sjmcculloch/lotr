@@ -58,8 +58,16 @@ explicitly out of scope.
       stretch, scratch head: about three extra clips per model, played
       at random times while standing on the map, cut short by movement;
       never in dialogs or combat).
-    - Planned: live attack poses (attacks still use the pack frames),
-      models for other characters, 3D-rendered props.
+    - ~~Props, trial~~ (done): `hd/props/<map>/props.txt`, sprites
+      rendered offline from 3D models (Blender, the figures' view and
+      toon look) stood on the map and sorted with the characters by a
+      sort line per sprite; `_clean` map-cell art without the painted
+      objects (`hd_props` setting). Art for the area outside Bag End
+      only (map 0, cells 2-12 x 0-6).
+    - Planned: props for the whole of map 0 and the other outdoor maps
+      (more models: fences, wells, rocks; placements and clean cells by
+      tool), live attack poses (attacks still use the pack frames),
+      models for other characters.
     - Later phases (torch light falloff, ...) are not planned yet.
 12. ~~**Talking without menus**~~ (done): click someone on the map to walk
     up and talk (`click_talk`, on by default); optional topic rows to
