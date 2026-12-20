@@ -51,17 +51,25 @@
   that clean art (they then fall under the characters too).
 
   Image sizes are read (PNG header) when the list is read, the pixels
-  when first in view; textures are kept for the current map only. A
+  when first in view; textures are kept for the current map only, at
+  most PROPS_BUDGET bytes of them (the least recently drawn go first). A
   sprite at least twice as fine as the screen needs is halved on load
   (alpha-weighted), and transparent pixels take their neighbours'
   colour, so linear scaling has no dark fringes. Bad lines and files are
   reported once and skipped.
+
+  A prop drawn over a party member fades (to FADE_ALPHA, over FADE_MS,
+  back as it stops) so the party is never lost behind a tree: over means
+  drawn after the character's shape and covering at least FADE_COVER of
+  its pixels (the original shape's pixels against the prop's opaque
+  pixels, one per game pixel), where the character is at that present.
 */
 
 #include "lotr.h"
 #include "hdprops.h"
 #include "map.h"
 #include "utils.h"
+#include "hd3d.h"
 #include "stb_image.h"
 #include <math.h>
 #include <stdio.h>
@@ -76,6 +84,10 @@
 #define PROPS_MAX       65536   /* placements per map */
 #define FOOT_DX         12      /* feet from the character_draw() point */
 #define FOOT_DY         4
+#define PROPS_BUDGET    (256 << 20)  /* texture bytes kept, at most */
+#define FADE_ALPHA      0.4f    /* a prop over a party member, faded */
+#define FADE_MS         150.0f  /* time to fade (and to come back) */
+#define FADE_COVER      0.4f    /* of the character's pixels covered */
 
 typedef struct
 {
@@ -89,6 +101,10 @@ typedef struct
     int failed;                 /* could not be loaded: never again */
     int level;                  /* halvings of the texture */
     SDL_Texture *texture;
+    size_t bytes;               /* the texture's pixels */
+    Uint32 used;                /* frame it was last drawn in */
+    Uint8 *mask;                /* opaque, one per game pixel at scale 1 */
+    int mw, mh;
 } PropImage;
 
 typedef struct
@@ -103,6 +119,9 @@ typedef struct
     int nimages, nprops;
     PropImage *images;
     Prop *props;
+    float *fade;                /* per prop: 0 clear .. 1 faded */
+    int *fading;                /* props with fade > 0 */
+    int nfading;
 } PropMap;
 
 /* a prop in the frame being drawn */
@@ -110,6 +129,8 @@ typedef struct
 {
     int prop;
     int slot;                   /* draw-list item it goes before */
+    int over;                   /* covers a party member */
+    Uint8 alpha;
     SDL_FRect dst;
 } Visible;
 
@@ -117,6 +138,9 @@ static int enabled = 1;
 static Uint8 indexed[PROPS_MAP_IDS];
 static PropMap *maps[PROPS_MAP_IDS];   /* NULL: none or unusable */
 static int textures_map = -1;          /* map whose textures are loaded */
+static size_t texture_bytes = 0;
+static Uint32 frame_clock = 0;
+static double fade_time = -1;          /* clock at the last frame, ms */
 
 /* the frame */
 static SDL_Renderer *f_renderer;
@@ -377,11 +401,15 @@ props_free_map(PropMap *pm)
 
     if (pm == NULL)
         return;
-    for (i = 0; i < pm->nimages; ++i)
+    for (i = 0; i < pm->nimages; ++i) {
         if (pm->images[i].texture)
             SDL_DestroyTexture(pm->images[i].texture);
+        free(pm->images[i].mask);
+    }
     free(pm->images);
     free(pm->props);
+    free(pm->fade);
+    free(pm->fading);
     free(pm);
 }
 
@@ -432,6 +460,12 @@ props_index(int map)
     fprintf(stderr, "lotr: hd: map %d: %d props, %d images in %s\n", map,
             pm->nprops, pm->nimages, path);
     if (pm->nprops == 0) {
+        props_free_map(pm);
+        return;
+    }
+    pm->fade = calloc(pm->nprops, sizeof(float));
+    pm->fading = calloc(pm->nprops, sizeof(int));
+    if (pm->fade == NULL || pm->fading == NULL) {
         props_free_map(pm);
         return;
     }
@@ -531,6 +565,49 @@ props_halve(unsigned char *d, int *w, int *h)
 }
 
 
+/* the opaque game pixels of an image (at scale 1): more than half of
+   the block's alpha */
+static void
+props_mask(PropImage *im, const unsigned char *d, int w, int h)
+{
+    int k = (int)(im->ppg + 0.5f), x, y, i, j;
+
+    if (k < 1)
+        k = 1;
+    im->mw = (w + k - 1) / k;
+    im->mh = (h + k - 1) / k;
+    if ((im->mask = calloc((size_t)im->mw * im->mh, 1)) == NULL)
+        return;
+    for (y = 0; y < im->mh; ++y)
+        for (x = 0; x < im->mw; ++x) {
+            unsigned sum = 0, n = 0;
+
+            for (j = y * k; j < y * k + k && j < h; ++j)
+                for (i = x * k; i < x * k + k && i < w; ++i) {
+                    sum += d[4 * (j * w + i) + 3];
+                    ++n;
+                }
+            im->mask[y * im->mw + x] = n && sum > n * 127;
+        }
+}
+
+
+/* forget an image's texture (and its mask) */
+static void
+props_drop(PropImage *im)
+{
+    if (im->texture != NULL) {
+        SDL_DestroyTexture(im->texture);
+        texture_bytes -= im->bytes;
+    }
+    im->texture = NULL;
+    im->bytes = 0;
+    im->level = -1;
+    free(im->mask);
+    im->mask = NULL;
+}
+
+
 static void
 props_free_textures(void)
 {
@@ -538,13 +615,42 @@ props_free_textures(void)
     int i;
 
     if (textures_map >= 0 && (pm = maps[textures_map]) != NULL)
-        for (i = 0; i < pm->nimages; ++i) {
-            if (pm->images[i].texture)
-                SDL_DestroyTexture(pm->images[i].texture);
-            pm->images[i].texture = NULL;
-            pm->images[i].level = -1;
-        }
+        for (i = 0; i < pm->nimages; ++i)
+            props_drop(&pm->images[i]);
     textures_map = -1;
+    texture_bytes = 0;
+}
+
+
+static int
+props_compare_used(const void *a, const void *b)
+{
+    const PropImage *ia = *(PropImage * const *)a;
+    const PropImage *ib = *(PropImage * const *)b;
+
+    return ia->used < ib->used ? -1 : ia->used > ib->used;
+}
+
+
+/* over budget: drop the textures drawn longest ago (not this frame's)
+   until a quarter of the budget is free */
+static void
+props_trim(PropMap *pm)
+{
+    PropImage **a;
+    int i, n = 0;
+
+    if (texture_bytes <= PROPS_BUDGET)
+        return;
+    if ((a = malloc(pm->nimages * sizeof(PropImage *))) == NULL)
+        return;
+    for (i = 0; i < pm->nimages; ++i)
+        if (pm->images[i].texture != NULL && pm->images[i].used != frame_clock)
+            a[n++] = &pm->images[i];
+    qsort(a, n, sizeof(PropImage *), props_compare_used);
+    for (i = 0; i < n && texture_bytes > PROPS_BUDGET / 4 * 3; ++i)
+        props_drop(a[i]);
+    free(a);
 }
 
 
@@ -563,10 +669,7 @@ props_texture(PropImage *im, int map, int k)
         return im->texture;
     if (im->failed)
         return NULL;
-    if (im->texture != NULL) {
-        SDL_DestroyTexture(im->texture);
-        im->texture = NULL;
-    }
+    props_drop(im);
     im->level = level;
     snprintf(path, sizeof(path), "%s/props/%d/%s", lotr_hd_directory(), map,
              im->file);
@@ -583,6 +686,7 @@ props_texture(PropImage *im, int map, int k)
         stbi_image_free(data);
         return NULL;
     }
+    props_mask(im, data, w, h);
     props_bleed(data, w, h);
     for (n = 0; n < level; ++n)
         props_halve(data, &w, &h);
@@ -599,6 +703,8 @@ props_texture(PropImage *im, int map, int k)
     SDL_SetTextureBlendMode(im->texture, SDL_BLENDMODE_BLEND);
     SDL_SetTextureScaleMode(im->texture, SDL_ScaleModeLinear);
     stbi_image_free(data);
+    im->bytes = (size_t)w * h * 4;
+    texture_bytes += im->bytes;
     return im->texture;
 }
 
@@ -651,6 +757,114 @@ props_compare(const void *a, const void *b)
 }
 
 
+/* does the prop cover at least FADE_COVER of the shape's pixels (the
+   shape at map px sx, sy)? */
+static int
+props_covers(const Prop *pr, PropImage *im, const DrawItem *it, float sx,
+             float sy)
+{
+    int x, y, n = 0, hit = 0;
+
+    if (im->mask == NULL && props_texture(im, f_map, f_k) == NULL)
+        return 0;
+    im->used = frame_clock;     /* about to be drawn */
+    if (im->mask == NULL || it->pixels == NULL)
+        return 0;
+    for (y = 0; y < it->h; ++y)
+        for (x = 0; x < it->w; ++x) {
+            int mx, my;
+
+            if (it->pixels[y * it->w + x] == it->alpha)
+                continue;
+            ++n;
+            mx = (int)floorf((sx + x + 0.5f - pr->x0) / pr->scale);
+            my = (int)floorf((sy + y + 0.5f - pr->y0) / pr->scale);
+            if (mx >= 0 && my >= 0 && mx < im->mw && my < im->mh
+                && im->mask[my * im->mw + mx])
+                ++hit;
+        }
+    return n > 0 && hit >= FADE_COVER * n;
+}
+
+
+/* which props are over a party member, and how faded each one is */
+static void
+props_fade(const DrawList *list, int t)
+{
+    PropMap *pm = maps[f_map];
+    double now = hd3d_clock();
+    float step;
+    int i, k;
+
+    step = fade_time < 0 ? 0 : (float)((now - fade_time) / FADE_MS);
+    if (!(step >= 0))
+        step = 0;
+    if (step > 1)
+        step = 1;
+    fade_time = now;
+
+    /* the party's shapes against the props drawn after them */
+    for (i = 0; i < list->n; ++i) {
+        const DrawItem *it = &list->items[i];
+        float sx, sy;
+
+        if (it->type != DRAWLIST_SHAPE || !it->party)
+            continue;
+        sx = it->x + list->view_x + it->dx * t / 256.0f;
+        sy = it->y + list->view_y + it->dy * t / 256.0f;
+        for (k = 0; k < nvisible; ++k) {
+            Visible *v = &visible[k];
+            const Prop *pr = &pm->props[v->prop];
+
+            if (v->over || v->slot <= i || pr->x1 <= sx
+                || pr->x0 >= sx + it->w || pr->y1 <= sy
+                || pr->y0 >= sy + it->h)
+                continue;
+            v->over = props_covers(pr, &pm->images[pr->image], it, sx, sy);
+        }
+    }
+
+    /* fade the props over the party in, everything else out */
+    for (k = 0; k < nvisible; ++k) {
+        Visible *v = &visible[k];
+        float *f = &pm->fade[v->prop];
+
+        if (v->over) {
+            if (*f == 0)
+                pm->fading[pm->nfading++] = v->prop;
+            *f = *f + step > 1 ? 1 : *f + step;
+            if (*f == 0)
+                *f = 1e-6f;     /* the first present: listed, not yet faded */
+        }
+    }
+    for (k = 0; k < pm->nfading;) {
+        int p = pm->fading[k];
+        int over = 0, j;
+
+        for (j = 0; j < nvisible; ++j)
+            if (visible[j].prop == p) {
+                over = visible[j].over;
+                break;
+            }
+        if (!over) {
+            pm->fade[p] -= step;
+            if (pm->fade[p] <= 0) {
+                pm->fade[p] = 0;
+                pm->fading[k] = pm->fading[--pm->nfading];
+                continue;
+            }
+        }
+        ++k;
+    }
+    for (k = 0; k < nvisible; ++k) {
+        float f = pm->fade[visible[k].prop];
+
+        f = f * f * (3 - 2 * f);       /* eased */
+        visible[k].alpha = (Uint8)(255 * (1 - (1 - FADE_ALPHA) * f) + 0.5f);
+    }
+}
+
+
 void
 hdprops_frame(SDL_Renderer *renderer, const DrawList *list, int kx, int ky,
               int ox, int oy, int t, Uint8 mod)
@@ -662,6 +876,7 @@ hdprops_frame(SDL_Renderer *renderer, const DrawList *list, int kx, int ky,
 
     nvisible = next_visible = 0;
     drawn = 0;
+    ++frame_clock;              /* this frame's textures stay */
     f_renderer = renderer;
     f_map = -1;
     if (list->mode != MAP_NORMAL && list->mode != MAP_LIGHTED)
@@ -746,6 +961,8 @@ hdprops_frame(SDL_Renderer *renderer, const DrawList *list, int kx, int ky,
         v = &visible[nvisible++];
         v->prop = i;
         v->slot = slot;
+        v->over = 0;
+        v->alpha = 255;
         /* whole window pixels from the ground's offset: moves exactly
            with the ground */
         v->dst.x = bx + roundf(pr->x0 * kx * sx) / sx;
@@ -755,6 +972,7 @@ hdprops_frame(SDL_Renderer *renderer, const DrawList *list, int kx, int ky,
     }
     if (nvisible > 1)
         qsort(visible, nvisible, sizeof(Visible), props_compare);
+    props_fade(list, t);
 }
 
 
@@ -772,7 +990,10 @@ hdprops_draw_until(int i)
 
         if (tex == NULL)
             continue;
+        im->used = frame_clock;
+        props_trim(pm);
         SDL_SetTextureColorMod(tex, f_mod, f_mod, f_mod);
+        SDL_SetTextureAlphaMod(tex, v->alpha);
         SDL_RenderCopyF(f_renderer, tex, NULL, &v->dst);
         ++drawn;
     }
@@ -783,6 +1004,13 @@ int
 hdprops_drawn(void)
 {
     return drawn;
+}
+
+
+size_t
+hdprops_texture_bytes(void)
+{
+    return texture_bytes;
 }
 
 
@@ -797,6 +1025,8 @@ hdprops_flush(void)
     }
     memset(indexed, 0, sizeof(indexed));
     textures_map = -1;
+    texture_bytes = 0;
+    fade_time = -1;
     f_map = -1;
     nvisible = next_visible = 0;
     free(visible);

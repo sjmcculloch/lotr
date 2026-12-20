@@ -43,6 +43,9 @@ extern void hdprops_draw_until(int i);
 /* props drawn in the last frame; for tests */
 extern int hdprops_drawn(void);
 
+/* bytes of prop textures held; for tests */
+extern size_t hdprops_texture_bytes(void);
+
 /* forget every texture and list (the renderer lost them, or shutdown) */
 extern void hdprops_flush(void);
 
