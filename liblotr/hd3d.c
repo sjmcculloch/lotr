@@ -2020,6 +2020,13 @@ hd3d_set_clock(double ms)
 }
 
 
+double
+hd3d_clock(void)
+{
+    return clock_ms();
+}
+
+
 void
 hd3d_stats(int *renders, double *ms)
 {

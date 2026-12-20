@@ -50,6 +50,9 @@ extern void hd3d_flush(void);
 /* tests: time in ms used instead of the real clock (< 0: real clock) */
 extern void hd3d_set_clock(double ms);
 
+/* the clock HD animates by (ms): the real one, or the test time */
+extern double hd3d_clock(void);
+
 /* tests: model renders so far and the time they took (ms) */
 extern void hd3d_stats(int *renders, double *ms);
 
