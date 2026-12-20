@@ -56,7 +56,16 @@
                                  (default 0, 1, 2, 3)
     "stand_shape": n         shape id of the standing frames, the frame
                              being the direction (default 5)
-  Other shapes (attacks) are left to the PNGs / the original.
+    "attack_shape": n        shape id of the attack frames, the frame
+                             being the direction (default 4)
+  Attacks: with clips Attack_<d> (else Attack) the attack shape is drawn
+  live too: the clip plays once from its start when the attack begins
+  (quick blend in, the normal blend out). Mesh nodes named
+  weapon_<bank> (rigid, under the right hand) are weapons, hidden except
+  during an attack whose weapon overlay shape (bank + direction, see
+  character_draw()) is from that bank; hd.c then leaves the original
+  overlay out (hd3d_attack_weapon()). Bank 222 (bare hands) needs no
+  node. Without the clip, attacks are left to the PNGs / the original.
 
   Animation is driven by what the draw list says: direction from the
   shape (walking) or frame (standing), the walk cycle's position from
@@ -122,6 +131,9 @@
 #define ACT_MAX_MS   20000      /* an idle action */
 #define MAX_ACTS     8          /* Act1..Act8 */
 #define ACT_BLEND_MS 400.0      /* into and out of one, when not cut */
+#define ATTACK_IN_MS 60.0       /* blend into an attack */
+#define MAX_WEAPONS  8
+#define FISTS_BANK   222        /* weapon overlays of bare hands */
 #define KEEP_FRAMES  60         /* an instance not drawn in this many HD
                                    frames goes (frames, not time: no map
                                    frames are drawn in a pause) */
@@ -211,9 +223,14 @@ typedef struct
     int walk_clip[4], idle_clip[4];
     int nacts;
     int act_clip[MAX_ACTS][4];  /* -1 none for that direction */
+    int attack_clip[4];
+
+    int nweapons;               /* weapon_<bank> mesh nodes */
+    int weapon_bank[MAX_WEAPONS];
+    Uint8 *vert_grp, *tri_grp;  /* 0, or weapon index + 1 */
 
     float girth[4], height[4], anchor[4][2];
-    int walk_shapes[4], stand_shape;
+    int walk_shapes[4], stand_shape, attack_shape;
 } Model;
 
 typedef struct
@@ -241,19 +258,26 @@ typedef struct
     double act_ms;              /* time into it */
     float act_w;                /* its weight */
 
+    /* attack */
+    int attacking;              /* the attack shape last drawn */
+    double atk_ms;              /* time into the attack clip */
+    float atk_w;
+    int weapon;                 /* bank shown, -1 none */
+
     /* sprite */
     SDL_Texture *texture;
     int tex_w, tex_h;
     int spr_w, spr_h;           /* part of the texture used */
     float spr_x, spr_y;         /* its top left, game px from the box */
     int scale;                  /* sprite pixels per game pixel */
-    float key[20];              /* pose it shows */
+    float key[24];              /* pose it shows */
     int nkey;
 } Instance;
 
 
 static int enabled = 1;
 static int actions_on = 0, fading = 0;
+static int next_weapon = -1;            /* hd3d_set_weapon() */
 static int indexed = 0;
 static Uint8 model_state[HD3D_CHARACTERS];
 static Model *models[HD3D_CHARACTERS];
@@ -505,6 +529,7 @@ read_settings(Model *m, const char *path)
         m->walk_shapes[d] = d;
     }
     m->stand_shape = 5;
+    m->attack_shape = 4;
     if ((text = read_file(path, 1 << 16, &size)) == NULL)
         return;
     if ((n = json_numbers(text, "girth", v, 4)) == 4)
@@ -523,6 +548,8 @@ read_settings(Model *m, const char *path)
             m->walk_shapes[d] = (int)v[d];
     if (json_numbers(text, "stand_shape", v, 1) == 1)
         m->stand_shape = (int)v[0];
+    if (json_numbers(text, "attack_shape", v, 1) == 1)
+        m->attack_shape = (int)v[0];
     for (d = 0; d < 4; ++d)
         if (!(m->girth[d] > 0.05f && m->girth[d] < 20)
             || !(m->height[d] > 0.05f && m->height[d] < 20))
@@ -554,6 +581,8 @@ model_free(Model *m)
     free(m->weight);
     free(m->idx);
     free(m->tri_mat);
+    free(m->vert_grp);
+    free(m->tri_grp);
     free(m->edge);
     free(m->mat);
     for (i = 0; i < m->ntex; ++i)
@@ -807,10 +836,16 @@ load_meshes(Model *m, cgltf_data *d)
         m->npal = 0;
         for (i = 0; i < m->nnodes; ++i) {
             const cgltf_node *nd = &d->nodes[i];
-            int rigid = -1, sbase = -1;
+            int rigid = -1, sbase = -1, grp = 0, bank;
 
             if (nd->mesh == NULL || !node_in_scene(d, i))
                 continue;
+            if (pass == 1 && nd->skin == NULL && nd->name
+                && sscanf(nd->name, "weapon_%d", &bank) == 1
+                && m->nweapons < MAX_WEAPONS) {
+                m->weapon_bank[m->nweapons++] = bank;
+                grp = m->nweapons;
+            }
             if (nd->skin) {
                 int si = (int)cgltf_skin_index(d, nd->skin);
 
@@ -933,6 +968,7 @@ load_meshes(Model *m, cgltf_data *d)
                                 W[j] = j == 0;
                             }
                         }
+                        m->vert_grp[nv + v] = (Uint8)grp;
                     }
                     for (v = 0; v < ntri; ++v) {
                         int *I = m->idx + 3 * (nt + v);
@@ -946,6 +982,7 @@ load_meshes(Model *m, cgltf_data *d)
                             I[j] = nv + (q < (size_t)count ? (int)q : 0);
                         }
                         m->tri_mat[nt + v] = (Uint8)(mat < 255 ? mat : 255);
+                        m->tri_grp[nt + v] = (Uint8)grp;
                     }
                 }
                 nv += count;
@@ -964,10 +1001,13 @@ load_meshes(Model *m, cgltf_data *d)
             m->weight = malloc(nv * 4 * sizeof(float));
             m->idx = malloc(nt * 3 * sizeof(int));
             m->tri_mat = malloc(nt);
+            m->vert_grp = malloc(nv);
+            m->tri_grp = malloc(nt);
             m->pal_node = malloc(m->npal * sizeof(int));
             m->pal_ibm = malloc(m->npal * sizeof(*m->pal_ibm));
             if (!m->pos || !m->nrm || !m->uv || !m->joint || !m->weight
-                || !m->idx || !m->tri_mat || !m->pal_node || !m->pal_ibm)
+                || !m->idx || !m->tri_mat || !m->pal_node || !m->pal_ibm
+                || !m->vert_grp || !m->tri_grp)
                 return 0;
         }
     }
@@ -1083,6 +1123,19 @@ load_clips(Model *m, cgltf_data *d)
                 if (!strcmp(m->clips[i].name, base[b]))
                     *dst[b] = i;
         }
+    }
+    for (d4 = 0; d4 < 4; ++d4) {
+        char name[32];
+        int i;
+
+        m->attack_clip[d4] = -1;
+        snprintf(name, sizeof(name), "Attack_%d", d4);
+        for (i = 0; i < m->nclips && m->attack_clip[d4] < 0; ++i)
+            if (!strcmp(m->clips[i].name, name))
+                m->attack_clip[d4] = i;
+        for (i = 0; i < m->nclips && m->attack_clip[d4] < 0; ++i)
+            if (!strcmp(m->clips[i].name, "Attack"))
+                m->attack_clip[d4] = i;
     }
     m->nacts = 0;
     for (n = 1; n <= MAX_ACTS; ++n) {
@@ -1544,7 +1597,8 @@ stamp(Uint8 *m, int w, int h, Uint8 from, Uint8 bit, float rr)
   0 if it cannot. ox, oy: the model's origin in sprite pixels from the
   box's top left; out: sprite's top left in sprite pixels from the box
 */
-#define POSE_CLIPS   6          /* per direction (2): walk, idle, action */
+#define POSE_CLIPS   8          /* per direction (2): walk, idle, action,
+                                   attack */
 
 typedef struct
 {
@@ -1552,6 +1606,7 @@ typedef struct
     float time[POSE_CLIPS], weight[POSE_CLIPS];
     float yaw, girth, height;
     float origin_x, origin_y;   /* game px from the box's top left */
+    int weapon;                 /* weapon bank shown, -1 none */
 } Pose;
 
 static int
@@ -1565,6 +1620,11 @@ render(const Model *m, const Pose *ps, int S, int *ow, int *oh, int *ox0,
     float cy = cosf(ps->yaw), sy = sinf(ps->yaw), len;
     int i, v, W, H, OW, OH, i0, j0, x, y;
     Uint32 line_rgb = 0xff000000u | LINE_RGB;
+    Uint8 hide[MAX_WEAPONS + 1];        /* per group: not drawn */
+
+    hide[0] = 0;
+    for (i = 0; i < MAX_WEAPONS; ++i)
+        hide[i + 1] = i >= m->nweapons || m->weapon_bank[i] != ps->weapon;
 
     if (!lut_ready)
         make_lut();
@@ -1687,6 +1747,8 @@ render(const Model *m, const Pose *ps, int S, int *ow, int *oh, int *ox0,
         nz = B[6] * n[0] + B[7] * n[1] + B[8] * n[2];
         nl = sqrtf(nx * nx + ny * ny + nz * nz);
         o[3] = nl > 0 ? (nx * key[0] + ny * key[1] + nz * key[2]) / nl : 0;
+        if (hide[m->vert_grp[v]])
+            continue;
         if (!(o[0] > -1e6f && o[0] < 1e6f && o[1] > -1e6f && o[1] < 1e6f))
             return 0;
         if (o[0] < minx)
@@ -1730,9 +1792,10 @@ render(const Model *m, const Pose *ps, int S, int *ow, int *oh, int *ox0,
             float inv, dwa, dwb, dwc, za, zb, zc, idwa, idwb, idwc;
             int xa, xb, ya, yb, py;
 
-            /* front faces wind clockwise on screen (y down) */
-            front[i] = area < 0;
-            if (!(area < 0))
+            /* front faces wind clockwise on screen (y down); hidden
+               weapons face nowhere */
+            front[i] = area < 0 && !hide[m->tri_grp[i]];
+            if (!front[i])
                 continue;
             xa = iceil(SDL_min(ax, SDL_min(bx, cx)) - 0.5f);
             xb = ifloor(SDL_max(ax, SDL_max(bx, cx)) - 0.5f);
@@ -2113,6 +2176,45 @@ hd3d_set_fading(int on)
 }
 
 
+void
+hd3d_set_weapon(int bank)
+{
+    next_weapon = bank;
+}
+
+
+int
+hd3d_attack_weapon(const DrawItem *body, const DrawItem *overlay)
+{
+    Model *m;
+    int bank, g;
+
+    if (!enabled || body->type != DRAWLIST_SHAPE
+        || overlay->type != DRAWLIST_SHAPE || body->character < 0
+        || overlay->character != body->character || !body->anchor
+        || !overlay->anchor || body->anchor_x != overlay->anchor_x
+        || body->anchor_y != overlay->anchor_y || overlay->id == body->id
+        || body->frame < 0 || body->frame > 3)
+        return 0;
+    if (!indexed)
+        index_models();
+    if (body->character >= HD3D_CHARACTERS
+        || model_state[body->character] == MODEL_NONE
+        || model_state[body->character] == MODEL_FAILED
+        || (m = model_get(body->character)) == NULL
+        || body->id != m->attack_shape
+        || m->attack_clip[body->frame] < 0)
+        return 0;
+    bank = overlay->id - body->frame;
+    if (bank == FISTS_BANK)
+        return 1;
+    for (g = 0; g < m->nweapons; ++g)
+        if (m->weapon_bank[g] == bank)
+            return 1;
+    return 0;
+}
+
+
 int
 hd3d_drawn(void)
 {
@@ -2295,8 +2397,9 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
     Model *m;
     Instance *in;
     Pose ps;
-    int dir = -1, walking = 0, fresh, d, k, S, changed;
-    float phase = 0, s, key[20];
+    int dir = -1, walking = 0, attacking = 0, fresh, d, k, S, changed;
+    int weapon = next_weapon;
+    float phase = 0, s, key[24];
     double dt;
     SDL_FRect dst;
 
@@ -2319,6 +2422,12 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
     if (dir < 0 && item->id == m->stand_shape && item->frame >= 0
         && item->frame < 4)
         dir = item->frame;
+    if (dir < 0 && item->id == m->attack_shape && item->frame >= 0
+        && item->frame < 4 && m->attack_clip[item->frame] >= 0) {
+        dir = item->frame;
+        attacking = 1;
+    }
+    next_weapon = -1;
     if (dir < 0)
         return 0;
     if ((in = instance_find(item->character, item->x, item->y, &fresh))
@@ -2349,9 +2458,12 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
         in->act = -1;
         in->act_w = 0;
         in->act_out = 0;
+        in->attacking = 0;
+        in->atk_w = attacking ? 1.0f : 0.0f;
+        in->weapon = -1;
     }
     /* anything but standing on, as last frame, in the normal map */
-    changed = walking || dir != in->dir || item->x != in->x
+    changed = walking || attacking || dir != in->dir || item->x != in->x
         || item->y != in->y || in->frame + 1 != frame_no || !actions_on
         || fading;
     dt = now_ms - in->time;
@@ -2386,7 +2498,8 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
             diff += 2 * PI_F;
         in->to_yaw = in->from_yaw + diff;
         in->dir = dir;
-        in->turn = 0;
+        /* an attack faces its target at once, as the frames do */
+        in->turn = attacking ? 1.0f : 0.0f;
     }
     if (in->turn < 1) {
         in->turn += (float)(dt / TURN_MS);
@@ -2409,6 +2522,22 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
     else
         in->idle_ms += dt;
     act_update(m, in, changed, dt);
+    if (attacking) {
+        if (!in->attacking)
+            in->atk_ms = 0;     /* a new attack: from the clip's start */
+        else
+            in->atk_ms += dt;
+        in->atk_w += (float)(dt / ATTACK_IN_MS);
+        in->weapon = weapon;
+    } else
+        in->atk_w -= (float)(dt / BLEND_MS);
+    if (in->atk_w > 1)
+        in->atk_w = 1;
+    if (in->atk_w <= 0) {
+        in->atk_w = 0;
+        in->weapon = -1;
+    }
+    in->attacking = attacking;
 
     /* pose */
     memset(&ps, 0, sizeof(ps));
@@ -2424,25 +2553,27 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
         for (k = 0; k < 2; ++k) {
             int wc = m->walk_clip[dd[k]], ic = m->idle_clip[dd[k]];
             int ac = in->act >= 0 ? m->act_clip[in->act][dd[k]] : -1;
+            int tc = m->attack_clip[dd[k]];
             float idle_t = 0, aw = ac >= 0 ? in->act_w : 0;
+            float tw = tc >= 0 ? in->atk_w : 0, rest = wd[k] * (1 - tw);
 
-            ps.clip[3 * k] = wc;
-            ps.weight[3 * k] = wd[k] * in->walk_w;
+            ps.clip[4 * k] = wc;
+            ps.weight[4 * k] = rest * in->walk_w;
             if (wc >= 0)
-                ps.time[3 * k] = m->clips[wc].start
+                ps.time[4 * k] = m->clips[wc].start
                     + m->clips[wc].length * (in->phase - floorf(in->phase));
-            ps.clip[3 * k + 1] = ic;
-            ps.weight[3 * k + 1] = wd[k] * (1 - in->walk_w) * (1 - aw);
+            ps.clip[4 * k + 1] = ic;
+            ps.weight[4 * k + 1] = rest * (1 - in->walk_w) * (1 - aw);
             if (ic >= 0 && m->clips[ic].length > 0) {
                 /* whole idle frames: no new render for nothing */
                 double ms = floor(in->idle_ms * IDLE_FPS / 1000.0)
                     * 1000.0 / IDLE_FPS;
                 idle_t = (float)fmod(ms / 1000.0, m->clips[ic].length);
-                ps.time[3 * k + 1] = m->clips[ic].start + idle_t;
+                ps.time[4 * k + 1] = m->clips[ic].start + idle_t;
             } else if (ic >= 0)
-                ps.time[3 * k + 1] = m->clips[ic].start;
-            ps.clip[3 * k + 2] = ac;
-            ps.weight[3 * k + 2] = wd[k] * (1 - in->walk_w) * aw;
+                ps.time[4 * k + 1] = m->clips[ic].start;
+            ps.clip[4 * k + 2] = ac;
+            ps.weight[4 * k + 2] = rest * (1 - in->walk_w) * aw;
             if (ac >= 0) {
                 double ms = floor(in->act_ms * IDLE_FPS / 1000.0)
                     * 1000.0 / IDLE_FPS;
@@ -2450,9 +2581,21 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
 
                 if (t > m->clips[ac].length)
                     t = m->clips[ac].length;
-                ps.time[3 * k + 2] = m->clips[ac].start + t;
+                ps.time[4 * k + 2] = m->clips[ac].start + t;
+            }
+            ps.clip[4 * k + 3] = tc;
+            ps.weight[4 * k + 3] = wd[k] * tw;
+            if (tc >= 0) {
+                double ms = floor(in->atk_ms * IDLE_FPS / 1000.0)
+                    * 1000.0 / IDLE_FPS;
+                float t = (float)(ms / 1000.0);
+
+                if (t > m->clips[tc].length)
+                    t = m->clips[tc].length;
+                ps.time[4 * k + 3] = m->clips[tc].start + t;
             }
         }
+        ps.weapon = in->atk_w > 0.3f ? in->weapon : -1;
         ps.yaw = in->yaw;
         if (in->turn < 1) {
             ps.girth = in->from_girth + (m->girth[in->dir] - in->from_girth)
@@ -2480,14 +2623,15 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
         key[2 * k + 1] = ps.weight[k] > 0 ? ps.time[k] + 1000 * ps.weight[k]
             : 0;
     }
-    key[12] = ps.yaw;
-    key[13] = ps.girth;
-    key[14] = ps.height;
-    key[15] = ps.origin_x;
-    key[16] = ps.origin_y;
-    key[17] = (float)S;
-    key[18] = key[19] = 0;
-    if (in->texture == NULL || in->scale != S || in->nkey != 20
+    key[16] = ps.yaw;
+    key[17] = ps.girth;
+    key[18] = ps.height;
+    key[19] = ps.origin_x;
+    key[20] = ps.origin_y;
+    key[21] = (float)S;
+    key[22] = (float)ps.weapon;
+    key[23] = 0;
+    if (in->texture == NULL || in->scale != S || in->nkey != 24
         || memcmp(key, in->key, sizeof(key))) {
         int ow, oh, ox, oy;
         double t0 = real_ms();
@@ -2526,7 +2670,7 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
         in->spr_y = (float)oy / S;
         in->scale = S;
         memcpy(in->key, key, sizeof(key));
-        in->nkey = 20;
+        in->nkey = 24;
         stat_ms += real_ms() - t0;
         ++stat_renders;
     }

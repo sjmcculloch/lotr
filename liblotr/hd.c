@@ -650,6 +650,28 @@ hd_char_shape(SDL_Renderer *renderer, int c, int id, int frame, int walk)
 }
 
 
+/* live 3D attacks: item i is the weapon overlay (as_overlay) of the
+   attack frame next to it (character_draw() draws them one after the
+   other, same character and anchor), or that attack frame; *other: the
+   other one */
+static int
+hd_attack_overlay(const DrawList *list, int i, int as_overlay, int *other)
+{
+    int k;
+
+    for (k = i - 1; k <= i + 1; k += 2) {
+        if (k < 0 || k >= list->n)
+            continue;
+        if (as_overlay ? hd3d_attack_weapon(&list->items[k], &list->items[i])
+            : hd3d_attack_weapon(&list->items[i], &list->items[k])) {
+            *other = k;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+
 int
 hd_has_between(void)
 {
@@ -1026,7 +1048,7 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
                 || item->frame >= HD_FRAMES)
                 continue;
             /* where it gets to, and how far into its walking frame */
-            int walk = item->walk;
+            int walk = item->walk, ov;
 
             if (t256) {
                 dst.x += hd_part(item->dx, kx, t256);
@@ -1037,7 +1059,12 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
                     walk = 255;
             }
             /* this character's model, its own art, the shared art, the
-               original */
+               original; an attack the model draws live shows its own
+               weapon instead of the original overlay */
+            if (hd_attack_overlay(list, i, 1, &ov))
+                continue;
+            hd3d_set_weapon(hd_attack_overlay(list, i, 0, &ov)
+                            ? list->items[ov].id - item->frame : -1);
             if (hd3d_draw(renderer, item, &dst, walk))
                 continue;
             t = hd_char_shape(renderer, item->character, item->id,

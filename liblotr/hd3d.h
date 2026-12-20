@@ -31,11 +31,11 @@ extern void hd3d_frame_begin(SDL_Renderer *renderer, int kx, int ky);
 
 /*
   draw the shape item from its character's model if the pack has one
-  (hd/models/<character>.glb) and the shape is one it can show (walking
-  or standing); box: the item's 24x24 (w x h) game pixels in target
-  pixels, where the pack frame would go; walk: how far into the walking
-  frame (0..255, -1 not walking). 0 if not drawn (use the pack PNG or
-  the original)
+  (hd/models/<character>.glb) and the shape is one it can show (walking,
+  standing, attacking if it has Attack clips); box: the item's 24x24
+  (w x h) game pixels in target pixels, where the pack frame would go;
+  walk: how far into the walking frame (0..255, -1 not walking). 0 if
+  not drawn (use the pack PNG or the original)
 */
 extern int hd3d_draw(SDL_Renderer *renderer, const DrawItem *item,
                      const SDL_Rect *box, int walk);
@@ -46,6 +46,16 @@ extern void hd3d_set_actions(int on);
 
 /* the map is fading in or out this frame: no idle actions */
 extern void hd3d_set_fading(int on);
+
+/* attacks: is body (a character's attack frame) drawn live by its model
+   with overlay (the weapon shape drawn with it, same character and
+   anchor) shown by the model's own weapon (or bare hands), so that the
+   overlay is to be left out? */
+extern int hd3d_attack_weapon(const DrawItem *body, const DrawItem *overlay);
+
+/* the weapon bank (overlay id - direction) of the attack frame drawn
+   next by hd3d_draw(); -1 none (reset by every hd3d_draw()) */
+extern void hd3d_set_weapon(int bank);
 
 /* has a model been drawn in the last frame? (it animates by itself, so
    frames between game ticks are worth showing) */
