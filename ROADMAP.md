@@ -49,7 +49,18 @@ explicitly out of scope.
       ground painted per map cell (4x4 tiles) with no joins between tiles;
       used only while the cell has that large tile; `dumpart` writes each
       map's layout (`maps/<map>.txt`, `maps/<map>_cells.txt`).
-    - Later phases (art, torch light falloff, ...) are not planned yet.
+    - ~~In-between walking frames~~ (done): `<shape>_<frame>_<sub>.png`
+      and presents between game ticks while walking.
+    - ~~Live 3D figures~~ (done): `hd/models/<character>.glb`, rigged
+      models drawn by a software renderer (`hd3d.c`) in the sprite's
+      place, with turning, walk/idle blending (`hd_models` setting).
+    - Planned: occasional idle actions for live figures (look around,
+      stretch, scratch head: about three extra clips per model, played
+      at random times while standing on the map, cut short by movement;
+      never in dialogs or combat).
+    - Planned: live attack poses (attacks still use the pack frames),
+      models for other characters, 3D-rendered props.
+    - Later phases (torch light falloff, ...) are not planned yet.
 12. ~~**Talking without menus**~~ (done): click someone on the map to walk
     up and talk (`click_talk`, on by default); optional topic rows to
     click under "ABOUT WHAT?" (`talk_topics` = off | seen | all), built
