@@ -992,6 +992,7 @@ static int walk_active = 0;
 static int predict_next = 0;
 static int between_ok = 0;
 static unsigned between_generation = 0;
+static int between_cost = 0;      /* ms the last in-between present took */
 static int walk_follow = 0;     /* the button is still held */
 static int walk_goal_x, walk_goal_y;
 static int walk_path[WALK_MAX_PATH];    /* directions */
@@ -1893,18 +1894,24 @@ game_frame_wait(int delay)
         return;
     }
 
-    /* spaced evenly from when this frame was shown */
+    /* spaced evenly from when this frame was shown; none that would
+       end well after the frame's time (slow presents, e.g. a software
+       renderer on a big window, must not slow the game down) */
     t0 = lotr_timer_elapsed();
     for (k = 1; k < parts; ++k) {
         at = t0 + k * delay / parts;
         if (at >= delay)
             break;
         now = lotr_timer_elapsed();
+        if (SDL_max(now, at) + between_cost > delay + 4)
+            break;
         if (now < at)
             lotr_sleep(at - now);
+        now = lotr_timer_elapsed();
         gui_hover_begin(1);
         graphics_update_screen_between(k * 256 / parts);
         gui_hover_end();
+        between_cost = lotr_timer_elapsed() - now;
     }
     between_ok = 0;
     lotr_timer(delay);
