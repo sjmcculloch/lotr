@@ -171,6 +171,17 @@ extern void lotr_system_set_screen_size(int w, int h);
 extern int lotr_hd(void);
 extern void lotr_set_hd(int on);
 
+/* HD in-between frames: can the frame just shown be shown again part of
+   the way to the next game tick? Only while HD draws the map and the
+   pack has in-between walking frames (hd/shapes/<character>/
+   <id>_<frame>_<sub>.png) */
+extern int lotr_can_show_between(void);
+
+/* as lotr_show_screen(), t/256 of a game tick later: what the draw list
+   expects to move is drawn that far along, walking frames from the
+   pack's in-betweens; the 8-bit screen is not touched */
+extern void lotr_show_screen_between(Uint8 *newscreen, int t);
+
 /* fullscreen on? */
 extern int lotr_fullscreen(void);
 

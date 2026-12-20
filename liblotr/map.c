@@ -1109,6 +1109,20 @@ map_draw_spot(CommandSpot *spot, int x, int y, int color)
 
 
 void
+map_display_center(int *x, int *y)
+{
+    if (*x < (map_width + 1) / 2)
+        *x = (map_width + 1) / 2;
+    if (*y < (map_height + 1) / 2)
+        *y = (map_height + 1) / 2;
+#ifdef TTT
+    if (building_id != -1 && *x > 32 * 4 * TILESIZE - (map_width + 1) / 2)
+        *x = 32 * 4 * TILESIZE - (map_width + 1) / 2;
+#endif
+}
+
+
+void
 map_display(int x, int y)
 {
 
@@ -1141,14 +1155,7 @@ map_display(int x, int y)
         x = map_last_x;
         y = map_last_y;
     } else {
-        if (x < (map_width + 1) / 2)
-            x = (map_width + 1) / 2;
-        if (y < (map_height + 1) / 2)
-            y = (map_height + 1) / 2;
-#ifdef TTT
-        if (building_id != -1 && x > 32 * 4 * TILESIZE - (map_width + 1) / 2)
-            x = 32 * 4 * TILESIZE - (map_width + 1) / 2;
-#endif
+        map_display_center(&x, &y);
         map_last_x = x;
         map_last_y = y;
     }
@@ -1314,6 +1321,14 @@ map_display(int x, int y)
         /* the HD renderer can look up art per character */
         drawlist_set_character(character_exists(id)
                                ? character_get(id)->type_id : -1);
+        {
+            int dx = 0, dy = 0, sure;
+
+            /* where it will be at the next game tick, if that is sure */
+            sure = character_exists(id)
+                && game_next_move(character_get(id), &dx, &dy);
+            drawlist_set_motion(sure, dx, dy);
+        }
         shape_bounds_begin();
         character_draw(id,
                        map_displayed_characters[i * 5 + 0],
@@ -1324,6 +1339,7 @@ map_display(int x, int y)
                          map_displayed_boxes + 4 * i + 2,
                          map_displayed_boxes + 4 * i + 3);
         drawlist_set_character(-1);
+        drawlist_set_motion(0, 0, 0);
     }
 
     drawlist_end();

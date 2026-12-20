@@ -663,6 +663,14 @@ graphics_update_screen(void)
 }
 
 
+void
+graphics_update_screen_between(int t)
+{
+    if (main_screen != NULL)
+        lotr_show_screen_between(main_screen, t);
+}
+
+
 
 /*
   something shown for one frame only (the name under the mouse): what is

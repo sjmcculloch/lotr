@@ -39,6 +39,8 @@
                                  tiles with cycling colours (water, fire)
     hd/shapes/<id>_<frame>.png   frame of shape <id>
     hd/shapes/<character>/<id>_<frame>.png  the same, one character only
+    hd/shapes/<character>/<id>_<frame>_<sub>.png  in-between walking
+                                 frames (sub 1, 2, ...) after <frame>
     hd/maps/<map>/<cx>_<cy>_<large>.png  map cell cx, cy (0..63) of map
                                  <map>: its 128x128 game pixels (4x4
                                  tiles), painted for large tile <large>
@@ -52,6 +54,16 @@
   pack art. Cells are indexed once per map; their textures are loaded
   when first seen and kept in a small cache (least recently drawn go
   first). A file that cannot be read is reported once and not retried.
+
+  In-between walking frames: a walking frame (shapes 0-3 of a character)
+  is shown for one step, two game ticks. With subs 1..n-1 of a frame
+  (the first missing number ends them), the step is cut into n equal
+  parts: part 0 is <id>_<frame>.png, part k is <id>_<frame>_<k>.png. The
+  game shows two of them (one per tick); if the pack has any in-between
+  file, frames are also shown between the game's ticks
+  (lotr_show_screen_between()), with what the draw list expects to move
+  in the next tick drawn part of the way: the map, the characters, the
+  walking frames. With 3 subs per frame a walk cycle (4 frames) has 16.
 */
 
 #include "lotr.h"
@@ -89,6 +101,8 @@ static SDL_Texture *shape_tex[HD_SHAPES][HD_FRAMES];
 typedef struct
 {
     int shape, frame;
+    int sub;                    /* 0 <id>_<frame>.png, k: _<k>.png */
+    int subs;                   /* sub 0: in-betweens 1..subs exist */
     int tried;
     SDL_Texture *texture;
 } CharFile;
@@ -100,6 +114,8 @@ typedef struct
 static CharDir *char_dirs = NULL;
 static int nchar_dirs = 0;
 static short char_dir_of[HD_CHARACTERS];        /* 1 + index, 0 none */
+static int any_between = 0;             /* some character has subs */
+#define HD_SUBS 16                      /* in-betweens per frame, at most */
 
 /* original shape frames through the palette, rebuilt when a colour they
    use changes */
@@ -240,6 +256,34 @@ hd_index_tiles(int set)
 }
 
 
+/* "<a>_<b>_<c>.png" with c >= 1, as the loader writes it back; 0 if not */
+static int
+hd_parse_sub_name(const char *name, int *a, int *b, int *c)
+{
+    const char *p;
+
+    if ((p = hd_parse_number(name, a)) == NULL || *p != '_'
+        || (p = hd_parse_number(p + 1, b)) == NULL || *p != '_'
+        || (p = hd_parse_number(p + 1, c)) == NULL)
+        return 0;
+    return *c >= 1 && strcmp(p, ".png") == 0;
+}
+
+
+/* the file of a character folder, or NULL */
+static CharFile *
+hd_char_file(CharDir *cd, int shape, int frame, int sub)
+{
+    int i;
+
+    for (i = 0; i < cd->n; ++i)
+        if (cd->files[i].shape == shape && cd->files[i].frame == frame
+            && cd->files[i].sub == sub)
+            return &cd->files[i];
+    return NULL;
+}
+
+
 /* list a character folder; the number of usable files */
 static int
 hd_index_character(const char *dir, int c)
@@ -247,7 +291,7 @@ hd_index_character(const char *dir, int c)
     DIR *d;
     struct dirent *e;
     CharDir *cd;
-    int a, b;
+    int a, b, sub, i;
 
     if ((d = opendir(dir)) == NULL)
         return 0;               /* not a folder */
@@ -260,9 +304,13 @@ hd_index_character(const char *dir, int c)
     }
     cd = &char_dirs[nchar_dirs++];
     char_dir_of[c] = (short)nchar_dirs;
-    while ((e = readdir(d)) != NULL)
-        if (hd_parse_name(e->d_name, &a, &b) && a < HD_SHAPES && b >= 0
-            && b < HD_FRAMES) {
+    while ((e = readdir(d)) != NULL) {
+        if (hd_parse_name(e->d_name, &a, &b))
+            sub = 0;
+        else if (!hd_parse_sub_name(e->d_name, &a, &b, &sub)
+                 || sub > HD_SUBS)
+            continue;
+        if (a < HD_SHAPES && b >= 0 && b < HD_FRAMES) {
             if (cd->n == cd->size) {
                 int size = cd->size ? 2 * cd->size : 16;
                 CharFile *f = realloc(cd->files, size * sizeof(CharFile));
@@ -273,11 +321,23 @@ hd_index_character(const char *dir, int c)
             }
             cd->files[cd->n].shape = a;
             cd->files[cd->n].frame = b;
+            cd->files[cd->n].sub = sub;
+            cd->files[cd->n].subs = 0;
             cd->files[cd->n].tried = 0;
             cd->files[cd->n].texture = NULL;
             cd->n++;
         }
+    }
     closedir(d);
+    /* in-betweens count from 1 up to the first one missing */
+    for (i = 0; i < cd->n; ++i)
+        if (cd->files[i].sub == 0) {
+            while (hd_char_file(cd, cd->files[i].shape, cd->files[i].frame,
+                                cd->files[i].subs + 1) != NULL)
+                cd->files[i].subs++;
+            if (cd->files[i].subs)
+                any_between = 1;
+        }
     return cd->n;
 }
 
@@ -292,6 +352,7 @@ hd_index_shapes(void)
     const char *end;
 
     shapes_indexed = 1;
+    any_between = 0;
     memset(shape_files, 0, sizeof(shape_files));
 
     snprintf(dir, sizeof(dir), "%s/shapes", lotr_hd_directory());
@@ -524,28 +585,57 @@ hd_tile(SDL_Renderer *renderer, int id, int f)
 }
 
 
-/* pack texture of a shape frame for character c, or NULL */
+/* load a character file once */
 static SDL_Texture *
-hd_char_shape(SDL_Renderer *renderer, int c, int id, int frame)
+hd_char_load(SDL_Renderer *renderer, int c, CharFile *f)
 {
     char path[1200];
+
+    if (!f->tried) {
+        f->tried = 1;
+        if (f->sub)
+            snprintf(path, sizeof(path), "%s/shapes/%d/%d_%d_%d.png",
+                     lotr_hd_directory(), c, f->shape, f->frame, f->sub);
+        else
+            snprintf(path, sizeof(path), "%s/shapes/%d/%d_%d.png",
+                     lotr_hd_directory(), c, f->shape, f->frame);
+        f->texture = hd_load(renderer, path);
+    }
+    return f->texture;
+}
+
+
+/* pack texture of a shape frame for character c, or NULL; walk: how far
+   into a walking frame (0..255), -1 not walking */
+static SDL_Texture *
+hd_char_shape(SDL_Renderer *renderer, int c, int id, int frame, int walk)
+{
     CharDir *cd;
-    int i;
+    CharFile *f, *sf;
+    SDL_Texture *t;
 
     if (c < 0 || c >= HD_CHARACTERS || !char_dir_of[c])
         return NULL;
     cd = &char_dirs[char_dir_of[c] - 1];
-    for (i = 0; i < cd->n; ++i)
-        if (cd->files[i].shape == id && cd->files[i].frame == frame) {
-            if (!cd->files[i].tried) {
-                cd->files[i].tried = 1;
-                snprintf(path, sizeof(path), "%s/shapes/%d/%d_%d.png",
-                         lotr_hd_directory(), c, id, frame);
-                cd->files[i].texture = hd_load(renderer, path);
-            }
-            return cd->files[i].texture;
-        }
-    return NULL;
+    if ((f = hd_char_file(cd, id, frame, 0)) == NULL)
+        return NULL;
+    if (walk > 0 && f->subs > 0) {
+        int sub = walk * (f->subs + 1) / 256;
+
+        if (sub > 0 && (sf = hd_char_file(cd, id, frame, sub)) != NULL
+            && (t = hd_char_load(renderer, c, sf)) != NULL)
+            return t;
+    }
+    return hd_char_load(renderer, c, f);
+}
+
+
+int
+hd_has_between(void)
+{
+    if (!shapes_indexed)
+        hd_index_shapes();
+    return any_between;
 }
 
 
@@ -802,15 +892,23 @@ hd_ready(int screen_w, int screen_h)
 }
 
 
+/* v game pixels, t/256 of the way, in target pixels (k per game pixel) */
+static int
+hd_part(int v, int k, int t)
+{
+    return v * k * t / 256;
+}
+
+
 void
 hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
-        const SDL_Color *palette, int kx, int ky)
+        const SDL_Color *palette, int kx, int ky, int t256)
 {
     const DrawList *list = drawlist_get();
     SDL_Texture *t;
     SDL_Rect map, dst;
     Uint8 mod;
-    int i;
+    int i, ox, oy;
 
     if (list->tileset != tiles_set)
         hd_index_tiles(list->tileset);
@@ -822,9 +920,24 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
     map.w = list->w * kx;
     map.h = list->h * ky;
 
+    /* an in-between frame: the view moved this far (the edge it uncovers
+       keeps the recorded map) */
+    if (t256 <= 0 || t256 >= 256)
+        t256 = 0;
+    ox = -hd_part(list->scroll_x, kx, t256);
+    oy = -hd_part(list->scroll_y, ky, t256);
+
     /* 1. the map as the original draws it */
-    if ((t = hd_base(renderer, list, palette)) != NULL)
+    if ((t = hd_base(renderer, list, palette)) != NULL) {
         SDL_RenderCopy(renderer, t, NULL, &map);
+        if (ox || oy) {
+            dst = map;
+            dst.x += ox;
+            dst.y += oy;
+            SDL_RenderSetClipRect(renderer, &map);
+            SDL_RenderCopy(renderer, t, NULL, &dst);
+        }
+    }
 
     /* 2. pack tiles and every shape, clipped to the map window */
     SDL_RenderSetClipRect(renderer, &map);
@@ -834,8 +947,8 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
     for (i = 0; i < list->n; ++i) {
         const DrawItem *item = &list->items[i];
 
-        dst.x = (list->x + item->x) * kx;
-        dst.y = (list->y + item->y) * ky;
+        dst.x = (list->x + item->x) * kx + ox;
+        dst.y = (list->y + item->y) * ky + oy;
         dst.w = item->w * kx;
         dst.h = item->h * ky;
 
@@ -885,9 +998,20 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
             if (item->id < 0 || item->id >= HD_SHAPES || item->frame < 0
                 || item->frame >= HD_FRAMES)
                 continue;
+            /* where it gets to, and how far into its walking frame */
+            int walk = item->walk;
+
+            if (t256) {
+                dst.x += hd_part(item->dx, kx, t256);
+                dst.y += hd_part(item->dy, ky, t256);
+                if (walk >= 0)
+                    walk += item->walk_rate * t256 / 256;
+                if (walk > 255)
+                    walk = 255;
+            }
             /* this character's own art, the shared art, the original */
             t = hd_char_shape(renderer, item->character, item->id,
-                              item->frame);
+                              item->frame, walk);
             if (t == NULL)
                 t = hd_shape(renderer, item->id, item->frame);
             if (t == NULL)

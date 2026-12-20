@@ -62,6 +62,13 @@ typedef struct
                                    from the map (shapes, TTT buildings) */
     int largetile;              /* tile: map_get_desc() of its cell when
                                    drawn, else -1 */
+    int walk;                   /* shape: a walking frame, how far into
+                                   it (0..255, 0 = just shown), else -1 */
+    int walk_rate;              /* shape: how far that gets in one game
+                                   tick (0..256), 0 if not sure */
+    int dx, dy;                 /* shape: game pixels it moves on the map
+                                   in the next game tick (0, 0 if not
+                                   sure) */
 } DrawItem;
 
 typedef struct
@@ -94,6 +101,9 @@ typedef struct
     Uint8 *picture;             /* w * h */
     Uint8 *mask;                /* w * h */
 
+    int scroll_x, scroll_y;     /* game pixels the view moves in the next
+                                   game tick (0, 0 if not sure) */
+
     /* palette state now (changes between map_display() calls) */
     int live_fade;
     int live_cycle_step;
@@ -125,6 +135,21 @@ extern void drawlist_base(void);
 
 /* the character whose shapes are drawn next, -1 after it */
 extern void drawlist_set_character(int id);
+
+/* sure: what the character drawn next does in the next game tick is
+   known: it moves dx, dy game pixels (and its walk goes on); 0 after it */
+extern void drawlist_set_motion(int sure, int dx, int dy);
+
+/* the shapes drawn next are walking frames, phase 0..255 into the frame,
+   rate its advance per game tick (0..256); -1, 0 after them */
+extern void drawlist_set_walk(int phase, int rate);
+
+/* the view moves dx, dy game pixels in the next game tick; after
+   map_display() */
+extern void drawlist_set_scroll(int dx, int dy);
+
+/* does the record expect anything to move in the next game tick? */
+extern int drawlist_moving(void);
 
 /* a shape frame drawn by the next pixmap_draw(); then drawlist_item_done() */
 extern void drawlist_shape(int id, int frame, int x, int y, int w, int h,

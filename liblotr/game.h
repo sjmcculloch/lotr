@@ -80,6 +80,14 @@ extern void game_party_activate(int id);
 /* proceed to the next game frame */
 extern void game_next_frame(void);
 
+/* wait for the next game frame, delay ms after the last one began; with
+   HD in-between frames, shows the map moving on meanwhile */
+extern void game_frame_wait(int delay);
+
+/* while game_next_frame() draws the map: if what character does in the
+   next game frame is sure, 1 and the game pixels it moves; else 0 */
+extern int game_next_move(Character *character, int *dx, int *dy);
+
 
 /* draws the map */
 extern void game_draw_map(void);

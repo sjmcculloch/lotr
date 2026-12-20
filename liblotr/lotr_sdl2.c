@@ -63,6 +63,7 @@ static Uint32 *filter_pixels = NULL;
 /* HD presentation (F8), see hd.c; drawn into this texture when the
    picture is not shown at a whole scale with square pixels */
 static int hd_on = 0;
+static int hd_between = 0;      /* lotr_show_screen_between() */
 static SDL_Texture *hd_texture = NULL;
 static int hd_texture_w, hd_texture_h;
 static int hd_failed_w = 0, hd_failed_h = 0;  /* target size that failed */
@@ -1270,7 +1271,8 @@ lotr_present_hd(Uint8 *newscreen)
     int kx, ky;
 
     if (!aspect_43 && display_filter != LOTR_DISPLAY_CRT) {
-        hd_draw(main_window_renderer, newscreen, active_palette, 1, 1);
+        hd_draw(main_window_renderer, newscreen, active_palette, 1, 1,
+                hd_between);
         return 1;
     }
 
@@ -1322,7 +1324,8 @@ lotr_present_hd(Uint8 *newscreen)
     if (SDL_SetRenderTarget(main_window_renderer, hd_texture) != 0)
         return 0;
     SDL_RenderClear(main_window_renderer);
-    hd_draw(main_window_renderer, newscreen, active_palette, kx, ky);
+    hd_draw(main_window_renderer, newscreen, active_palette, kx, ky,
+            hd_between);
     SDL_SetRenderTarget(main_window_renderer, NULL);
 
     SDL_RenderCopy(main_window_renderer, hd_texture, NULL, NULL);
@@ -1386,6 +1389,29 @@ lotr_show_screen(Uint8 *newscreen)
     SDL_FreeSurface(src);
 
     lotr_update_cursor();
+}
+
+
+/*
+  HD in-between frames
+*/
+
+int
+lotr_can_show_between(void)
+{
+    return main_window_renderer != NULL && hd_on && hd_ready(fb_w, fb_h)
+        && hd_has_between();
+}
+
+
+void
+lotr_show_screen_between(Uint8 *newscreen, int t)
+{
+    if (!lotr_can_show_between())
+        return;
+    hd_between = t > 0 && t < 256 ? t : 0;
+    lotr_show_screen(newscreen);
+    hd_between = 0;
 }
 
 

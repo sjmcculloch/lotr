@@ -33,6 +33,9 @@ static int map_size = 0;        /* bytes allocated for base, picture, mask */
 static int phase = 0;
 static int in_item = 0;         /* the write belongs to a recorded item */
 static int character = -1;      /* drawlist_set_character() */
+/* drawlist_set_motion(), drawlist_set_walk() */
+static int motion_sure = 0, motion_x = 0, motion_y = 0;
+static int walk_phase = -1, walk_rate = 0;
 
 /* cycle group of each tile, for one tile set and set of groups */
 static signed char tile_cycle[MAP_TILE_NUM];
@@ -56,6 +59,9 @@ drawlist_invalidate(void)
     phase = 0;
     in_item = 0;
     character = -1;
+    motion_sure = motion_x = motion_y = 0;
+    walk_phase = -1;
+    walk_rate = 0;
 }
 
 
@@ -87,6 +93,7 @@ drawlist_begin(int tileset, int map_id, int mode, int fog, int light)
     list.light = light;
     list.fade = list.live_fade;
     list.cycle_step = list.live_cycle_step;
+    list.scroll_x = list.scroll_y = 0;
     list.n = 0;
 
     if (size > map_size) {
@@ -111,6 +118,9 @@ drawlist_begin(int tileset, int map_id, int mode, int fog, int light)
     phase = size > 0 ? 1 : 0;
     in_item = 0;
     character = -1;
+    motion_sure = motion_x = motion_y = 0;
+    walk_phase = -1;
+    walk_rate = 0;
 }
 
 
@@ -118,6 +128,47 @@ void
 drawlist_set_character(int id)
 {
     character = id;
+}
+
+
+void
+drawlist_set_motion(int sure, int dx, int dy)
+{
+    motion_sure = sure != 0;
+    motion_x = sure ? dx : 0;
+    motion_y = sure ? dy : 0;
+}
+
+
+void
+drawlist_set_walk(int phase_in, int rate)
+{
+    walk_phase = phase_in;
+    walk_rate = rate;
+}
+
+
+void
+drawlist_set_scroll(int dx, int dy)
+{
+    list.scroll_x = dx;
+    list.scroll_y = dy;
+}
+
+
+int
+drawlist_moving(void)
+{
+    int i;
+
+    if (!list.valid)
+        return 0;
+    if (list.scroll_x || list.scroll_y)
+        return 1;
+    for (i = 0; i < list.n; ++i)
+        if (list.items[i].dx || list.items[i].dy || list.items[i].walk_rate)
+            return 1;
+    return 0;
 }
 
 
@@ -210,6 +261,9 @@ drawlist_tile(int id, int x, int y, int map_x, int map_y, int largetile)
     item->map_x = map_x;
     item->map_y = map_y;
     item->largetile = largetile;
+    item->walk = -1;
+    item->walk_rate = 0;
+    item->dx = item->dy = 0;
 }
 
 
@@ -255,6 +309,10 @@ drawlist_shape(int id, int frame, int x, int y, int w, int h,
     item->alpha = alpha;
     item->character = character;
     item->map_x = item->map_y = item->largetile = -1;
+    item->walk = walk_phase;
+    item->walk_rate = walk_phase >= 0 && motion_sure ? walk_rate : 0;
+    item->dx = motion_x;
+    item->dy = motion_y;
     in_item = 1;
 }
 
@@ -277,6 +335,9 @@ drawlist_end(void)
     phase = 0;
     in_item = 0;
     character = -1;
+    motion_sure = motion_x = motion_y = 0;
+    walk_phase = -1;
+    walk_rate = 0;
     list.valid = 1;
 }
 

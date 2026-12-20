@@ -83,3 +83,14 @@ lotr_timer(int delay)
     }
 
 }
+
+
+/*
+  milliseconds since the last lotr_timer call
+*/
+
+int
+lotr_timer_elapsed(void)
+{
+    return (int)(SDL_GetTicks() - lotr_ticks);
+}

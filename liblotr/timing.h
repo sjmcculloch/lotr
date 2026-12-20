@@ -41,6 +41,9 @@ extern void lotr_reset_timer(void);
 /* wait delay milliseconds from the last lotr_timer call */
 extern void lotr_timer(int delay);
 
+/* milliseconds since the last lotr_timer (or lotr_reset_timer) call */
+extern int lotr_timer_elapsed(void);
+
 
 
 

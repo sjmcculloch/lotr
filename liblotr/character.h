@@ -142,6 +142,10 @@ extern void character_move_down(Character *character);
 /* next characters frame */
 extern void character_frame(Character *character);
 
+/* game pixels the next character_frame() moves a walking character on the
+   map; 0 if it is not walking */
+extern int character_next_move(Character *character, int *dx, int *dy);
+
 
 /* discards character item */
 extern void character_discard_item(Character *character, int index);

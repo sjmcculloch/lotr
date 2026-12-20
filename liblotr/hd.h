@@ -28,10 +28,14 @@ extern int hd_ready(int screen_w, int screen_h);
   draw the frame to the current render target: the map from the draw
   list, then everything else from the 8-bit screen on top of it.
   kx, ky: target pixels per game pixel (1, 1 when drawing in the
-  renderer's logical coordinates)
+  renderer's logical coordinates). t: 0, or 1..255 for an in-between
+  frame t/256 of a game tick after the one recorded
 */
 extern void hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
-                    const SDL_Color *palette, int kx, int ky);
+                    const SDL_Color *palette, int kx, int ky, int t);
+
+/* has the pack any in-between walking frames? */
+extern int hd_has_between(void);
 
 /* map-cell textures kept at most (0: the default); for tests */
 extern void hd_set_cell_cache(int n);

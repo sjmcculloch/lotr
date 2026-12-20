@@ -40,6 +40,8 @@
 #include "spot.h"
 #include "sound.h"
 #include "utils.h"
+#include "drawlist.h"
+#include "timing.h"
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -983,6 +985,13 @@ game_convert(int game_id)
 #define TALK_DETOUR 8           /* ... if that is at most 8 steps more */
 
 static int walk_active = 0;
+
+/* HD in-between frames: game_draw_map() is called by game_next_frame(),
+   which knows the next game frame of the party; the frame just shown
+   (draw list generation) may be shown again part of the way there */
+static int predict_next = 0;
+static int between_ok = 0;
+static unsigned between_generation = 0;
 static int walk_follow = 0;     /* the button is still held */
 static int walk_goal_x, walk_goal_y;
 static int walk_path[WALK_MAX_PATH];    /* directions */
@@ -1706,6 +1715,7 @@ game_next_frame(void)
 {
     int map_shown = 0;
 
+    between_ok = 0;
     if (combat_get_mode())
         game_talk_cancel();
 
@@ -1823,7 +1833,9 @@ exit_found:
     }
 
     if (!gui_mode()) {
+        predict_next = !game_spot_running;
         game_draw_map();
+        predict_next = 0;
         map_shown = !game_spot_running;
     }
 
@@ -1833,6 +1845,67 @@ end_next_frame:
     gui_hover_begin(map_shown);
     graphics_update_screen();
     gui_hover_end();
+
+    if (map_shown && drawlist_moving()) {
+        between_ok = 1;
+        between_generation = drawlist_get()->generation;
+    }
+}
+
+
+
+/*
+  HD in-between frames
+*/
+
+int
+game_next_move(Character *character, int *dx, int *dy)
+{
+    *dx = *dy = 0;
+    if (!predict_next || character == NULL || leader == NULL)
+        return 0;
+    /* the leader takes its step in every game frame, the party follows
+       it (game_follow_leader()) */
+    if (character != leader
+        && !(game_follow && game_moving && game_in_party(character)))
+        return 0;
+    character_next_move(character, dx, dy);
+    return 1;
+}
+
+
+void
+game_frame_wait(int delay)
+{
+    const DrawList *list = drawlist_get();
+    int parts, k, t0, at, now;
+
+    /* parts of a game frame shown: 4 at the normal 50 ms */
+    parts = delay / 12;
+    if (parts > 4)
+        parts = 4;
+    if (parts < 2 || !between_ok || !list->valid
+        || list->generation != between_generation
+        || !lotr_can_show_between()) {
+        lotr_timer(delay);
+        return;
+    }
+
+    /* spaced evenly from when this frame was shown */
+    t0 = lotr_timer_elapsed();
+    for (k = 1; k < parts; ++k) {
+        at = t0 + k * delay / parts;
+        if (at >= delay)
+            break;
+        now = lotr_timer_elapsed();
+        if (now < at)
+            lotr_sleep(at - now);
+        gui_hover_begin(1);
+        graphics_update_screen_between(k * 256 / parts);
+        gui_hover_end();
+    }
+    between_ok = 0;
+    lotr_timer(delay);
 }
 
 
@@ -1858,6 +1931,19 @@ game_draw_map(void)
         map_get_center(&x, &y);
     }
     map_display(x, y);
+
+    /* where the view goes in the next game frame, if that is sure */
+    if (predict_next && leader != NULL && !combat_get_mode()) {
+        int dx, dy, nx, ny;
+
+        if (character_next_move(leader, &dx, &dy)) {
+            nx = x + dx;
+            ny = y + dy;
+            map_display_center(&x, &y);
+            map_display_center(&nx, &ny);
+            drawlist_set_scroll(nx - x, ny - y);
+        }
+    }
 }
 
 

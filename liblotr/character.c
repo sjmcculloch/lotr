@@ -36,6 +36,7 @@
 #include "shape.h"
 #include "spot.h"
 #include "utils.h"
+#include "drawlist.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -799,6 +800,12 @@ character_draw(int id, int x, int y, int dir)
 
     int xx = x + character->x_offset;
     int yy = y + character->y_offset;
+    /* a step is two game ticks, a walking frame one step: how far into
+       it, for HD in-between frames */
+    if (draw_action != CHARACTER_STAY)
+        drawlist_set_walk(((draw_action == CHARACTER_LEFT
+                            || draw_action == CHARACTER_RIGHT
+                            ? character->x : character->y) & 3) * 64, 128);
     shape_draw(character->shapes[draw_action], frame, xx, yy);
     if (character->composite_shape) {
 #ifndef TTT
@@ -819,6 +826,7 @@ character_draw(int id, int x, int y, int dir)
         }
 #endif
     }
+    drawlist_set_walk(-1, 0);
 }
 
 
@@ -972,6 +980,30 @@ character_frame(Character *character)
         character->state = 0;
 
 
+}
+
+
+
+int
+character_next_move(Character *character, int *dx, int *dy)
+{
+    /* character_frame() moves 2 position units, drawn 2 pixels each */
+    *dx = *dy = 0;
+    switch (character->action) {
+        case CHARACTER_LEFT:
+            *dx = -4;
+            return 1;
+        case CHARACTER_RIGHT:
+            *dx = 4;
+            return 1;
+        case CHARACTER_UP:
+            *dy = -4;
+            return 1;
+        case CHARACTER_DOWN:
+            *dy = 4;
+            return 1;
+    }
+    return 0;
 }
 
 

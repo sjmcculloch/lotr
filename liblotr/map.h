@@ -144,6 +144,10 @@ extern void map_save(Uint8 *data);
 /* display map - center at x, y */
 extern void map_display(int x, int y);
 
+/* the centre map_display(x, y) would use (kept off the map's top and
+   left edges); map_display() must have run once */
+extern void map_display_center(int *x, int *y);
+
 
 /* map animate frame */
 extern void map_animate_frame(void);

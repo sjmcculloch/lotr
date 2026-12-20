@@ -137,6 +137,10 @@ extern int graphics_apply_screen_mode(void);
 /* updates the screen */
 extern void graphics_update_screen(void);
 
+/* show the screen again t/256 of a game tick later (HD in-between
+   frames, see lotr_show_screen_between()) */
+extern void graphics_update_screen_between(int t);
+
 /* shown for one frame only: keep what is under a screen rectangle, then
    put it back exactly (the HD renderer's record too) */
 extern int graphics_overlay_begin(int x, int y, int w, int h);

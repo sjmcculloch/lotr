@@ -121,7 +121,7 @@ main(int argc, char *argv[])
 #endif
 #endif
 
-        lotr_timer(frame_time);
+        game_frame_wait(frame_time);
     }
 
 
