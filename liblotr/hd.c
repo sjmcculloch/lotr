@@ -64,10 +64,16 @@
   (lotr_show_screen_between()), with what the draw list expects to move
   in the next tick drawn part of the way: the map, the characters, the
   walking frames. With 3 subs per frame a walk cycle (4 frames) has 16.
+
+  Live 3D characters (hd3d.c): a character with hd/models/<character>.glb
+  is drawn from that model while walking or standing, before any of the
+  above is looked up; its other shapes (attacks) still come from the
+  PNGs or the original.
 */
 
 #include "lotr.h"
 #include "hd.h"
+#include "hd3d.h"
 #include "drawlist.h"
 #include "map.h"
 #include "utils.h"
@@ -635,7 +641,7 @@ hd_has_between(void)
 {
     if (!shapes_indexed)
         hd_index_shapes();
-    return any_between;
+    return any_between || hd3d_drawn();
 }
 
 
@@ -944,6 +950,7 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
     mod = list->live_fade > 0 && list->live_fade < 100
         ? (Uint8)(list->live_fade * 255 / 100) : 255;
     ++cell_clock;
+    hd3d_frame_begin(renderer, kx, ky);
     for (i = 0; i < list->n; ++i) {
         const DrawItem *item = &list->items[i];
 
@@ -1009,7 +1016,10 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
                 if (walk > 255)
                     walk = 255;
             }
-            /* this character's own art, the shared art, the original */
+            /* this character's model, its own art, the shared art, the
+               original */
+            if (hd3d_draw(renderer, item, &dst, walk))
+                continue;
             t = hd_char_shape(renderer, item->character, item->id,
                               item->frame, walk);
             if (t == NULL)
@@ -1037,6 +1047,7 @@ hd_flush(void)
 {
     int i, f;
 
+    hd3d_flush();
     hd_free_tiles();
     tiles_set = -2;
     hd_free_cells();

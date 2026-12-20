@@ -34,7 +34,8 @@ extern int hd_ready(int screen_w, int screen_h);
 extern void hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
                     const SDL_Color *palette, int kx, int ky, int t);
 
-/* has the pack any in-between walking frames? */
+/* has the pack any in-between walking frames, or is a live 3D character
+   on screen? (frames between game ticks are worth showing) */
 extern int hd_has_between(void);
 
 /* map-cell textures kept at most (0: the default); for tests */
