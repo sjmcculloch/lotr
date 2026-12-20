@@ -72,6 +72,7 @@ typedef struct
     int anchor;                 /* shape of a character: 1, and */
     int anchor_x, anchor_y;     /* the point it was drawn at (its box's
                                    bottom right, window pixels); else 0 */
+    int party;                  /* shape of a party member: 1, else 0 */
 } DrawItem;
 
 typedef struct
@@ -144,6 +145,9 @@ extern void drawlist_set_character(int id);
 /* the shapes drawn next belong to a character drawn at x, y (window
    pixels, as given to character_draw()); on 0 after them */
 extern void drawlist_set_anchor(int on, int x, int y);
+
+/* the shapes drawn next belong to a party member; 0 after them */
+extern void drawlist_set_party(int on);
 
 /* the map pixel at the window's top left */
 extern void drawlist_set_view(int x, int y);

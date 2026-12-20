@@ -1332,6 +1332,8 @@ map_display(int x, int y)
         }
         drawlist_set_anchor(1, map_displayed_characters[i * 5 + 0],
                             map_displayed_characters[i * 5 + 1]);
+        drawlist_set_party(character_exists(id)
+                           && game_in_party(character_get(id)));
         shape_bounds_begin();
         character_draw(id,
                        map_displayed_characters[i * 5 + 0],
@@ -1343,6 +1345,7 @@ map_display(int x, int y)
                          map_displayed_boxes + 4 * i + 3);
         drawlist_set_character(-1);
         drawlist_set_anchor(0, 0, 0);
+        drawlist_set_party(0);
         drawlist_set_motion(0, 0, 0);
     }
 

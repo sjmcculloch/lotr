@@ -34,6 +34,7 @@ static int phase = 0;
 static int in_item = 0;         /* the write belongs to a recorded item */
 static int character = -1;      /* drawlist_set_character() */
 static int anchor = 0, anchor_x = 0, anchor_y = 0; /* drawlist_set_anchor() */
+static int party = 0;           /* drawlist_set_party() */
 /* drawlist_set_motion(), drawlist_set_walk() */
 static int motion_sure = 0, motion_x = 0, motion_y = 0;
 static int walk_phase = -1, walk_rate = 0;
@@ -61,6 +62,7 @@ drawlist_invalidate(void)
     in_item = 0;
     character = -1;
     anchor = anchor_x = anchor_y = 0;
+    party = 0;
     motion_sure = motion_x = motion_y = 0;
     walk_phase = -1;
     walk_rate = 0;
@@ -122,6 +124,7 @@ drawlist_begin(int tileset, int map_id, int mode, int fog, int light)
     in_item = 0;
     character = -1;
     anchor = anchor_x = anchor_y = 0;
+    party = 0;
     motion_sure = motion_x = motion_y = 0;
     walk_phase = -1;
     walk_rate = 0;
@@ -141,6 +144,13 @@ drawlist_set_anchor(int on, int x, int y)
     anchor = on != 0;
     anchor_x = on ? x : 0;
     anchor_y = on ? y : 0;
+}
+
+
+void
+drawlist_set_party(int on)
+{
+    party = on != 0;
 }
 
 
@@ -286,6 +296,7 @@ drawlist_tile(int id, int x, int y, int map_x, int map_y, int largetile)
     item->walk_rate = 0;
     item->dx = item->dy = 0;
     item->anchor = item->anchor_x = item->anchor_y = 0;
+    item->party = 0;
 }
 
 
@@ -338,6 +349,7 @@ drawlist_shape(int id, int frame, int x, int y, int w, int h,
     item->anchor = anchor;
     item->anchor_x = anchor_x;
     item->anchor_y = anchor_y;
+    item->party = party;
     in_item = 1;
 }
 
@@ -361,6 +373,7 @@ drawlist_end(void)
     in_item = 0;
     character = -1;
     anchor = anchor_x = anchor_y = 0;
+    party = 0;
     motion_sure = motion_x = motion_y = 0;
     walk_phase = -1;
     walk_rate = 0;
