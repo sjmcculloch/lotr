@@ -222,6 +222,25 @@ at a data folder.
   the renderer's max texture size; `lotr: hd: drawing at WxH` is logged.
   The settings screen's HD/Display/Fullscreen rows are not redrawn when
   F8/F10/F11 is pressed while it is open (until the next key there).
+  Live 3D characters (`hd3d.c`, backend side; cgltf 1.15 vendored as
+  `cgltf.h`/`cgltf.c`, stb_image also decodes JPEG): `hd/models/<character>.glb`
+  (+ optional `.json`: girth[4], height[4], anchor[4][2] in quarter game
+  px from the box centre, walk_shapes[4], stand_shape) is drawn before the
+  pack for walk shapes 0-3 and stand shape 5 (attack 4 etc. -> pack PNG).
+  Clips `Walking_<d>`/`Idle_<d>` (d 0 up 1 right 2 down 3 left; else
+  `Walking`/`Idle`), sprite-look tweaks baked into them offline. CPU
+  skinning, oblique ortho (40 deg, lean 0.4, 13.5 px/m at 4x), 2x
+  supersampled z-buffer raster, 3 toon bands, silhouette-edge lines,
+  outline, hard shadow; rendered at the HD scale (4..6x) into a streaming
+  texture per instance (keyed by character + nearest previous position,
+  so duplicates keep their own turn/blend state), re-rendered only when
+  the pose changes. Turn eases 120 ms, walk/idle blend 150 ms, real
+  clock with dt clamped to 100 ms (`hd3d_set_clock()` for tests). While
+  a model was drawn, `game_next_frame()` allows between-tick presents
+  even standing (`lotr_hd_animating()`). Setting `hd_models` (on|off,
+  settings row "HD 3D figures"); loaded lazily, freed by `hd_flush()`;
+  a bad file is logged once and the pack is used. ~0.8 ms per figure
+  at 4x, ~1.2 ms at 6x.
   In-between walking frames (trial, Frodo's pack): per-character
   `<id>_<frame>_<sub>.png`, sub 1..n-1 (counted up to the first missing;
   `_0` is never read) cut a walking frame into n parts. Game rate: a tick
@@ -269,9 +288,9 @@ at a data folder.
   Windows, `~/.lotr` elsewhere. Keys: `display`, `fullscreen` (F11 too),
   `music` (on/off, also Options M), `music_volume` (overrides music.txt),
   `effects_volume`, `click_talk` (on|off), `talk_topics` (off|seen|all),
-  `hover_names` (on|off).
+  `hover_names` (on|off), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
   Each is read where it is applied: `lotr_system_init()`
-  (display, fullscreen), `sound_init()` (effects), cdmusic `init()` (music),
+  (display, fullscreen, hd_models), `sound_init()` (effects), cdmusic `init()` (music),
   `gui_init()` (click_talk, talk_topics, hover_names).
   The menu font has no `#`; check glyphs before using new symbols.
 - **Music:** the CD editions used CD audio. `cdmusic.c` plays ripped

@@ -112,8 +112,8 @@ SETTINGS
 --------
 Options (O), then C (Configure) opens the settings: music on/off, music
 volume, effects volume, display filter, fullscreen, pixel shape,
-widescreen, HD map, Click to talk, Talk topics (see TALKING) and Names
-on hover (see MOUSE).
+widescreen, HD map, HD 3D figures, Click to talk, Talk topics (see
+TALKING) and Names on hover (see MOUSE).
   Pixel shape  "4:3 (original)" shows each pixel 1.2 times taller than
                wide, as the game looked on a 1990 monitor; "Square" is
                the shape this build used before.
@@ -121,6 +121,9 @@ on hover (see MOUSE).
                picture fills a wide monitor; the menu bar is centred.
   HD map       draws the map at your screen's full resolution (F8, see
                HD MAP below).
+  HD 3D figures  in HD, draws characters that have a 3D model in
+               hd\models live from it (see HD MAP below); Off shows
+               their pictures instead.
 Up/Down picks a line, Left/Right (or Enter) changes it; changes apply
 at once. They are kept in settings.txt next to lotr.exe, as are F8,
 F10, F11 and the Options menu's M (music) key. The music volume set
@@ -182,6 +185,19 @@ painted for: it is only used while the map still has that large tile
 there. Where a picture is see-through, the original tiles show (water
 keeps moving). Map art comes before hd\tiles. lotr.log notes how many
 map files were found for each map.
+3D characters: hd\models\<character>.glb is a rigged 3D model (glTF
+binary, with Idle and Walking animations) of one character, e.g.
+hd\models\160.glb for Frodo, with optional settings in
+hd\models\<character>.json. In HD such a character is drawn live from
+the model in the same hand-drawn style as the pictures, turning
+smoothly, blending between walking and standing and breathing while it
+stands (HD then draws in-between pictures while it is on screen, 80 a
+second, also when nobody walks). It comes before hd\shapes; attacks
+still use the pictures. "HD 3D figures" in the settings (hd_models in
+settings.txt) switches the models off to compare. A model that cannot
+be read is noted in lotr.log and the pictures are used. Drawing the
+models takes about 1 ms per character per picture on one processor
+core.
 File names must be exactly as shown: lower-case ".png", no leading
 zeros, at most 4096 pixels wide or high. lotr.log notes how many files
 were found for each tile set. Pressing F8 twice reads the folder again. In HD the smooth filter is shown as sharp; CRT keeps
@@ -250,8 +266,9 @@ Changes in this build:
     edition; the right sound effects for hits, misses and "cry"
   - original 4:3 pixel shape and widescreen, in the settings
   - HD map (F8): map tiles and characters at full screen resolution,
-    with optional replacement art in an "hd" folder (PNG reading by
-    stb_image, public domain)
+    with optional replacement art in an "hd" folder (PNG and JPEG
+    reading by stb_image, public domain) and live 3D characters (glTF
+    reading by cgltf, MIT licence, Johannes Kuhlmann)
   - diagnostics written to lotr.log next to lotr.exe
   - plays the CD soundtrack (ripped from the disc) as background music,
     pausing for films and resuming where it left off
