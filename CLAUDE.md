@@ -222,6 +222,25 @@ at a data folder.
   the renderer's max texture size; `lotr: hd: drawing at WxH` is logged.
   The settings screen's HD/Display/Fullscreen rows are not redrawn when
   F8/F10/F11 is pressed while it is open (until the next key there).
+  In-between walking frames (trial, Frodo's pack): per-character
+  `<id>_<frame>_<sub>.png`, sub 1..n-1 (counted up to the first missing;
+  `_0` is never read) cut a walking frame into n parts. Game rate: a tick
+  is 50 ms (`FRAME_TIME`, 12 with Shift), a walker moves 2 units = 4 game
+  px per tick, a step (one walking frame) is 2 ticks, a cycle 400 ms.
+  `character_draw()` records how far into its frame a walker is
+  (`DrawItem.walk`: (pos & 3) * 64, `walk_rate` 128/tick);
+  `map_display()` records `dx/dy` per character and `game_draw_map()`
+  the view's `scroll_x/y` for the next tick, only when sure
+  (`game_next_move()`: called from `game_next_frame()`'s own draw, no
+  spot running; the leader, and followers when following). If the pack
+  has any in-between file (`hd_has_between()`), `game_frame_wait()`
+  (the main loop's wait, replacing `lotr_timer()` there only) shows 3
+  more frames per 50 ms tick via `lotr_show_screen_between(t)`: map,
+  tiles, cells and shapes shifted t/256 of the way (the uncovered edge
+  keeps the recorded base), the 8-bit overlay not moved, hover label
+  redrawn. So 80 fps and 16 poses per cycle while walking; standing,
+  dialogs, spots, combat and Shift-speed show 1 per tick as before. No
+  sub files or HD off: unchanged (harness-checked pixel-identical).
 - **Journal:** `journal.c` records paragraphs (by number, text read from
   para.dat when shown; `gui_paragraph_plain()` copes with
   `gui_paragraph_scroll()` zeroing line ends), conversations (speaker,

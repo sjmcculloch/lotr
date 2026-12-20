@@ -166,6 +166,14 @@ listed in tools/dumpart's census (see below). Water and fire
 tiles only move if they have the numbered files <id>_0.png, <id>_1.png
 ...; with just <id>.png they stay still. A tile with both water and
 fire colours follows only one of them (water before fire).
+Smoother walking (trial): a character's folder may also hold
+in-between walking frames, hd\shapes\<character>\<id>_<frame>_<n>.png
+(n = 1, 2, 3 ...), drawn between frame <frame> and the next one of
+walking shapes 0-3. With them, while the party walks, HD also draws
+three pictures between the game's own (80 a second instead of 20),
+with the map and the characters moved part of the way, so walking and
+scrolling look smooth. With 3 in-betweens per frame a walk has 16 pictures
+instead of 4. The game itself runs at the same speed either way.
 Map art (hd\maps) paints the ground of a whole map in one piece, so
 there are no joins between tiles. A map is 64x64 squares (x and y 0 to
 63), each 4x4 tiles (128x128 game pixels; e.g. 512x512 pictures).
