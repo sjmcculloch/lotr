@@ -69,6 +69,9 @@ typedef struct
     int dx, dy;                 /* shape: game pixels it moves on the map
                                    in the next game tick (0, 0 if not
                                    sure) */
+    int anchor;                 /* shape of a character: 1, and */
+    int anchor_x, anchor_y;     /* the point it was drawn at (its box's
+                                   bottom right, window pixels); else 0 */
 } DrawItem;
 
 typedef struct
@@ -103,6 +106,8 @@ typedef struct
 
     int scroll_x, scroll_y;     /* game pixels the view moves in the next
                                    game tick (0, 0 if not sure) */
+    int view_x, view_y;         /* map pixel at the window's top left
+                                   (a tile's x is map_x * 32 - view_x) */
 
     /* palette state now (changes between map_display() calls) */
     int live_fade;
@@ -135,6 +140,13 @@ extern void drawlist_base(void);
 
 /* the character whose shapes are drawn next, -1 after it */
 extern void drawlist_set_character(int id);
+
+/* the shapes drawn next belong to a character drawn at x, y (window
+   pixels, as given to character_draw()); on 0 after them */
+extern void drawlist_set_anchor(int on, int x, int y);
+
+/* the map pixel at the window's top left */
+extern void drawlist_set_view(int x, int y);
 
 /* sure: what the character drawn next does in the next game tick is
    known: it moves dx, dy game pixels (and its walk goes on); 0 after it */

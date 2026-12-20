@@ -33,6 +33,7 @@ static int map_size = 0;        /* bytes allocated for base, picture, mask */
 static int phase = 0;
 static int in_item = 0;         /* the write belongs to a recorded item */
 static int character = -1;      /* drawlist_set_character() */
+static int anchor = 0, anchor_x = 0, anchor_y = 0; /* drawlist_set_anchor() */
 /* drawlist_set_motion(), drawlist_set_walk() */
 static int motion_sure = 0, motion_x = 0, motion_y = 0;
 static int walk_phase = -1, walk_rate = 0;
@@ -59,6 +60,7 @@ drawlist_invalidate(void)
     phase = 0;
     in_item = 0;
     character = -1;
+    anchor = anchor_x = anchor_y = 0;
     motion_sure = motion_x = motion_y = 0;
     walk_phase = -1;
     walk_rate = 0;
@@ -94,6 +96,7 @@ drawlist_begin(int tileset, int map_id, int mode, int fog, int light)
     list.fade = list.live_fade;
     list.cycle_step = list.live_cycle_step;
     list.scroll_x = list.scroll_y = 0;
+    list.view_x = list.view_y = 0;
     list.n = 0;
 
     if (size > map_size) {
@@ -118,6 +121,7 @@ drawlist_begin(int tileset, int map_id, int mode, int fog, int light)
     phase = size > 0 ? 1 : 0;
     in_item = 0;
     character = -1;
+    anchor = anchor_x = anchor_y = 0;
     motion_sure = motion_x = motion_y = 0;
     walk_phase = -1;
     walk_rate = 0;
@@ -128,6 +132,23 @@ void
 drawlist_set_character(int id)
 {
     character = id;
+}
+
+
+void
+drawlist_set_anchor(int on, int x, int y)
+{
+    anchor = on != 0;
+    anchor_x = on ? x : 0;
+    anchor_y = on ? y : 0;
+}
+
+
+void
+drawlist_set_view(int x, int y)
+{
+    list.view_x = x;
+    list.view_y = y;
 }
 
 
@@ -264,6 +285,7 @@ drawlist_tile(int id, int x, int y, int map_x, int map_y, int largetile)
     item->walk = -1;
     item->walk_rate = 0;
     item->dx = item->dy = 0;
+    item->anchor = item->anchor_x = item->anchor_y = 0;
 }
 
 
@@ -313,6 +335,9 @@ drawlist_shape(int id, int frame, int x, int y, int w, int h,
     item->walk_rate = walk_phase >= 0 && motion_sure ? walk_rate : 0;
     item->dx = motion_x;
     item->dy = motion_y;
+    item->anchor = anchor;
+    item->anchor_x = anchor_x;
+    item->anchor_y = anchor_y;
     in_item = 1;
 }
 
@@ -335,6 +360,7 @@ drawlist_end(void)
     phase = 0;
     in_item = 0;
     character = -1;
+    anchor = anchor_x = anchor_y = 0;
     motion_sure = motion_x = motion_y = 0;
     walk_phase = -1;
     walk_rate = 0;

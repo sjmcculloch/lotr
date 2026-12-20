@@ -1159,6 +1159,7 @@ map_display(int x, int y)
         map_last_x = x;
         map_last_y = y;
     }
+    drawlist_set_view(x - (map_width + 1) / 2, y - (map_height + 1) / 2);
 
     /* calculate which tiles to draw */
 
@@ -1329,6 +1330,8 @@ map_display(int x, int y)
                 && game_next_move(character_get(id), &dx, &dy);
             drawlist_set_motion(sure, dx, dy);
         }
+        drawlist_set_anchor(1, map_displayed_characters[i * 5 + 0],
+                            map_displayed_characters[i * 5 + 1]);
         shape_bounds_begin();
         character_draw(id,
                        map_displayed_characters[i * 5 + 0],
@@ -1339,6 +1342,7 @@ map_display(int x, int y)
                          map_displayed_boxes + 4 * i + 2,
                          map_displayed_boxes + 4 * i + 3);
         drawlist_set_character(-1);
+        drawlist_set_anchor(0, 0, 0);
         drawlist_set_motion(0, 0, 0);
     }
 

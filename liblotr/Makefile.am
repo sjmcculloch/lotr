@@ -35,6 +35,8 @@ liblotr_la_SOURCES = \
 	hd.h \
 	hd3d.c \
 	hd3d.h \
+	hdprops.c \
+	hdprops.h \
 	hq4x.c \
 	hqx.h \
 	hqx_common.h \

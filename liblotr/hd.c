@@ -74,6 +74,7 @@
 #include "lotr.h"
 #include "hd.h"
 #include "hd3d.h"
+#include "hdprops.h"
 #include "drawlist.h"
 #include "map.h"
 #include "utils.h"
@@ -159,6 +160,7 @@ typedef struct
 {
     int cell;                   /* cy * MAP_WIDTH + cx */
     int largetile;
+    int clean;                  /* "_clean": for when props are shown */
     int next;                   /* next file of the cell, -1 */
     int tried;                  /* loaded (or failed) */
     int failed;                 /* could not be read: never again */
@@ -415,9 +417,11 @@ hd_load(SDL_Renderer *renderer, const char *path)
 }
 
 
-/* "<cx>_<cy>_<large>.png", as the loader writes it back; 0 if not */
+/* "<cx>_<cy>_<large>.png" or "<cx>_<cy>_<large>_clean.png", as the
+   loader writes it back; 0 if neither */
 static int
-hd_parse_cell_name(const char *name, int *cx, int *cy, int *large)
+hd_parse_cell_name(const char *name, int *cx, int *cy, int *large,
+                   int *clean)
 {
     const char *p;
 
@@ -425,7 +429,9 @@ hd_parse_cell_name(const char *name, int *cx, int *cy, int *large)
         || (p = hd_parse_number(p + 1, cy)) == NULL || *p != '_'
         || (p = hd_parse_number(p + 1, large)) == NULL)
         return 0;
-    return strcmp(p, ".png") == 0 && *cx < MAP_WIDTH && *cy < MAP_HEIGHT;
+    *clean = strcmp(p, "_clean.png") == 0;
+    return (*clean || strcmp(p, ".png") == 0) && *cx < MAP_WIDTH
+        && *cy < MAP_HEIGHT;
 }
 
 
@@ -457,7 +463,7 @@ hd_index_cells(int map)
     DIR *d;
     struct dirent *e;
     CellDir *cd = NULL;
-    int cx, cy, large, i;
+    int cx, cy, large, clean, i;
 
     cell_indexed[map] = 1;
     snprintf(dir, sizeof(dir), "%s/maps/%d", lotr_hd_directory(), map);
@@ -466,7 +472,7 @@ hd_index_cells(int map)
     while ((e = readdir(d)) != NULL) {
         CellFile *f;
 
-        if (!hd_parse_cell_name(e->d_name, &cx, &cy, &large))
+        if (!hd_parse_cell_name(e->d_name, &cx, &cy, &large, &clean))
             continue;
         if (cd == NULL) {
             if ((cd = calloc(1, sizeof(CellDir))) == NULL)
@@ -486,6 +492,7 @@ hd_index_cells(int map)
         memset(f, 0, sizeof(*f));
         f->cell = cy * MAP_WIDTH + cx;
         f->largetile = large;
+        f->clean = clean;
         f->next = cd->head[f->cell];
         cd->head[f->cell] = cd->n++;
     }
@@ -519,14 +526,15 @@ hd_cell_evict(CellDir *cd)
 }
 
 
-/* art of map cell cell painted for large tile large, or NULL */
+/* art of map cell cell painted for large tile large, or NULL; clean: the
+   map's props are shown, a "_clean" file comes first */
 static SDL_Texture *
-hd_cell(SDL_Renderer *renderer, int map, int cell, int large)
+hd_cell(SDL_Renderer *renderer, int map, int cell, int large, int clean)
 {
     char path[1200];
     CellDir *cd;
     CellFile *f;
-    int i;
+    int i = -1, j;
 
     if (map < 0 || map >= HD_MAP_IDS)
         return NULL;
@@ -538,18 +546,24 @@ hd_cell(SDL_Renderer *renderer, int map, int cell, int large)
     }
     if ((cd = cell_dirs[map]) == NULL)
         return NULL;
-    for (i = cd->head[cell]; i >= 0; i = cd->files[i].next)
-        if (cd->files[i].largetile == large)
-            break;
+    for (j = cd->head[cell]; j >= 0; j = cd->files[j].next)
+        if (cd->files[j].largetile == large && !cd->files[j].failed) {
+            if (cd->files[j].clean == clean) {
+                i = j;
+                break;
+            }
+            if (!cd->files[j].clean)
+                i = j;          /* plain art, if there is no clean */
+        }
     if (i < 0)
         return NULL;            /* none, or painted for another tile */
     f = &cd->files[i];
     if (!f->tried) {
         hd_cell_evict(cd);
         f->tried = 1;
-        snprintf(path, sizeof(path), "%s/maps/%d/%d_%d_%d.png",
+        snprintf(path, sizeof(path), "%s/maps/%d/%d_%d_%d%s.png",
                  lotr_hd_directory(), map, cell % MAP_WIDTH,
-                 cell / MAP_WIDTH, large);
+                 cell / MAP_WIDTH, large, f->clean ? "_clean" : "");
         f->texture = hd_load(renderer, path);
         if (f->texture != NULL)
             ++cell_loaded;
@@ -914,7 +928,7 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
     SDL_Texture *t;
     SDL_Rect map, dst;
     Uint8 mod;
-    int i, ox, oy;
+    int i, ox, oy, clean;
 
     if (list->tileset != tiles_set)
         hd_index_tiles(list->tileset);
@@ -951,6 +965,8 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
         ? (Uint8)(list->live_fade * 255 / 100) : 255;
     ++cell_clock;
     hd3d_frame_begin(renderer, kx, ky);
+    clean = hdprops_active(list->map_id);
+    hdprops_frame(renderer, list, kx, ky, ox, oy, t256, mod);
     for (i = 0; i < list->n; ++i) {
         const DrawItem *item = &list->items[i];
 
@@ -969,7 +985,8 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
 
                 if (cell_drawn[cell] == cell_clock)
                     continue;
-                t = hd_cell(renderer, list->map_id, cell, item->largetile);
+                t = hd_cell(renderer, list->map_id, cell, item->largetile,
+                            clean);
                 if (t != NULL) {
                     SDL_Rect cr;
 
@@ -1002,6 +1019,8 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
             SDL_SetTextureColorMod(t, mod, mod, mod);
             SDL_RenderCopy(renderer, t, NULL, &dst);
         } else {
+            /* props behind this character first */
+            hdprops_draw_until(i);
             if (item->id < 0 || item->id >= HD_SHAPES || item->frame < 0
                 || item->frame >= HD_FRAMES)
                 continue;
@@ -1030,6 +1049,7 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
                 SDL_RenderCopy(renderer, t, NULL, &dst);
         }
     }
+    hdprops_draw_until(list->n);
     SDL_RenderSetClipRect(renderer, NULL);
 
     /* 3. everything else */
@@ -1048,6 +1068,7 @@ hd_flush(void)
     int i, f;
 
     hd3d_flush();
+    hdprops_flush();
     hd_free_tiles();
     tiles_set = -2;
     hd_free_cells();
