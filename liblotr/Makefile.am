@@ -14,6 +14,8 @@ liblotr_la_SOURCES = \
 	building_enters.h \
 	cartoon.c \
 	cartoon.h \
+	cgltf.c \
+	cgltf.h \
 	character.c \
 	character.h \
 	characters_pos.h \
