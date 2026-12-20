@@ -61,16 +61,19 @@ explicitly out of scope.
       clips (the hobbits: stretch, scratch head, look around), played
       at random times (6-20 s) while standing on the map, cut short by
       movement; never in dialogs, scripts, combat or fades.
-    - ~~Props, trial~~ (done): `hd/props/<map>/props.txt`, sprites
+    - ~~Props~~ (done): `hd/props/<map>/props.txt`, sprites
       rendered offline from 3D models (Blender, the figures' view and
       toon look) stood on the map and sorted with the characters by a
       sort line per sprite; `_clean` map-cell art without the painted
-      objects (`hd_props` setting). Art for the area outside Bag End
-      only (map 0, cells 2-12 x 0-6).
-    - Planned: props for the whole of map 0 and the other outdoor maps
-      (more models: fences, wells, rocks; placements and clean cells by
-      tool), live attack poses (attacks still use the pack frames),
-      models for other characters.
+      objects (`hd_props` setting); props covering the party fade. Art
+      for the whole of map 0 (the Shire: trees, bushes, hobbit holes,
+      hedges, walls, woods).
+    - Planned: models for the Shire objects that are still painted
+      (houses, mill, ruins, standing stones, gate), props for the other
+      outdoor maps and for indoor/underground maps, models for other
+      characters, more weapons and better attack poses (the blade is
+      hidden attacking upward), a play test on Windows of everything
+      since the 16-frame walk. State and tools: `docs/HANDOVER.md`.
     - Later phases (torch light falloff, ...) are not planned yet.
 12. ~~**Talking without menus**~~ (done): click someone on the map to walk
     up and talk (`click_talk`, on by default); optional topic rows to

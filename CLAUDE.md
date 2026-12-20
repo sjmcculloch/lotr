@@ -354,5 +354,7 @@ at a data folder.
 - Small, focused commits with descriptive bodies; push `play` to `origin`.
 - Update `scripts/README-windows.txt` (player-facing, CRLF line endings) when
   controls or setup change.
+- `docs/HANDOVER.md` says where the work stands, what is untested and
+  where the art tools outside the repo live; update it when a session ends.
 - See `ROADMAP.md` for what's planned. `docs/MOUSE_INPUT_PLAN.md` is the
 original mouse plan (now implemented; see Mouse above).
