@@ -38,6 +38,9 @@
     Walking_<d>, else Walking   one walk cycle from phase 0 (the frame
                                  PNGs' frame 0) over the clip's length
     Idle_<d>, else Idle          played while standing, looped
+    Act<n>_<d>, else Act<n>      optional idle actions, n = 1..8 (look
+                                 around, stretch...): played once now
+                                 and then while standing, see below
   d = 0 up, 1 right, 2 down, 3 left (the clips for one direction may
   differ, e.g. the head turned). The clips should keep the figure in
   place, feet on the ground (y = 0) and centred on the origin.
@@ -60,7 +63,12 @@
   the game's walking frame and how far into it the frame is (so the
   feet keep to the ground and the in-between frames), Idle on a real
   clock. Turning eases over TURN_MS, walk <-> idle cross-fades over
-  BLEND_MS. Each model on screen keeps its own state, matched frame to
+  BLEND_MS. A figure that stands still (same place, direction and
+  shape, the map shown normally: hd3d_set_actions(), not fading) for a
+  random ACT_MIN_MS..ACT_MAX_MS (its own deterministic random numbers,
+  seeded per instance) cross-fades (ACT_BLEND_MS) into one of its Act
+  clips, plays it once and cross-fades back to Idle; any change cuts it
+  short with the BLEND_MS blend. Each model on screen keeps its own state, matched frame to
   frame by character and nearest position (generic people share ids).
   A sprite is rendered again only when its pose or size changed.
 */
@@ -110,6 +118,10 @@
 #define BLEND_MS     150.0
 #define IDLE_FPS     30.0       /* idle pose changes at most this often */
 #define DT_MAX_MS    100.0      /* longer gaps (pauses) count as this */
+#define ACT_MIN_MS   6000       /* standing this long, at random, before */
+#define ACT_MAX_MS   20000      /* an idle action */
+#define MAX_ACTS     8          /* Act1..Act8 */
+#define ACT_BLEND_MS 400.0      /* into and out of one, when not cut */
 #define KEEP_FRAMES  60         /* an instance not drawn in this many HD
                                    frames goes (frames, not time: no map
                                    frames are drawn in a pause) */
@@ -197,6 +209,8 @@ typedef struct
     float *pool;                /* animation keys */
 
     int walk_clip[4], idle_clip[4];
+    int nacts;
+    int act_clip[MAX_ACTS][4];  /* -1 none for that direction */
 
     float girth[4], height[4], anchor[4][2];
     int walk_shapes[4], stand_shape;
@@ -218,18 +232,28 @@ typedef struct
     float phase;                /* walk cycle, 0..1 */
     double idle_ms;
 
+    /* idle actions */
+    Uint32 rng;
+    double quiet_ms;            /* standing still, actions allowed */
+    double wait_ms;             /* quiet time before the next one */
+    int act;                    /* m->act_clip row playing, -1 none */
+    int act_out;                /* fading out: 1 at its end, 2 cut */
+    double act_ms;              /* time into it */
+    float act_w;                /* its weight */
+
     /* sprite */
     SDL_Texture *texture;
     int tex_w, tex_h;
     int spr_w, spr_h;           /* part of the texture used */
     float spr_x, spr_y;         /* its top left, game px from the box */
     int scale;                  /* sprite pixels per game pixel */
-    float key[16];              /* pose it shows */
+    float key[20];              /* pose it shows */
     int nkey;
 } Instance;
 
 
 static int enabled = 1;
+static int actions_on = 0, fading = 0;
 static int indexed = 0;
 static Uint8 model_state[HD3D_CHARACTERS];
 static Model *models[HD3D_CHARACTERS];
@@ -956,7 +980,7 @@ load_clips(Model *m, cgltf_data *d)
 {
     size_t a, c, total = 0;
     float *pool;
-    int d4;
+    int d4, n;
 
     for (a = 0; a < d->animations_count; ++a)
         for (c = 0; c < d->animations[a].channels_count; ++c) {
@@ -1059,6 +1083,30 @@ load_clips(Model *m, cgltf_data *d)
                 if (!strcmp(m->clips[i].name, base[b]))
                     *dst[b] = i;
         }
+    }
+    m->nacts = 0;
+    for (n = 1; n <= MAX_ACTS; ++n) {
+        int *row = m->act_clip[m->nacts], any = 0, i;
+
+        for (d4 = 0; d4 < 4; ++d4) {
+            char name[32], plain[32];
+
+            row[d4] = -1;
+            snprintf(name, sizeof(name), "Act%d_%d", n, d4);
+            snprintf(plain, sizeof(plain), "Act%d", n);
+            for (i = 0; i < m->nclips && row[d4] < 0; ++i)
+                if (!strcmp(m->clips[i].name, name))
+                    row[d4] = i;
+            for (i = 0; i < m->nclips && row[d4] < 0; ++i)
+                if (!strcmp(m->clips[i].name, plain))
+                    row[d4] = i;
+            if (row[d4] >= 0 && m->clips[row[d4]].length > 0)
+                any = 1;
+            else
+                row[d4] = -1;
+        }
+        if (any)
+            ++m->nacts;
     }
     return 1;
 }
@@ -1496,10 +1544,12 @@ stamp(Uint8 *m, int w, int h, Uint8 from, Uint8 bit, float rr)
   0 if it cannot. ox, oy: the model's origin in sprite pixels from the
   box's top left; out: sprite's top left in sprite pixels from the box
 */
+#define POSE_CLIPS   6          /* per direction (2): walk, idle, action */
+
 typedef struct
 {
-    int clip[4];
-    float time[4], weight[4];
+    int clip[POSE_CLIPS];
+    float time[POSE_CLIPS], weight[POSE_CLIPS];
     float yaw, girth, height;
     float origin_x, origin_y;   /* game px from the box's top left */
 } Pose;
@@ -1535,7 +1585,7 @@ render(const Model *m, const Pose *ps, int S, int *ow, int *oh, int *ox0,
             return 0;
     }
 
-    pose_blend(m, ps->clip, ps->time, ps->weight, 4);
+    pose_blend(m, ps->clip, ps->time, ps->weight, POSE_CLIPS);
     for (i = 0; i < m->nnodes; ++i) {
         int n = m->order[i];
         const Trs *t = &pose_acc[n];
@@ -2049,6 +2099,20 @@ hd3d_enabled(void)
 }
 
 
+void
+hd3d_set_actions(int on)
+{
+    actions_on = on != 0;
+}
+
+
+void
+hd3d_set_fading(int on)
+{
+    fading = on != 0;
+}
+
+
 int
 hd3d_drawn(void)
 {
@@ -2147,6 +2211,83 @@ smooth(float t)
 }
 
 
+/* the instance's own random numbers (xorshift32) */
+static Uint32
+rand_next(Instance *in)
+{
+    Uint32 x = in->rng;
+
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    return in->rng = x;
+}
+
+
+static double
+act_wait(Instance *in)
+{
+    return ACT_MIN_MS + rand_next(in) % (ACT_MAX_MS - ACT_MIN_MS + 1);
+}
+
+
+/* idle actions: start one after standing still long enough, play it
+   once, fade it out at its end or when anything changes */
+static void
+act_update(const Model *m, Instance *in, int changed, double dt)
+{
+    if (changed) {
+        in->quiet_ms = 0;
+        if (in->act >= 0)
+            in->act_out = 2;
+    } else if (in->act < 0 && m->nacts > 0 && in->walk_w <= 0
+               && in->turn >= 1) {
+        in->quiet_ms += dt;
+        if (in->quiet_ms >= in->wait_ms) {
+            int ok[MAX_ACTS], n = 0, i;
+
+            for (i = 0; i < m->nacts; ++i)
+                if (m->act_clip[i][in->dir] >= 0)
+                    ok[n++] = i;
+            if (n > 0) {
+                in->act = ok[rand_next(in) % n];
+                in->act_ms = 0;
+                in->act_w = 0;
+                in->act_out = 0;
+            } else {
+                in->quiet_ms = 0;
+                in->wait_ms = act_wait(in);
+            }
+            return;             /* starts at its first frame */
+        }
+    }
+    if (in->act < 0)
+        return;
+    {
+        int c = m->act_clip[in->act][in->dir];
+        double len = c >= 0 ? m->clips[c].length * 1000.0 : 0;
+
+        in->act_ms += dt;
+        if (in->act_ms > len)
+            in->act_ms = len;
+        if (in->act_ms >= len - ACT_BLEND_MS && !in->act_out)
+            in->act_out = 1;
+        in->act_w += (float)(dt / (in->act_out == 2 ? -BLEND_MS
+                                   : in->act_out ? -ACT_BLEND_MS
+                                   : ACT_BLEND_MS));
+        if (in->act_w > 1)
+            in->act_w = 1;
+        if (in->act_out && in->act_w <= 0) {
+            in->act_w = 0;
+            in->act = -1;
+            in->act_out = 0;
+            in->quiet_ms = 0;
+            in->wait_ms = act_wait(in);
+        }
+    }
+}
+
+
 int
 hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
           int walk)
@@ -2154,8 +2295,8 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
     Model *m;
     Instance *in;
     Pose ps;
-    int dir = -1, walking = 0, fresh, d, k, S;
-    float phase = 0, s, key[16];
+    int dir = -1, walking = 0, fresh, d, k, S, changed;
+    float phase = 0, s, key[20];
     double dt;
     SDL_FRect dst;
 
@@ -2195,7 +2336,24 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
         in->phase = phase;
         in->idle_ms = 0;
         in->time = now_ms;
+        in->x = item->x;
+        in->y = item->y;
+        in->frame = frame_no - 1;
+        in->rng = 0x9e3779b9u ^ (Uint32)(in - inst) * 0x85ebca6bu
+            ^ (Uint32)item->character * 0xc2b2ae35u
+            ^ (Uint32)(item->x * 7919 + item->y * 104729);
+        if (in->rng == 0)
+            in->rng = 1;
+        in->quiet_ms = 0;
+        in->wait_ms = act_wait(in);
+        in->act = -1;
+        in->act_w = 0;
+        in->act_out = 0;
     }
+    /* anything but standing on, as last frame, in the normal map */
+    changed = walking || dir != in->dir || item->x != in->x
+        || item->y != in->y || in->frame + 1 != frame_no || !actions_on
+        || fading;
     dt = now_ms - in->time;
     if (dt < 0)
         dt = 0;
@@ -2250,6 +2408,7 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
         in->idle_ms = 0;
     else
         in->idle_ms += dt;
+    act_update(m, in, changed, dt);
 
     /* pose */
     memset(&ps, 0, sizeof(ps));
@@ -2264,23 +2423,35 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
         wd[1] = wold;
         for (k = 0; k < 2; ++k) {
             int wc = m->walk_clip[dd[k]], ic = m->idle_clip[dd[k]];
-            float idle_t = 0;
+            int ac = in->act >= 0 ? m->act_clip[in->act][dd[k]] : -1;
+            float idle_t = 0, aw = ac >= 0 ? in->act_w : 0;
 
-            ps.clip[2 * k] = wc;
-            ps.weight[2 * k] = wd[k] * in->walk_w;
+            ps.clip[3 * k] = wc;
+            ps.weight[3 * k] = wd[k] * in->walk_w;
             if (wc >= 0)
-                ps.time[2 * k] = m->clips[wc].start
+                ps.time[3 * k] = m->clips[wc].start
                     + m->clips[wc].length * (in->phase - floorf(in->phase));
-            ps.clip[2 * k + 1] = ic;
-            ps.weight[2 * k + 1] = wd[k] * (1 - in->walk_w);
+            ps.clip[3 * k + 1] = ic;
+            ps.weight[3 * k + 1] = wd[k] * (1 - in->walk_w) * (1 - aw);
             if (ic >= 0 && m->clips[ic].length > 0) {
                 /* whole idle frames: no new render for nothing */
                 double ms = floor(in->idle_ms * IDLE_FPS / 1000.0)
                     * 1000.0 / IDLE_FPS;
                 idle_t = (float)fmod(ms / 1000.0, m->clips[ic].length);
-                ps.time[2 * k + 1] = m->clips[ic].start + idle_t;
+                ps.time[3 * k + 1] = m->clips[ic].start + idle_t;
             } else if (ic >= 0)
-                ps.time[2 * k + 1] = m->clips[ic].start;
+                ps.time[3 * k + 1] = m->clips[ic].start;
+            ps.clip[3 * k + 2] = ac;
+            ps.weight[3 * k + 2] = wd[k] * (1 - in->walk_w) * aw;
+            if (ac >= 0) {
+                double ms = floor(in->act_ms * IDLE_FPS / 1000.0)
+                    * 1000.0 / IDLE_FPS;
+                float t = (float)(ms / 1000.0);
+
+                if (t > m->clips[ac].length)
+                    t = m->clips[ac].length;
+                ps.time[3 * k + 2] = m->clips[ac].start + t;
+            }
         }
         ps.yaw = in->yaw;
         if (in->turn < 1) {
@@ -2304,19 +2475,19 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
 
     /* render again only if something changed */
     S = frame_scale;
-    for (k = 0; k < 4; ++k) {
+    for (k = 0; k < POSE_CLIPS; ++k) {
         key[2 * k] = ps.weight[k] > 0 ? (float)ps.clip[k] : -1;
         key[2 * k + 1] = ps.weight[k] > 0 ? ps.time[k] + 1000 * ps.weight[k]
             : 0;
     }
-    key[8] = ps.yaw;
-    key[9] = ps.girth;
-    key[10] = ps.height;
-    key[11] = ps.origin_x;
-    key[12] = ps.origin_y;
-    key[13] = (float)S;
-    key[14] = key[15] = 0;
-    if (in->texture == NULL || in->scale != S || in->nkey != 16
+    key[12] = ps.yaw;
+    key[13] = ps.girth;
+    key[14] = ps.height;
+    key[15] = ps.origin_x;
+    key[16] = ps.origin_y;
+    key[17] = (float)S;
+    key[18] = key[19] = 0;
+    if (in->texture == NULL || in->scale != S || in->nkey != 20
         || memcmp(key, in->key, sizeof(key))) {
         int ow, oh, ox, oy;
         double t0 = real_ms();
@@ -2355,7 +2526,7 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
         in->spr_y = (float)oy / S;
         in->scale = S;
         memcpy(in->key, key, sizeof(key));
-        in->nkey = 16;
+        in->nkey = 20;
         stat_ms += real_ms() - t0;
         ++stat_renders;
     }

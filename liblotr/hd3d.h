@@ -40,6 +40,13 @@ extern void hd3d_frame_begin(SDL_Renderer *renderer, int kx, int ky);
 extern int hd3d_draw(SDL_Renderer *renderer, const DrawItem *item,
                      const SDL_Rect *box, int walk);
 
+/* idle actions (a model's Act clips) may start: the map is shown
+   normally (no dialog, script or combat); off by default */
+extern void hd3d_set_actions(int on);
+
+/* the map is fading in or out this frame: no idle actions */
+extern void hd3d_set_fading(int on);
+
 /* has a model been drawn in the last frame? (it animates by itself, so
    frames between game ticks are worth showing) */
 extern int hd3d_drawn(void);

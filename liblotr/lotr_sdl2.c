@@ -1004,6 +1004,13 @@ lotr_set_hd_props(int on)
 }
 
 
+void
+lotr_hd_idle_actions(int on)
+{
+    hd3d_set_actions(on);
+}
+
+
 int
 lotr_hd_animating(void)
 {

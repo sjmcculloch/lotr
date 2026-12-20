@@ -191,6 +191,10 @@ extern int lotr_can_show_between(void);
    worth showing again between game ticks even if nothing else moves)? */
 extern int lotr_hd_animating(void);
 
+/* the map is shown normally (no dialog, spot script or combat): live
+   3D characters standing still may play their idle actions */
+extern void lotr_hd_idle_actions(int on);
+
 /* as lotr_show_screen(), t/256 of a game tick later: what the draw list
    expects to move is drawn that far along, walking frames from the
    pack's in-betweens; the 8-bit screen is not touched */

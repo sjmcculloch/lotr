@@ -964,6 +964,7 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
     mod = list->live_fade > 0 && list->live_fade < 100
         ? (Uint8)(list->live_fade * 255 / 100) : 255;
     ++cell_clock;
+    hd3d_set_fading(list->live_fade > 0 && list->live_fade < 100);
     hd3d_frame_begin(renderer, kx, ky);
     clean = hdprops_active(list->map_id);
     hdprops_frame(renderer, list, kx, ky, ox, oy, t256, mod);

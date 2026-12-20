@@ -1843,6 +1843,7 @@ exit_found:
 end_next_frame:
 
     map_animate_frame();
+    lotr_hd_idle_actions(map_shown && !combat_get_mode());
     gui_hover_begin(map_shown);
     graphics_update_screen();
     gui_hover_end();
