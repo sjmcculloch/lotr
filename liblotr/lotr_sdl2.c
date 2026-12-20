@@ -33,6 +33,7 @@
 #include "hqx.h"
 #include "hd.h"
 #include "hd3d.h"
+#include "hdprops.h"
 #include "utils.h"
 #include <SDL.h>
 #ifdef HAVE_LIBSDL_MIXER
@@ -262,6 +263,8 @@ lotr_system_init(void)
             hd_on = !SDL_strcasecmp(name, "on");
         if (lotr_setting_get("hd_models", name, sizeof(name)))
             hd3d_set_enabled(SDL_strcasecmp(name, "off") != 0);
+        if (lotr_setting_get("hd_props", name, sizeof(name)))
+            hdprops_set_enabled(SDL_strcasecmp(name, "off") != 0);
         lotr_update_title();
     }
 
@@ -981,6 +984,23 @@ lotr_set_hd_models(int on)
     hd3d_set_enabled(on);
     lotr_setting_set("hd_models", on ? "on" : "off");
     fprintf(stderr, "lotr: hd: 3D models %s\n", on ? "on" : "off");
+}
+
+
+/* HD props (hd/props), remembered in settings.txt */
+int
+lotr_hd_props(void)
+{
+    return hdprops_enabled();
+}
+
+
+void
+lotr_set_hd_props(int on)
+{
+    hdprops_set_enabled(on);
+    lotr_setting_set("hd_props", on ? "on" : "off");
+    fprintf(stderr, "lotr: hd: props %s\n", on ? "on" : "off");
 }
 
 

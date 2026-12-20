@@ -1635,6 +1635,7 @@ enum {
     SETTING_WIDESCREEN,
     SETTING_HD,
     SETTING_HD_MODELS,
+    SETTING_HD_PROPS,
     SETTING_CLICK_TALK,
     SETTING_TALK_TOPICS,
     SETTING_HOVER_NAMES,
@@ -1664,7 +1665,7 @@ dialog_settings_draw(void)
     static const char *labels[SETTINGS_NUM] = {
         "Music", "Music volume", "Effects volume", "Display", "Fullscreen",
         "Pixel shape", "Widescreen", "HD map", "HD 3D figures",
-        "Click to talk",
+        "HD props", "Click to talk",
         "Talk topics", "Names on hover"
     };
     static const char *topics_names[3] = { "Off", "Seen", "All (spoilers)" };
@@ -1724,6 +1725,10 @@ dialog_settings_draw(void)
             case SETTING_HD_MODELS:
                 snprintf(value, sizeof(value), "%s",
                          lotr_hd_models() ? "On" : "Off");
+                break;
+            case SETTING_HD_PROPS:
+                snprintf(value, sizeof(value), "%s",
+                         lotr_hd_props() ? "On" : "Off");
                 break;
             default:
                 snprintf(value, sizeof(value), "%s",
@@ -1810,6 +1815,9 @@ dialog_settings_key(int key)
                 break;
             case SETTING_HD_MODELS:
                 lotr_set_hd_models(!lotr_hd_models());
+                break;
+            case SETTING_HD_PROPS:
+                lotr_set_hd_props(!lotr_hd_props());
                 break;
             case SETTING_CLICK_TALK:
                 gui_click_talk = !gui_click_talk;

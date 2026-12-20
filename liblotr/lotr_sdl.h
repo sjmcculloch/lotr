@@ -176,6 +176,11 @@ extern void lotr_set_hd(int on);
 extern int lotr_hd_models(void);
 extern void lotr_set_hd_models(int on);
 
+/* HD props (hd/props/<map>/props.txt: scenery sprites stood on the map)
+   on or off; on by default, remembered in settings.txt (hd_props) */
+extern int lotr_hd_props(void);
+extern void lotr_set_hd_props(int on);
+
 /* HD in-between frames: can the frame just shown be shown again part of
    the way to the next game tick? Only while HD draws the map and the
    pack has in-between walking frames (hd/shapes/<character>/
