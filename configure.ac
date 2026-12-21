@@ -49,5 +49,6 @@ AC_ARG_ENABLE([extended],
 AC_CONFIG_FILES([Makefile
                  liblotr/Makefile
                  src/Makefile
-                 tools/Makefile])
+                 tools/Makefile
+                 tests/Makefile])
 AC_OUTPUT

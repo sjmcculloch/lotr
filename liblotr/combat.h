@@ -53,6 +53,17 @@ extern int combat_frame();
 /* combat character finished turn */
 extern void combat_character_finished();
 
+/* the original's rules: attack rating less defence rating is the chance to
+   hit in percent; a hit does 1..*roll plus the damage bonus */
+extern int combat_attack_rating(const Character *who);
+extern int combat_defence_rating(const Character *whom);
+extern int combat_damage_bonus(const Character *who, const Character *whom,
+                               int *roll);
+
+/* roll one attack: 1 if it hits, and the damage (may be 0) */
+extern int combat_roll(const Character *who, const Character *whom,
+                       int *damage);
+
 /* character attack another character */
 extern void combat_attack(Character *who, Character *whom);
 

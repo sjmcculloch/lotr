@@ -90,3 +90,8 @@ tags
 /tools/ripmaps
 *.exe
 /config.h.in~
+
+# make check
+/tests/combat_rules
+/tests/*.log
+/tests/*.trs

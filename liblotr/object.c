@@ -119,6 +119,55 @@ object_is_weapon(int index)
 
 
 /*
+  Weapons, armour and shields of Vol. I, as in the tables of the CD
+  edition's LORD.EXE (used by its attack routine)
+*/
+
+typedef struct
+{
+    int item;
+    int damage;                 /* rolls 1..damage */
+    int to_hit;                 /* counts for hitting and for damage */
+    int skill;                  /* 0 none */
+} WeaponStats;
+
+static const WeaponStats weapon_stats[] = {
+    {0x60, 6, 4, 0},            /* Sting */
+    {0x61, 8, 2, 0},            /* Barrow Dagger */
+    {0x62, 8, 5, 0x41},         /* Anduril */
+    {0x63, 8, 4, 0x41},         /* Glamdring */
+    {0x64, 8, 1, 0x41},         /* Spider Sword */
+    {0x65, 8, 2, 0x45},         /* Magic Bow */
+    {0x66, 10, 3, 0},           /* Troll slayer */
+    {0x67, 8, 4, 0x42},         /* Durin's axe */
+    {0x70, 6, 3, 0},            /* dagger */
+    {0x71, 8, 3, 0x41},         /* sword */
+    {0x72, 6, 3, 0},            /* staff */
+    {0x73, 10, 0, 0x42},        /* axe */
+    {0x74, 8, 0, 0x43},         /* mace */
+    {0x75, 6, 0, 0},            /* club */
+    {0x76, 8, 0, 0x44},         /* flail */
+    {0x77, 8, 0, 0x45},         /* bow */
+    {0x78, 6, 0, 0},            /* torch */
+};
+
+static const WeaponStats *
+object_weapon_stats(int index)
+{
+#ifndef TTT
+    size_t i;
+    for (i = 0; i < sizeof(weapon_stats) / sizeof(weapon_stats[0]); ++i)
+        if (weapon_stats[i].item == index)
+            return &weapon_stats[i];
+#else
+    (void) index;
+    (void) weapon_stats;
+#endif
+    return NULL;
+}
+
+
+/*
   get weapon class
 */
 
@@ -159,6 +208,11 @@ int
 object_weapon_skill(int index)
 {
     int class;
+    const WeaponStats *stats = object_weapon_stats(index);
+
+    if (stats != NULL)
+        return stats->skill;
+
     class = object_weapon_class(index);
 
     switch (class) {
@@ -330,6 +384,11 @@ int
 object_weapon_damage(int index)
 {
     int class, result;
+    const WeaponStats *stats = object_weapon_stats(index);
+
+    if (stats != NULL)
+        return stats->damage;
+
     class = object_weapon_class(index);
 
     if (class == 0)
@@ -394,6 +453,11 @@ int
 object_weapon_to_hit(int index)
 {
     int class, result;
+    const WeaponStats *stats = object_weapon_stats(index);
+
+    if (stats != NULL)
+        return stats->to_hit;
+
     class = object_weapon_class(index);
 
     if (class == 0)
@@ -419,54 +483,65 @@ object_weapon_to_hit(int index)
 
 
 /*
-   mail damage reduced
+   damage an armour takes off every hit (also skin, hide and scales)
 */
 
 int
 object_armour_reduced(int index)
 {
-    if (index <= 0x80 || index > 0x84)
+    static const int reduced[8] = { 1, 2, 3, 4, 5, 1, 2, 3 };
+
+    if (!object_is_armour(index))
         return 0;
 
-    return index - 0x80 + 1;
-
+    return reduced[index - 0x80];
 }
 
 
 
 /*
-   mail effect on to hit bomus
+   what a worn armour or shield adds to the defence: heavy armour makes
+   its wearer easier to hit. The original gives the magic shield nothing
+   (it is never found in Vol. I); here it is as good as the plain one.
 */
 
 int
-object_armour_to_hit(int index)
+object_defence(int index)
 {
-    /* impairing effect of armour */
-    if (index == 0x81 || index == 0x83)
-        return 1;
-    if (index == 0x82)
-        return 2;
-
-    return 0;
-
+    switch (index) {
+        case 0x81:             /* leather armor */
+            return -3;
+        case 0x82:             /* chain mail */
+        case 0x83:             /* magic mail */
+            return -6;
+        case 0x88:             /* shield */
+        case 0x89:             /* magic shield */
+            return 5;
+        default:
+            return 0;
+    }
 }
 
 
 
 /*
-   shield effect on to hit bonus
+   what an item adds to the defence of whoever carries it, worn or not
 */
 
 int
-object_shield_to_hit(int index)
+object_carried_defence(int index)
 {
-    if (index == 0x88)
-        return 2;
-    if (index == 0x89)
-        return 4;
-
-    return 0;
-
+    switch (index) {
+        case 0xbf:             /* leaf belt */
+        case 0xe4:             /* Tinalin's cape */
+            return 2;
+        case 0xd3:             /* scabbard */
+            return 3;
+        case 0xcc:             /* reforge-ring */
+            return 8;
+        default:
+            return 0;
+    }
 }
 
 

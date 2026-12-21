@@ -83,11 +83,11 @@ extern int object_weapon_skill(int index);
 /* mail damage reduced */
 extern int object_armour_reduced(int index);
 
-/* mail effect on to hit bonus */
-extern int object_armour_to_hit(int index);
+/* what a worn armour or shield adds to the defence */
+extern int object_defence(int index);
 
-/* shield effect on to hit bonus */
-extern int object_shield_to_hit(int index);
+/* what an item adds to the defence of whoever carries it */
+extern int object_carried_defence(int index);
 
 #ifdef TTT
 /* return if object can be transfered from vol. I to vol. II */

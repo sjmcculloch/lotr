@@ -165,6 +165,7 @@ combat_done(void)
     {
         for (i = 0; i < combat_enemies_num; ++i)
         {
+            map_remove_character(combat_enemies[i]->id);
             free(combat_enemies[i]);
             combat_enemies[i] = NULL;
         }
@@ -280,7 +281,7 @@ combat_next_turn(void)
     for (i = 0; i < combat_enemies_num; ++i) {
         if (combat_enemies[i]->life <= 0) {
             combat_character_killed(combat_enemies[i]);
-            i = 0;
+            i = -1;             /* the list moved up: start again */
         }
     }
     if (combat_enemies_num <= 0) {
@@ -301,7 +302,7 @@ combat_next_turn(void)
     for (i = 0; i < combat_party_size; ++i) {
         if (combat_party[i]->life <= 0 || active_chars <= 0) {
             combat_character_killed(combat_party[i]);
-            i = 0;
+            i = -1;             /* the list moved up: start again */
         }
     }
 
@@ -424,7 +425,7 @@ combat_move_to_area(Character *character)
         if (x >= COMBAT_WIDTH)
             x = COMBAT_WIDTH - 1;
         if (y >= COMBAT_HEIGHT)
-            x = COMBAT_HEIGHT - 1;
+            y = COMBAT_HEIGHT - 1;
     } else {
         /* character can reach target */
         if (combat_area[x][y] != COMBAT_AREA_BLOCKED && combat_area[x][y] < COMBAT_AREA_OPEN)
@@ -503,7 +504,7 @@ combat_start(void)
     if (leader_x >= COMBAT_WIDTH)
         leader_x = COMBAT_WIDTH - 1;
     if (leader_y >= COMBAT_HEIGHT)
-        leader_x = COMBAT_HEIGHT - 1;
+        leader_y = COMBAT_HEIGHT - 1;
 
 
     combat_area_init();
@@ -949,6 +950,22 @@ combat_character_finished()
         combat_character_remove(active_character);
 
     active_character = NULL;
+
+    /* nobody left standing: the fight is lost, as in the original. Those
+       knocked out die; those who escaped live on */
+    if (combat_enemies_num > 0 && combat_party_size > 0) {
+        for (i = 0; i < combat_party_size; ++i)
+            if (combat_party[i]->life >= 6)
+                break;
+        if (i == combat_party_size) {
+            fprintf(stderr, "lotr: combat - nobody left standing\n");
+            while (combat_party_size > 0)
+                combat_character_killed(combat_party[0]);
+            combat_done();
+            return;
+        }
+    }
+
     for (i = 0; i < combat_party_size; ++i)
         if (combat_party[i]->life >= 6 && combat_party[i]->ap > max_action) {
             max_action = combat_party[i]->ap;
@@ -976,23 +993,141 @@ combat_character_finished()
 
 
 /*
-  hits who whom?
+  The rules of an attack, as in the CD edition's LORD.EXE: the attack
+  rating less the defence rating is the chance to hit in percent. Its
+  fighting styles (dodge and three ways to swing) are not offered here, so
+  their bonuses are left out; the dodge skill, which there only unlocks a
+  style, gives that style's defence bonus instead.
 */
 
-int
-combat_if_hits(int who_dex, int whom_dex, int tohit)
+#define COMBAT_SKILL_BRAWL 0x40
+#define COMBAT_SKILL_DODGE 0x46
+
+
+/* the item in use that fits, or -1 */
+static int
+combat_item_used(const Character *c, int (*fits)(int))
 {
-    if (tohit > 0)
-        who_dex += tohit * 10;
-    else
-        whom_dex -= tohit * 10;
-
-    if (lotr_rnd(who_dex) > lotr_rnd(whom_dex))
-        return 1;
-
-    return 0;
-
+    int i;
+    for (i = 0; i < c->items_num; ++i)
+        if (c->item_used[i] && fits(c->items[i]))
+            return c->items[i];
+    return -1;
 }
+
+
+static int
+combat_has_skill(const Character *c, int skill)
+{
+    int i;
+    for (i = 0; i < c->skills_num; ++i)
+        if (c->skills[i] == skill)
+            return 1;
+    return 0;
+}
+
+
+/* the armour worn, or a creature's own hide; -1 none */
+static int
+combat_armour(const Character *c)
+{
+    /* character, skin / hide / scales or as good as an armour */
+    static const int natural[][2] = {
+        {0x91, 0x86}, {0x92, 0x86}, {0x93, 0x87}, {0x95, 0x87},
+        {0x96, 0x87}, {0x97, 0x87}, {0x98, 0x81}, {0x9a, 0x86},
+        {0x9c, 0x80}, {0x9d, 0x87}, {0x9e, 0x85}, {0xe4, 0x87},
+        {0xc8, 0x87}, {0xcf, 0x82}, {0xc3, 0x87}
+    };
+    int armour = combat_item_used(c, object_is_armour);
+#ifndef TTT
+    size_t i;
+
+    if (armour < 0)
+        for (i = 0; i < sizeof(natural) / sizeof(natural[0]); ++i)
+            if (c->type_id == natural[i][0])
+                return natural[i][1];
+#else
+    (void) natural;
+#endif
+    return armour;
+}
+
+
+int
+combat_attack_rating(const Character *who)
+{
+    int weapon = combat_item_used(who, object_is_weapon);
+    int skill = COMBAT_SKILL_BRAWL;
+    int rating = who->str / 4 + who->dex / 2;
+
+    if (weapon >= 0) {
+        skill = object_weapon_skill(weapon);
+        rating += object_weapon_to_hit(weapon);
+    }
+    if (skill != 0 && combat_has_skill(who, skill))
+        rating += 4;
+
+    return 3 * rating;
+}
+
+
+int
+combat_defence_rating(const Character *whom)
+{
+    int i;
+    int rating = (whom->dex + whom->luck) / 3;
+
+    /* only what is worn slows down, not a creature's own hide */
+    rating += object_defence(combat_item_used(whom, object_is_armour));
+    rating += object_defence(combat_item_used(whom, object_is_shield));
+
+    for (i = 0; i < whom->items_num; ++i)
+        rating += object_carried_defence(whom->items[i]);
+
+    if (combat_has_skill(whom, COMBAT_SKILL_DODGE))
+        rating += 3;
+
+    return rating;
+}
+
+
+/* what a hit adds to (or takes from) the weapon's roll of 1..*roll */
+int
+combat_damage_bonus(const Character *who, const Character *whom, int *roll)
+{
+    int weapon = combat_item_used(who, object_is_weapon);
+    int bonus = 0;
+
+    *roll = 4;                  /* bare hands */
+    if (weapon >= 0) {
+        *roll = object_weapon_damage(weapon);
+        bonus += object_weapon_to_hit(weapon);
+    }
+    if (who->str > 8)
+        bonus += (who->str - 8) / 6;
+
+    return bonus - object_armour_reduced(combat_armour(whom));
+}
+
+
+/* one attack: 1 if it hits, and the damage (may be 0) */
+int
+combat_roll(const Character *who, const Character *whom, int *damage)
+{
+    int roll, bonus;
+
+    *damage = 0;
+    if (lotr_rnd(100) > combat_attack_rating(who)
+        - combat_defence_rating(whom))
+        return 0;
+
+    bonus = combat_damage_bonus(who, whom, &roll);
+    *damage = lotr_rnd(roll) + bonus;
+    if (*damage < 0)
+        *damage = 0;
+    return 1;
+}
+
 
 
 
@@ -1027,13 +1162,8 @@ void
 combat_attack(Character *who, Character *whom)
 {
 
-    int dir;
-    int tohit, damage, damage1, damage2, damage_reduced;
-    int hits, hits2, luck1, luck2;
-    int i;
-    int item, weapon_skill;
-    char *attack_type;
-    int bonus;
+    int dir, hits, damage;
+    const char *attack_type;
 
     who->ap -= COMBAT_ATTACK_COST;
 
@@ -1043,128 +1173,13 @@ combat_attack(Character *who, Character *whom)
 
 
 
-    tohit = 0;
+    attack_type = character_using_bow(who) ? "fires" : "swings";
 
-    if (game_in_party(who))
-        damage = 4;             /* bare hand */
-    else
-        damage = 6;             /* something better */
-
-    attack_type = "swings";
-
-    /* when unarmed, brawl is in effect */
-    weapon_skill = 0x40;
-
-    bonus = 0;
-
-    for (i = 0; i < who->items_num; ++i)
-        if (who->item_used[i]) {
-            item = who->items[i];
-            if (object_is_weapon(item)) {
-                weapon_skill = object_weapon_skill(item);
-                damage = object_weapon_damage(item);
-                tohit += object_weapon_to_hit(item);
-                if (object_weapon_class(item) == 8)     /* bow */
-                    attack_type = "fires";
-
-                /* Sting, Glamdring, Anduril, Durin's Axe, Magic Bow */
-                if (item == 0x60 || item == 0x63 || item == 0x62
-                    || item == 0x67 || item == 0x65)
-                    bonus = 1;
-
-                /* Spider Sword */
-                if (item == 0x64 && strcmp(whom->name, "Spider"))
-                    bonus = 1;
-
-                /* Troll Slayer */
-                if (item == 0x66 &&
-                    (strcmp(whom->name, "Troll") ||
-                     strcmp(whom->name, "Olog-hai")))
-                    bonus = 1;
-
-            }
-
-            /* armours have impairing effect */
-            if (object_is_armour(item))
-                tohit -= object_weapon_to_hit(item);
-        }
-
-    /* better chance to hit if we are skilled with our weapon */
-    for (i = 0; i < who->skills_num; ++i)
-        if (weapon_skill == who->skills[i]) {
-            tohit += 2;
-            break;
-        }
-
-    damage_reduced = 0;
-
-    for (i = 0; i < whom->items_num; ++i)
-        if (whom->item_used[i]) {
-            item = who->items[i];
-
-            /* armours have impairing effect */
-            if (object_is_armour(item)) {
-                damage_reduced = object_armour_reduced(item);
-                tohit += object_weapon_to_hit(item);
-            }
-
-            if (object_is_shield(item))
-                tohit -= object_shield_to_hit(item);
-        }
-
-
-    /* better chance to defend if we have dodge */
-    for (i = 0; i < whom->skills_num; ++i)
-        if (whom->skills[i] == 0x46) {
-            tohit -= 2;
-            break;
-        }
-
-
-    hits = combat_if_hits(who->dex, whom->dex, tohit);
-    hits2 = combat_if_hits(who->dex, whom->dex, tohit);
-
-    luck1 = lotr_rnd(30 + who->luck);
-    luck2 = lotr_rnd(30 + who->luck);
-
-    if (luck1 > 2 * luck2)
-        hits = max(hits, hits2);
-
-    if (2 * luck1 < luck2)
-        hits = min(hits, hits2);
-
-
-    /* Balrog must be a deadly foe */
-    if (!strcmp(who->name, "Balrog")) {
-        hits = 1;
-        bonus = 1;
-    }
-
+    hits = combat_roll(who, whom, &damage);
     if (hits) {
-        damage1 = lotr_rnd(who->str) / 10 + lotr_rnd(damage)
-            + bonus * lotr_rnd(damage) - damage_reduced;
-        damage2 = lotr_rnd(who->str) / 10 + lotr_rnd(damage)
-            + bonus * lotr_rnd(damage) - damage_reduced;
-
-
-        luck1 = lotr_rnd(30 + who->luck);
-        luck2 = lotr_rnd(30 + who->luck);
-
-        damage = damage1;
-
-        if (luck1 > 2 * luck2)
-            damage = max(damage1, damage2);
-
-        if (2 * luck1 < luck2)
-            damage = min(damage1, damage2);
-
-        if (damage < 0)
-            damage = 0;
-
         whom->life -= damage;
         if (whom->life < 0)
             whom->life = 0;
-
     }
 
 
@@ -1179,12 +1194,13 @@ combat_attack(Character *who, Character *whom)
             } else {
                 if (whom->life >= 6 || !game_in_party(whom)) {
                     snprintf(combat_result_text, sizeof(combat_result_text),
-                             "%s hits %s for %d points of damage.", who->name,
-                             whom->name, damage);
+                             "%s hits %s for %d point%s of damage.", who->name,
+                             whom->name, damage, damage == 1 ? "" : "s");
                 } else {
                     snprintf(combat_result_text, sizeof(combat_result_text),
-                             "%s hits %s for %d points of damage, knocking %s out of cold.",
-                             who->name, whom->name, damage, whom->name);
+                             "%s hits %s for %d point%s of damage, knocking %s out cold.",
+                             who->name, whom->name, damage,
+                             damage == 1 ? "" : "s", whom->name);
                     whom->ap = 0;
                     fprintf(stderr, "lotr: combat - %s knocked out\n", whom->name);
                 }
