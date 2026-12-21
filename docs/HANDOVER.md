@@ -17,7 +17,9 @@ stand and where the things that are not in the repo live.
     spot, so its script runs as when walking in (`18afc52`);
   - click the leader: HERE lists what the waiting spot accepts and the
     party can do (Skill, Use item, Cast spell, Get/Buy), setting
-    `here_menu`, settings row "Click leader" (`615a6ff`).
+    `here_menu`, settings row "Click leader" (`615a6ff`); since the
+    library-shelf report, HERE also opens by itself when a click on an
+    object ends in (or starts in) its spot.
   Objects are not tiles in Vol. I: they are spot rectangles whose script
   shows the text on entry and may wait at an ACTION; there are no levers
   or switches in Vol. I's scripts. Details in `CLAUDE.md` (Mouse).
@@ -50,7 +52,8 @@ has been played on the real machine:
 - the mouse UI above (Make leader, walking into doors/signs/chests, the
   HERE menu, the hand pointer over the leader). Harness-checked on the
   game data only: Bag End's door (open, locked, the key via HERE) and
-  Bilbo's chest (Picklock, then Get). No sign or bookshelf was tried.
+  Bilbo's chest (Picklock, then Get), Bag End's library shelf (spot
+  0x7d: Read, paragraph 117, Gandalf's letter). No sign was tried.
 
 Ask Scott to play, then read `C:\games\lotr\lotr.log`.
 
@@ -91,7 +94,9 @@ Everything is under `C:\games\lotr\hd-source` (`/mnt/c/games/lotr/hd-source`):
   (placement, coverage check, woods) and the tree models.
 - `ui-harness/`: `spotdump.c` (prints every Vol. I command spot with its
   rectangle and script; `spots.txt` is its output, game text, so never
-  in the repo) and `here.c` (the object-click / HERE harness; it
+  in the repo) and `here.c` (the object-click / HERE harness; `lib.c` helpers with a
+  screenshot that tints a spot, `lib2.c` the click-to-spot map, `lib3.c`
+  the library shelf; it
   `#include`s `gui.c` and `game.c` to reach their statics, so link it
   against a copy of `liblotr.a` with `liblotr_la-gui.o` and
   `liblotr_la-game.o` removed by `ar d`). Run both with

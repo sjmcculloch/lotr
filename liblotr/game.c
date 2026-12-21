@@ -997,6 +997,7 @@ static int walk_follow = 0;     /* the button is still held */
 static int walk_goal_x, walk_goal_y;
 static int walk_spot = 0;       /* the goal is inside walk_spot_rect */
 static int walk_spot_rect[4];   /* x, y, w, h in character positions */
+static CommandSpot *walk_spot_target = NULL;    /* that spot: HERE there */
 #define WALK_SPOT_SLACK 8       /* a blocked click this near a spot ... */
 static int walk_path[WALK_MAX_PATH];    /* directions */
 static int walk_path_len, walk_path_pos;
@@ -1019,6 +1020,7 @@ void
 game_walk_cancel(void)
 {
     game_walk_stop();
+    walk_spot_target = NULL;
     talk_target = -1;
     talk_slot = -1;
     talk_paused = 0;
@@ -1310,6 +1312,7 @@ game_walk_to(int sx, int sy, int spots)
     talk_slot = -1;
     talk_paused = 0;
     walk_spot = 0;
+    walk_spot_target = NULL;
     if (leader == NULL || combat_get_mode()
         || !game_walk_goal(sx, sy, &walk_goal_x, &walk_goal_y))
         return;
@@ -1317,8 +1320,9 @@ game_walk_to(int sx, int sy, int spots)
        chest) next to a spot: into the spot, so its script runs as when
        walking in */
     if (spots && !map_can_move_to(leader, walk_goal_x, walk_goal_y)
-        && map_spot_near(walk_goal_x * 4 + 2, walk_goal_y * 4 + 2,
-                         WALK_SPOT_SLACK, walk_spot_rect) != NULL)
+        && (walk_spot_target =
+            map_spot_near(walk_goal_x * 4 + 2, walk_goal_y * 4 + 2,
+                          WALK_SPOT_SLACK, walk_spot_rect)) != NULL)
         walk_spot = 1;
     walk_active = 1;
     walk_follow = 1;
@@ -1342,6 +1346,7 @@ game_walk_step(int *left, int *right, int *up, int *down)
             if (game_walk_goal(sx, sy, &gx, &gy)
                 && (gx != walk_goal_x || gy != walk_goal_y)) {
                 walk_spot = 0;  /* dragged off it */
+                walk_spot_target = NULL;
                 walk_goal_x = gx;
                 walk_goal_y = gy;
                 walk_path_len = walk_path_pos = 0;
@@ -1507,6 +1512,27 @@ game_talk_arrival(void)
     walk_active = 1;
     walk_follow = 0;
     walk_path_len = walk_path_pos = 0;
+}
+
+
+/*
+  a walk into a clicked spot (a bookshelf, a chest) ended: standing in it,
+  with its script done or waiting, show what can be done there (HERE).
+  Called like game_talk_arrival()
+*/
+static void
+game_spot_arrival(void)
+{
+    CommandSpot *spot = walk_spot_target;
+
+    if (spot == NULL || walk_active || game_spot_running || leader == NULL
+        || leader->action != CHARACTER_STAY || gui_mode())
+        return;
+    walk_spot_target = NULL;
+    walk_spot = 0;
+    /* a script took the party elsewhere (a door): nothing more */
+    if (game_actual_spot == spot)
+        gui_here_arrived();
 }
 
 
@@ -1869,6 +1895,7 @@ exit_found:
         }
 
         game_talk_arrival();
+        game_spot_arrival();
 
     } else {                    /* if( !game_spot_running  ) */
 

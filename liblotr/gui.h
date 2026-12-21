@@ -164,6 +164,11 @@ extern void gui_proceed_frames(void);
    TALK TO WHO, but leaving the conversation goes back to the map */
 extern void gui_talk_to(int id);
 
+/* the party walked into a clicked spot (or stood in it): HERE, or a
+   word that the party can do nothing there when the spot waits for
+   something (setting here_menu) */
+extern void gui_here_arrived(void);
+
 
 #ifdef TTT
 /* dialog when starting TTT */

@@ -4092,6 +4092,32 @@ gui_here_show(void)
     return 1;
 }
 
+/* does the spot's script wait for a skill, an item or a spell */
+static int
+gui_here_waits(void)
+{
+    int types[HERE_MAX], whats[HERE_MAX];
+    int i, n;
+
+    n = spot_waiting_actions(game_get_actual_spot(), types, whats, HERE_MAX);
+    for (i = 0; i < n; ++i)
+        if (types[i] == SPOT_ACTION_SKILL || types[i] == SPOT_ACTION_OBJECT
+            || types[i] == SPOT_ACTION_MAGIC)
+            return 1;
+    return 0;
+}
+
+
+void
+gui_here_arrived(void)
+{
+    if (!gui_here_menu || dialog_mode != DIALOG_NONE || gui_here_show())
+        return;
+    if (gui_here_waits())
+        gui_message("There is nothing your party can do here.", 1);
+}
+
+
 /* row i of HERE chosen */
 static void
 gui_here_do(int i)

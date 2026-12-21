@@ -96,6 +96,13 @@ at a data folder.
   `walk_spot`): the search's distance is to that rectangle, and a script
   message (or the script running) on the way pauses the walk instead of
   stopping it. So a click on Bag End's door walks in through the porch.
+  The walk remembers the spot (`walk_spot_target`); `game_spot_arrival()`
+  (after `game_talk_arrival()`: walk over, leader standing, no script
+  running, no dialog) calls `gui_here_arrived()` if the party stands in
+  it: HERE opens, or "There is nothing your party can do here." when
+  the script waits for a skill/item/spell nobody has. Already standing
+  in it, the click opens HERE at once (Bag End's library shelf, spot
+  0x7d of map 1: Read gives paragraph 117 and Gandalf's letter, once).
   HERE (setting `here_menu`, default on, settings row "Click leader"):
   a click on the leader while the current spot waits at an ACTION
   (`spot_waiting_actions()`) lists only what the party can do: Skill

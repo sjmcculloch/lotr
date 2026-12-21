@@ -97,12 +97,14 @@ game: they are places, and the game's text appears when you step there.
 A click on one walks the party right into that place (a message on the
 way only pauses the walk), so a sign is read and a door is tried just
 as if you had walked in. When the game then waits for something (a
-skill, a key, a spell), the pointer becomes a hand over your leader:
-click the leader and a list titled HERE shows only what your party can
-do there right now, e.g. Read, Picklock, Use Bag End Key, Cast Unlock,
+skill, a key, a spell), a list titled HERE opens by itself (click the
+thing again, or your leader, to get it back; the pointer is a hand over
+your leader then). It shows only what your party can do there right
+now, e.g. Read, Picklock, Use Bag End Key, Cast Unlock,
 and Get or Buy when there is something to take. Each does exactly what
 choosing it from the Skill, Use, Magic or Get menu does (a spell still
-costs life). It is a hint as well: it only lists what would work.
+costs life). It is a hint as well: it only lists what would work, and if nobody
+in your party can do what the place waits for, you are told so.
 "Click leader" in the settings turns the list off; "Click to talk" off
 also stops clicks from walking into places.
 
