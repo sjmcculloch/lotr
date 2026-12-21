@@ -445,6 +445,8 @@ at a data folder.
   attack_shape name the Human sprite's shapes (24-27, 29, 28), anchors
   fitted to it; a sword (234), Act1-3 as the hobbits. Nazgul (149, copy
   as 200 Witch-king): shapes 210-213, 215, 214; cloak weighted to the hips.
+  Orc (148, copies 152 Uruk, 153 Snaga, 213 Grimbosh): shapes 114-117, 119,
+  118; weapon banks 348 cleaver, 384 bow (orc overlays are 336 + 6 * class).
   Setting `hd_models` (on|off,
   settings row "HD 3D figures"); loaded lazily, freed by `hd_flush()`;
   a bad file is logged once and the pack is used. ~0.8 ms per figure
