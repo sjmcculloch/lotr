@@ -33,8 +33,9 @@ has been played on the real machine:
 - live 3D figures, idle actions, live attacks, thick weapons in a fight;
 - props over the whole Shire (and the pause while `props.txt` loads);
 - the settings rows "HD 3D figures" and "HD props";
-- the painted indoor maps (Bag End, halls, caves, the icy area): seen
-  only as composed images, never in the game;
+- the painted indoor maps other than Bag End (halls, caves, the icy
+  area): seen only as composed images. Bag End was played on 2026-12-21
+  and looked good; the log showed all 583 cells of map 1 loaded;
 - CRT filter and 32:9 with props.
 
 Ask Scott to play, then read `C:\games\lotr\lotr.log`.
