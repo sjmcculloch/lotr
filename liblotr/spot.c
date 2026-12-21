@@ -2476,6 +2476,55 @@ spot_waiting_actions(CommandSpot *spot, int *types, int *whats, int max)
 
 
 /*
+  what the whole script could do, whatever path it takes: SPOT_SCAN_TEXT
+  if it shows text or a paragraph, SPOT_SCAN_DANGER if it starts a fight
+  anywhere, or teleports anyone before its first ACTION (on entry: a door,
+  an exit; a hole one climbs down after choosing Climb is not); every
+  ACTION entry (type, what) in types / whats,
+  up to max; returns their number
+*/
+
+int
+spot_scan(CommandSpot *spot, int *flags, int *types, int *whats, int max)
+{
+    int k, i, index, n = 0, action = 0;
+
+    *flags = 0;
+    if (spot == NULL)
+        return 0;
+#ifdef EXTENDED
+    if (spot->pythonspot)
+        return 0;
+#endif
+    for (k = 0; k < spot->commands_num; ++k) {
+        index = spot->command_start[k];
+        switch (spot->data[index]) {
+            case COMMAND_TEXT:
+            case COMMAND_TEXT_PAR:
+                *flags |= SPOT_SCAN_TEXT;
+                break;
+            case COMMAND_COMBAT:
+                *flags |= SPOT_SCAN_DANGER;
+                break;
+            case COMMAND_TELEPORT:
+                if (!action)
+                    *flags |= SPOT_SCAN_DANGER;
+                break;
+            case COMMAND_ACTION:
+                action = 1;
+                for (i = 0; i < spot->data[index + 1] && n < max; ++i) {
+                    types[n] = spot->data[index + 2 + i * 5];
+                    whats[n] = spot->data[index + 2 + i * 5 + 1];
+                    ++n;
+                }
+                break;
+        }
+    }
+    return n;
+}
+
+
+/*
   can do an action on this spot
 */
 

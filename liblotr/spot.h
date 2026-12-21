@@ -124,6 +124,15 @@ extern int spot_has_action(CommandSpot *spot, int type, int what, int on_who);
 extern int spot_waiting_actions(CommandSpot *spot, int *types, int *whats,
                                 int max);
 
+/* the whole script, whatever path it takes: flags SPOT_SCAN_TEXT (shows
+   text or a paragraph), SPOT_SCAN_DANGER (starts a fight, or teleports
+   before its first ACTION, i.e. on entry);
+   every ACTION entry (type, what), at most max; returns their number */
+#define SPOT_SCAN_TEXT   1
+#define SPOT_SCAN_DANGER 2
+extern int spot_scan(CommandSpot *spot, int *flags, int *types, int *whats,
+                     int max);
+
 /* return objects on spot */
 extern Uint8 *spot_get_objects(CommandSpot *spot, int *to_buy);
 

@@ -294,6 +294,10 @@ extern int map_character_slot_at(int sx, int sy, int *slot);
    too), -1 if no one; box: x, y, w, h of the sprite in screen pixels */
 extern int map_character_hover(int sx, int sy, int *box);
 
+/* could anyone stand on cell x, y as far as the ground goes (the terrain
+   test of map_can_move_to, characters not counted) */
+extern int map_terrain_free(int x, int y);
+
 /* mouse: the smallest enabled spot of this map with a rectangle within
    slack of character position x, y; rect gets that rectangle (x, y, w,
    h: x..x+w, y..y+h, as a character's x, y is tested). NULL if none */

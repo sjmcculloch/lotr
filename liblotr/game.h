@@ -56,6 +56,10 @@ extern int game_save_info(int n, int *map, int *leader_id, time_t *mtime);
    command spot walks into that spot instead (map_spot_near) */
 extern void game_walk_to(int x, int y, int spots);
 
+/* the command spot a click (with spots) at screen pixel x, y would walk
+   into, NULL if none: what game_walk_to() aims at */
+extern CommandSpot *game_click_spot(int x, int y);
+
 /* walk up to character id, the one in slot slot of the map's character
    list (map_character_slot_at), and talk to them (mouse): at once if they
    are near enough already; if no way leads near enough, the party stays

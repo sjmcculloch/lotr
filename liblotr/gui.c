@@ -4108,6 +4108,52 @@ gui_here_waits(void)
 }
 
 
+/*
+  would a click at screen pixel x, y on the map do something with an
+  object (HERE on): it leads into a spot (game_click_spot, the click's own
+  rule) that the party stands in and HERE has rows for, or, elsewhere,
+  whose script shows text or waits for something the party could do, and
+  never starts a fight or teleports on entry (no hand for ambushes,
+  doors and exits; a hole one climbs down by choice gets one)
+*/
+static int
+gui_object_pointer(int x, int y)
+{
+    static CommandSpot *cached = NULL;
+    static const Uint8 *cached_data = NULL;
+    static int flags, n, types[HERE_MAX * 2], whats[HERE_MAX * 2];
+    CommandSpot *spot;
+    int i, kind, index;
+
+    if (!gui_here_menu || !gui_click_talk
+        || (spot = game_click_spot(x, y)) == NULL)
+        return 0;
+    if (spot == game_get_actual_spot())
+        return gui_here_rows() > 0;     /* the click opens HERE */
+
+    /* the script does not change: scan it once */
+    if (spot != cached || spot->data != cached_data) {
+        cached = spot;
+        cached_data = spot->data;
+        n = spot_scan(spot, &flags, types, whats, HERE_MAX * 2);
+    }
+    if (flags & SPOT_SCAN_DANGER)
+        return 0;
+    if (flags & SPOT_SCAN_TEXT)
+        return 1;
+    for (i = 0; i < n; ++i) {
+        if (whats[i] == 0xff)
+            continue;
+        kind = types[i] == SPOT_ACTION_SKILL ? HERE_SKILL
+            : types[i] == SPOT_ACTION_OBJECT ? HERE_USE
+            : types[i] == SPOT_ACTION_MAGIC ? HERE_CAST : -1;
+        if (kind >= 0 && gui_here_who(kind, whats[i], &index) != NULL)
+            return 1;
+    }
+    return 0;
+}
+
+
 void
 gui_here_arrived(void)
 {
@@ -4720,9 +4766,18 @@ gui_hover_begin(int map_shown)
     Pixmap *glyph;
 
     hover_drawn = 0;
-    if (!map_shown || !gui_hover_names || dialog_mode != DIALOG_NONE
-        || combat_get_mode() || !lotr_mouse_position(&x, &y)
-        || (id = map_character_hover(x, y, box)) < 0) {
+    if (!map_shown || dialog_mode != DIALOG_NONE || combat_get_mode()
+        || !lotr_mouse_position(&x, &y)) {
+        lotr_mouse_pointer(LOTR_POINTER_ARROW);
+        return;
+    }
+    if ((id = map_character_hover(x, y, box)) < 0) {
+        /* a door, sign, chest or shelf a click would use */
+        lotr_mouse_pointer(gui_object_pointer(x, y) ? LOTR_POINTER_HAND
+                           : LOTR_POINTER_ARROW);
+        return;
+    }
+    if (!gui_hover_names) {
         lotr_mouse_pointer(LOTR_POINTER_ARROW);
         return;
     }

@@ -1710,6 +1710,15 @@ map_can_move_to(Character *character, int x, int y)
             return 0;
     }
 
+    return map_terrain_free(x, y);
+}
+
+
+/* could anyone stand on cell x, y as far as the ground goes (the
+   terrain half of map_can_move_to, characters not counted) */
+int
+map_terrain_free(int x, int y)
+{
     return terrain_free(x, y + 1) &&
         terrain_free(x + 1, y + 1) && terrain_free(x + 2, y + 1);
 }

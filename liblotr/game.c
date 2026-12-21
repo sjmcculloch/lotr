@@ -1305,6 +1305,18 @@ game_walk_goal(int sx, int sy, int *gx, int *gy)
 }
 
 
+CommandSpot *
+game_click_spot(int sx, int sy)
+{
+    int gx, gy, rect[4];
+
+    if (leader == NULL || combat_get_mode()
+        || !game_walk_goal(sx, sy, &gx, &gy) || map_terrain_free(gx, gy))
+        return NULL;
+    return map_spot_near(gx * 4 + 2, gy * 4 + 2, WALK_SPOT_SLACK, rect);
+}
+
+
 void
 game_walk_to(int sx, int sy, int spots)
 {
@@ -1319,7 +1331,8 @@ game_walk_to(int sx, int sy, int spots)
     /* a click on something the party can not stand on (a sign, a door, a
        chest) next to a spot: into the spot, so its script runs as when
        walking in */
-    if (spots && !map_can_move_to(leader, walk_goal_x, walk_goal_y)
+    /* the same test as game_click_spot() */
+    if (spots && !map_terrain_free(walk_goal_x, walk_goal_y)
         && (walk_spot_target =
             map_spot_near(walk_goal_x * 4 + 2, walk_goal_y * 4 + 2,
                           WALK_SPOT_SLACK, walk_spot_rect)) != NULL)
