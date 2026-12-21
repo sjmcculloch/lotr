@@ -206,7 +206,10 @@ at a data folder.
   rings). Without HD the cells are 8-bit dots, `fight_ui_ground()` from
   `map_display()`. Made of the original's chain, studs, scroll, menu
   pictures, portraits and menu font (smoothed: scale2x three times, blur,
-  cut); no stock UI look (Scott). Only shown in gui mode MAIN_MENU, so
+  cut); no stock UI look (Scott). Faces, enemies' too, are the original's
+  portraits (`character->portrait`; every creature has one, number 45
+  says "Not drawn yet": the sprite then). The Dodge, Swing and Aim
+  pictures are drawn in code (`icon_dodge()` etc., in the menu's colours). Only shown in gui mode MAIN_MENU, so
   other dialogs still open over it. Layout unit is
   5/8 game pixel. Clicks: `gui_mouse_key()` -> `fight_ui_click()`: style
   pictures (keys 1-5), End turn, Magic / Skill / Use (M S U: a scroll

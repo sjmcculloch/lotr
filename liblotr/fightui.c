@@ -92,8 +92,10 @@ static struct {
 } scrolls[3];                   /* the tip, the notice, the list */
 
 #define FACES_MAX 48
+#define PORTRAIT_NOT_DRAWN 45
 static struct {
-    int image, enemy, id;       /* portrait, or an enemy's type_id */
+    int image, enemy, id;       /* portrait, or the type_id of someone
+                                   without one (enemy 1) */
     int w, h;
 } faces[FACES_MAX];
 static int faces_n = 0;
@@ -341,68 +343,88 @@ icon_night(int cx, int cy)
 
 #define PART(argb, shift) ((int) (((argb) >> (shift)) & 0xff))
 
-/* the original's sword without what is behind it */
-static Canvas
-icon_sword(void)
+/* a picture's thing on its background, with a dark edge round it */
+static void
+icon_put(Canvas *c, Canvas *thing)
 {
-    Canvas c = icon_component(124, 6);
-    int i;
+    static const int next[4][2] = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
+    int x, y, i;
 
-    for (i = 0; i < ICON_W * ICON_H; ++i) {
-        int r = PART(c.p[i], 16), g = PART(c.p[i], 8), b = PART(c.p[i], 0);
-        if (b > r + 15 || r + g + b < 40)
-            c.p[i] = 0;
-    }
-    return c;
+    for (y = 0; y < ICON_H; ++y)
+        for (x = 0; x < ICON_W; ++x)
+            if (thing->p[y * ICON_W + x] >> 24)
+                for (i = 0; i < 4; ++i)
+                    canvas_dot(c, x + next[i][0], y + next[i][1],
+                               0xff100400);
+    canvas_over(c, thing, 0, 0);
+    free(thing->p);
 }
 
+/* an axe on its way down */
 static Canvas
 icon_swing(void)
 {
-    Canvas c = icon_night(19, 8), sword = icon_sword();
-    double a;
-    int r;
-
-    for (a = -172; a < -46; a += 0.8)
-        for (r = 19; r <= 25; ++r) {
-            double t = (a + 172) / 126;
-            if (r - 19 < 7 * (1 - t))
-                continue;
-            canvas_dot(&c, (int) floor(6 + r * cos(a * M_PI / 180) + 0.5),
-                       (int) floor(24 + r * sin(a * M_PI / 180) + 0.5),
-                       r > 24 || t > 0.9 ? 0xffe0e0e0 : t > 0.6 ? 0xffb0b0b0
-                       : t > 0.3 ? 0xff008080 : 0xff005080);
-        }
-    canvas_over(&c, &sword, 0, 0);
-    free(sword.p);
-    return c;
-}
-
-static Canvas
-icon_aim(void)
-{
-    Canvas c = icon_night(20, 10), sword = icon_sword();
+    Canvas c = icon_night(20, 9), axe = canvas_new(ICON_W, ICON_H);
+    const double co = cos(-0.86), si = sin(-0.86);
     int x, y;
 
     for (y = 0; y < ICON_H; ++y)
         for (x = 0; x < ICON_W; ++x) {
-            double r = hypot(x - 21.5, y - 9);
-            int lit = x + y < 27;
-            if (r < 9.4)
-                canvas_dot(&c, x, y, r < 2.2 ? 0xfff0a000
-                           : r < 4.4 ? 0xfff00000
-                           : r < 6.6 ? (lit ? 0xffe0e0e0 : 0xffb0b0b0)
-                           : r < 8.6 ? (lit ? 0xfff00000 : 0xff800000)
-                           : 0xff401000);
+            /* along the handle from its end, and across towards the edge */
+            double u = (x - 7) * co + (y - 23) * si;
+            double v = (x - 7) * si - (y - 23) * co, r = hypot(u, v);
+            double a = atan2(v, u), edge = 11 - (u - 20) * (u - 20) * 0.09;
+            double half = 3.2 + (v > 0 ? v : 0) * 0.36;
+
+            /* the air behind the blade */
+            if (v < -3 && a > -1.05 && r > 15 + 4 * (-a) && r < 25)
+                canvas_dot(&c, x, y, a > -0.45 ? 0xffb0b0b0
+                           : a > -0.75 ? 0xff008080 : 0xff005080);
+            if (u >= -2 && u < 25 && fabs(v) < 1.3)
+                canvas_dot(&axe, x, y, u < 5 ? (v < 0 ? 0xffa05020
+                           : 0xff602000) : v < -0.2 ? 0xffc07030
+                           : v < 0.6 ? 0xffa05020 : 0xff703010);
+            if (v > -3 && v < edge && fabs(u - 20) < half)
+                canvas_dot(&axe, x, y, v > edge - 1.6 ? 0xfff0f0f0
+                           : v > edge - 3.4 ? 0xffb0b0b0
+                           : fabs(v) < 1.3 ? 0xfff0a000
+                           : u > 20.5 ? 0xff909090 : 0xff606060);
         }
-    /* a little smaller, its point on the target */
-    for (y = 0; y < 23; ++y)
-        for (x = 0; x < 28; ++x) {
-            Uint32 v = sword.p[y * ICON_H / 23 * ICON_W + x * ICON_W / 28];
-            if (v >> 24)
-                canvas_dot(&c, x - 6, y + 4, v);
+    icon_put(&c, &axe);
+    return c;
+}
+
+/* a drawn bow */
+static Canvas
+icon_aim(void)
+{
+    Canvas c = icon_night(19, 10), bow = canvas_new(ICON_W, ICON_H);
+    const double co = cos(-0.6), si = sin(-0.6);
+    int x, y;
+
+    for (y = 0; y < ICON_H; ++y)
+        for (x = 0; x < ICON_W; ++x) {
+            /* along the arrow, and across */
+            double u = (x - 15) * co + (y - 13.5) * si;
+            double v = -(x - 15) * si + (y - 13.5) * co;
+            double r = hypot(u + 6, v), belly = r - 12.5;
+            double w = 1.7 - fabs(v) * 0.05;
+
+            if (fabs(v) < 12.4 && u > -6 && fabs(belly) < w)
+                canvas_dot(&bow, x, y, fabs(v) < 2.2 ? 0xfff0a000
+                           : belly > 0.4 ? 0xffc07030
+                           : belly > -0.6 ? 0xffa05020 : 0xff602000);
+            /* the string: from both ends to the hand */
+            if (u > -11.5 && u < -1 && fabs(fabs(v) - (u + 11) * 1.2) < 0.75)
+                canvas_dot(&bow, x, y, 0xffe0d0a0);
+            if (fabs(v) < 0.62 && u > -12 && u < 13)
+                canvas_dot(&bow, x, y, 0xffe0b070);
+            if (u < -8.5 && u > -13.5 && fabs(v) < 2.2 && fabs(v) > 0.5)
+                canvas_dot(&bow, x, y, 0xfff00000);
+            if (u >= 11.5 && u < 17 && fabs(v) < (17 - u) * 0.55)
+                canvas_dot(&bow, x, y, v < 0 ? 0xfff0f0f0 : 0xffb0b0b0);
         }
-    free(sword.p);
+    icon_put(&c, &bow);
     return c;
 }
 
@@ -445,38 +467,55 @@ icon_block(void)
     return c;
 }
 
-/* a hobbit stepping aside, where he was still showing */
+/* a boot, quickly out of the way */
 static Canvas
 icon_dodge(void)
 {
-    static const int at[3] = { -5, 1, 8 };
-    Canvas c = canvas_new(ICON_W, ICON_H);
-    Shape *shape = shape_get(CHARACTER_STAY);
-    Pixmap *m = shape != NULL ? shape->pixmaps[CHARACTER_RIGHT] : NULL;
-    int x, y, k;
+    /* row, from, to, how bright */
+    static const Uint8 wind[][4] = { {4, 2, 10, 1}, {8, 5, 11, 2},
+        {12, 1, 11, 0}, {16, 4, 10, 1}, {20, 1, 9, 2}
+    };
+    static const Uint32 air[3] = { 0xff005080, 0xff008080, 0xffb0b0b0 };
+    /* by row from the top: first and last pixel */
+    static const Uint8 boot[21][2] = { {13, 22}, {13, 22}, {13, 22},
+        {14, 21}, {14, 21}, {14, 21}, {14, 21}, {14, 21}, {14, 21},
+        {13, 21}, {13, 21}, {13, 22}, {12, 24}, {12, 26}, {12, 28},
+        {12, 29}, {12, 30}, {12, 30}, {12, 30}, {12, 30}, {12, 16}
+    };
+    static const Uint32 hide[5] = { 0xff602000, 0xff803010, 0xffa05020,
+        0xffc07030, 0xffe0a060 };
+    Canvas c = icon_night(18, 13), thing = canvas_new(ICON_W, ICON_H);
+    int x, y, i, k;
 
-    for (y = 0; y < ICON_H; ++y)
-        for (x = 0; x < ICON_W; ++x)
-            canvas_dot(&c, x, y, (x * 7 + y * 13) % 11 < 2 ? 0xff308000
-                       : (x * 3 + y * 5) % 7 < 2 ? 0xff105000 : 0xff207000);
-    if (m == NULL)
-        return c;
-    for (k = 2; k >= 0; --k)
-        for (y = 0; y < m->height; ++y)
-            for (x = 0; x < m->width; ++x) {
-                Uint8 p = m->data[y * m->width + x];
-                Uint32 v;
-
-                if ((m->hasalpha && p == m->alpha) || (k && (x + y) % 2)
-                    || (k > 1 && x % 2))
-                    continue;
-                v = colour(main_palette + 3 * p);
-                if (k)
-                    v = BLACK | (Uint32) ((PART(v, 16) + 32) / 2) << 16
-                        | (Uint32) ((PART(v, 8) + 110) / 2) << 8
-                        | (Uint32) (PART(v, 0) / 2);
-                canvas_dot(&c, at[2 - k] + x, 1 + y, v);
+    for (i = 0; i < 5; ++i)
+        for (x = wind[i][1]; x <= wind[i][2]; ++x)
+            canvas_dot(&c, x, wind[i][0], air[x < wind[i][1] + 3 ? 0
+                                              : wind[i][3]]);
+    for (y = 0; y < 21; ++y)
+        for (x = boot[y][0]; x <= boot[y][1]; ++x) {
+            if (y < 3)                  /* the turned down top */
+                k = x < 16 ? 4 : x < 20 ? 3 : 2;
+            else if (y >= 19) {         /* sole and heel */
+                canvas_dot(&thing, x, y + 2, 0xff301008);
+                continue;
+            } else {
+                k = x < boot[y][0] + 2 ? 1 : x < boot[y][0] + 4 ? 3
+                    : x < boot[y][0] + 6 ? 2 : 1;
+                if (y > 12 && x > 17)
+                    k = y - 12 < (x - 14) / 3 + 1 ? 4 : y < 17 ? 3 : 1;
+                if (y == 3)
+                    k = 0;
+                if (y > 11 && y < 14 && x < 21)
+                    k = y == 12 ? 0 : k;        /* the ankle's fold */
             }
+            canvas_dot(&thing, x, y + 2, hide[k]);
+        }
+    /* a buckle */
+    for (y = 0; y < 3; ++y)
+        for (x = 0; x < 3; ++x)
+            if (x != 1 || y != 1)
+                canvas_dot(&thing, 18 + x, 11 + y, 0xfff0a000);
+    icon_put(&c, &thing);
     return c;
 }
 
@@ -520,7 +559,7 @@ icons_make(void)
         icon_images[i][1] = overlay_image_new(c.w, c.h, c.p, PIXEL_ART);
         for (j = 0; j < c.w * c.h; ++j) {
             int v = (PART(c.p[j], 16) * 3 + PART(c.p[j], 8) * 6
-                     + PART(c.p[j], 0)) * 42 / 1000 / 16 * 16;
+                     + PART(c.p[j], 0)) * 58 / 1000 / 16 * 16;
             c.p[j] = BLACK | (Uint32) (v * 0x10101);
         }
         icon_images[i][0] = canvas_done(&c, PIXEL_ART);
@@ -804,9 +843,12 @@ creature_canvas(const Character *c)
 static void
 face_draw(const Character *c, float x, float y, float w, float h, int alpha)
 {
-    int enemy = !game_in_party((Character *) c);
+    /* the original has a portrait for every creature; its last one only
+       says "Not drawn yet": their sprite then */
+    Portrait *p = c->portrait == PORTRAIT_NOT_DRAWN ? NULL
+        : portrait_get(c->portrait);
+    int enemy = p == NULL || p->pixmap == NULL;
     int id = enemy ? c->type_id : c->portrait;
-    Portrait *p = enemy ? NULL : portrait_get(id);
     float sx, sy, sw, sh;
     int i;
 
@@ -818,7 +860,7 @@ face_draw(const Character *c, float x, float y, float w, float h, int alpha)
 
         if (faces_n == FACES_MAX)
             return;
-        if (p != NULL && p->pixmap->width > 0 && p->pixmap->height > 0) {
+        if (!enemy && p->pixmap->width > 0 && p->pixmap->height > 0) {
             canvas = canvas_new(p->pixmap->width, p->pixmap->height);
             canvas_pixmap(&canvas, p->pixmap, p->palette->colors, 0, 0,
                           canvas.w, canvas.h, 0, 0);
@@ -1797,7 +1839,7 @@ order_draw(void)
             unit_rect(x - 1, 10, fw + 2, 24, INK_GOLD);
             face_draw(c, x, 11, fw, 22, 255);
         } else
-            face_draw(c, x, 11, fw, 22, out ? 77 : c->ap > 0 ? 255 : 128);
+            face_draw(c, x, 11, fw, 22, out ? 77 : c->ap > 0 ? 255 : 150);
         unit_rect(x + fw + 1.6f, 33 - part, 2, part, life_ink(c));
         x += fw + 7;
     }
@@ -1924,7 +1966,8 @@ scroll_draw(int which, float x, float y, int w, int h)
 }
 
 
-/* the odds, over the enemy pointed at */
+/* the odds, over the enemy pointed at, with their portrait */
+#define TIP_FACE_W 35
 static void
 tip_draw(const Aim *aim, int ox, int oy)
 {
@@ -1969,8 +2012,8 @@ tip_draw(const Aim *aim, int ox, int oy)
             snprintf(c, sizeof(c), "%d hits or more to kill", few);
     }
     w = (int) (fmaxf(fmaxf(text_width(a, 50), text_width(b, 62)),
-                     text_width(c, 46)) + 14.5f);
-    h = c[0] ? 48 : 38;
+                     text_width(c, 46)) + 14.5f) + TIP_FACE_W + 6;
+    h = 48;
 
     x = (2 * e->x - ox + 13 - origin_x()) / UNIT - w / 2.0f;
     y = (2 * e->y - oy - 13) / UNIT - h;
@@ -1989,6 +2032,9 @@ tip_draw(const Aim *aim, int ox, int oy)
     if (y > 248 - h)
         y = 248 - h;
     scroll_draw(0, x, y, w, h);
+    unit_rect(x + 5, y + 9, TIP_FACE_W + 2, 30, BLACK);
+    face_draw(e, x + 6, y + 10, TIP_FACE_W, 28, 255);
+    x += TIP_FACE_W + 6;
     write_text(a, x + 7, y + 10, 50, INK_RED, 0, 0);
     write_text(b, x + 7, y + 20, 62, INK_DARK, 0, 0);
     if (c[0])

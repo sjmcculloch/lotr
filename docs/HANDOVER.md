@@ -20,6 +20,11 @@ stand and where the things that are not in the repo live.
   not yet; it asks the spot's script about a spell first in a fight too,
   the engine only outside; Sorcerers and the Balrog cast nothing (nor do
   they in the original's fight loop, as far as read).
+- Fight screen art (2026-12-22): enemies show the original's portraits, on
+  the strip, in the frame and on the odds scroll; new boot, axe and bow
+  pictures. Scott finds much of the pixel art weak: what is left is the
+  enemies' map sprites beside the HD ground and hobbits (3D figures as for
+  the hobbits are the plan; needs their OK for Meshy credits).
 - Branch `play`, pushed to `origin`. The engine side of roadmap item 11 is
   done up to live attacks: in-between walking frames, live 3D figures, idle
   actions, live attacks with the model's own weapon, props with fading over
