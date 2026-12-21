@@ -119,6 +119,11 @@ extern int spot_action(CommandSpot *spot, int type, int what, int on_who);
 /* can do an action on this spot */
 extern int spot_has_action(CommandSpot *spot, int type, int what, int on_who);
 
+/* the actions (type, what; 0xff = any) the spot's script waits for now,
+   the ones spot_action() would match; at most max, 0 if none */
+extern int spot_waiting_actions(CommandSpot *spot, int *types, int *whats,
+                                int max);
+
 /* return objects on spot */
 extern Uint8 *spot_get_objects(CommandSpot *spot, int *to_buy);
 

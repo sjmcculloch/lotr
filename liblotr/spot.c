@@ -2439,6 +2439,43 @@ spot_action(CommandSpot *spot, int type, int what, int on_who)
 
 
 /*
+  the actions the spot's script waits for right now (the ACTION command
+  spot_action() would match): up to max (type, what) pairs, as the
+  script lists them (0xff = any). 0 if it waits for none
+*/
+
+int
+spot_waiting_actions(CommandSpot *spot, int *types, int *whats, int max)
+{
+    int i, n, index;
+
+    if (spot == NULL)
+        return 0;
+#ifdef EXTENDED
+    if (spot->pythonspot)
+        return 0;
+#endif
+    /* spot_action's test */
+    if (spot->pos >= spot->commands_num)
+        return 0;
+    index = spot->command_start[spot->pos];
+    if (spot->data[index] != COMMAND_ACTION)
+        return 0;
+
+    for (i = 0, n = 0; i < spot->data[index + 1] && n < max; ++i) {
+        types[n] = spot->data[index + 2 + i * 5];
+        whats[n] = spot->data[index + 2 + i * 5 + 1];
+#ifdef CD_VERSION
+        if (types[n] == SPOT_ACTION_MOVE)
+            whats[n] = cddir_to_dir(whats[n]);
+#endif
+        ++n;
+    }
+    return n;
+}
+
+
+/*
   can do an action on this spot
 */
 

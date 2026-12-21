@@ -44,6 +44,10 @@ MOUSE
                            (see TALKING)
   Left click on one of     make them the leader (see TALKING)
   your party
+  Left click on a door,    walk into it, so the game's text for it
+  sign, chest, shelf       shows as when you walk there yourself
+  Left click on the        what can be done here (see HERE)
+  leader
   Right click on the map   main menu
   Left click in a menu     the line or button clicked, e.g. a slot,
                            "eXit", "(Y/N)", the < > arrows
@@ -55,7 +59,8 @@ MOUSE
                            the portrait chooses a character
   Pointer on someone       shows their name; the pointer turns into a
                            hand over someone a click would talk to,
-                           or a party member a click would make leader
+                           or a party member a click would make leader,
+                           or the leader when something can be done here
 The keyboard works as before. A key, or a dialog opening, stops a walk.
 The pointer hides after a few seconds without moving.
 Names show on the map only, for your party too (gold for others, pale
@@ -84,6 +89,22 @@ does; eXit, Esc or a right click goes back to the map. There is no Talk
 for your own party: the original game never lets you talk to them.
 T works exactly as before. "Click to talk" in the settings turns this
 off (a click on someone then only walks there).
+
+HERE
+----
+Doors, signs, chests and shelves are not things you can pick in the
+game: they are places, and the game's text appears when you step there.
+A click on one walks the party right into that place (a message on the
+way only pauses the walk), so a sign is read and a door is tried just
+as if you had walked in. When the game then waits for something (a
+skill, a key, a spell), the pointer becomes a hand over your leader:
+click the leader and a list titled HERE shows only what your party can
+do there right now, e.g. Read, Picklock, Use Bag End Key, Cast Unlock,
+and Get or Buy when there is something to take. Each does exactly what
+choosing it from the Skill, Use, Magic or Get menu does (a spell still
+costs life). It is a hint as well: it only lists what would work.
+"Click leader" in the settings turns the list off; "Click to talk" off
+also stops clicks from walking into places.
 
 "Talk topics" in the settings (off by default) lists topics under
 ABOUT WHAT? as 1.NEWS, 2.KID, ...: click one or press its number to ask
@@ -119,7 +140,8 @@ SETTINGS
 --------
 Options (O), then C (Configure) opens the settings: music on/off, music
 volume, effects volume, display filter, fullscreen, pixel shape,
-widescreen, HD map, HD 3D figures, HD props, Click to talk, Talk
+widescreen, HD map, HD 3D figures, HD props, Click to talk, Click
+leader, Talk
 topics (see TALKING) and Names on hover (see MOUSE).
   Pixel shape  "4:3 (original)" shows each pixel 1.2 times taller than
                wide, as the game looked on a 1990 monitor; "Square" is
@@ -288,6 +310,8 @@ Changes in this build:
   - mouse: menus, dialogs and the main menu; click on the map to walk
   - click on someone to walk up and talk to them (or recruit them);
     click on a party member to make them the leader;
+    click on a door, sign or chest to walk into it, and on the leader
+    for what can be done there (HERE);
     optional topics to click when asking questions (Seen / All)
   - the name of whoever is under the mouse pointer
   - CD music cues, fight and victory music as in the original CD

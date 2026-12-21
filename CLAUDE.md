@@ -86,7 +86,27 @@ at a data folder.
   leader" -> `game_set_leader()` exactly as DIALOG_LEADER, then the map;
   cancels any walk). No Talk row: the original never talks to the party
   (TALK TO WHO is `map_npc_stay_near(.., 0)`, which leaves it out). The
-  leader's own sprite still walks there.
+  leader's own sprite still walks there (unless HERE, below, opens).
+  Objects (doors, signs, chests, bookshelves) are not tiles but command
+  spots: rectangles (`map_is_in_spot()`) whose script runs when the
+  leader steps in, then may wait at an ACTION (Use item, Skill, Magic,
+  Get, Move...). Vol. I has no levers. With click_talk, `game_walk_to(x,
+  y, spots)` aims a click on a cell the party can't stand on at the
+  smallest enabled spot within 8 (2 cells) of it (`map_spot_near()`,
+  `walk_spot`): the search's distance is to that rectangle, and a script
+  message (or the script running) on the way pauses the walk instead of
+  stopping it. So a click on Bag End's door walks in through the porch.
+  HERE (setting `here_menu`, default on, settings row "Click leader"):
+  a click on the leader while the current spot waits at an ACTION
+  (`spot_waiting_actions()`) lists only what the party can do: Skill
+  (a member has it), Use <item> (a member carries it), Cast <spell> (a
+  member knows it, life > 5), plus Get / Buy when `spot_get_objects()`
+  has something; wildcard entries and other types are left out. Rows
+  run DIALOG_SKILL's / DIALOG_USE's spot_action call, `gui_cast_spell()`
+  (shared with DIALOG_MAGIC outside combat) or `dialog_get_show()` with
+  that member chosen. Hand pointer over the leader when it would open.
+  Harness-checked on real data (outside the repo): Bilbo's chest
+  (Picklock, then Get), Bag End key and door.
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus
@@ -102,7 +122,8 @@ at a data folder.
   `graphics_overlay_begin/end()`, which keep and put back the pixels
   and the HD mask under it: the label exists only while that frame is
   presented (never in saves, dialogs' backgrounds or the draw list).
-  Hand pointer over anyone but the leader when click_talk is on;
+  Hand pointer over anyone but the leader when click_talk is on, over
+  the leader when HERE would open;
   `gui_frame()` with a dialog open, cartoons and films set the arrow.
 - `liblotr/lotr_sdl.c` is the **dead SDL1 backend**. Don't edit or copy from it.
 - **Keys / dialogs:** `gui_frame()` in `gui.c` dispatches on literal chars
@@ -344,11 +365,11 @@ at a data folder.
   `settings.txt` ("key = value", other lines kept): next to the exe on
   Windows, `~/.lotr` elsewhere. Keys: `display`, `fullscreen` (F11 too),
   `music` (on/off, also Options M), `music_volume` (overrides music.txt),
-  `effects_volume`, `click_talk` (on|off), `talk_topics` (off|seen|all),
+  `effects_volume`, `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
   `hover_names` (on|off), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
   Each is read where it is applied: `lotr_system_init()`
   (display, fullscreen, hd_models), `sound_init()` (effects), cdmusic `init()` (music),
-  `gui_init()` (click_talk, talk_topics, hover_names).
+  `gui_init()` (click_talk, here_menu, talk_topics, hover_names).
   The menu font has no `#`; check glyphs before using new symbols.
 - **Music:** the CD editions used CD audio. `cdmusic.c` plays ripped
   `cd/music/trackNN.(ogg|flac|mp3|wav)` with settings in `music.txt`

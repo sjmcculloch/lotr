@@ -89,6 +89,10 @@ Palette *gui_palette;
    click_talk = on|off) */
 int gui_click_talk = 1;
 
+/* a click on the leader lists what can be done in the spot (HERE; setting
+   here_menu = on|off) */
+int gui_here_menu = 1;
+
 /* topics to click in the question dialog (setting talk_topics) */
 #define TALK_TOPICS_OFF  0
 #define TALK_TOPICS_SEEN 1      /* only what the player has come across */
@@ -171,6 +175,8 @@ gui_init(void)
 
         if (lotr_setting_get("click_talk", v, sizeof(v)))
             gui_click_talk = strcmp(v, "off") != 0;
+        if (lotr_setting_get("here_menu", v, sizeof(v)))
+            gui_here_menu = strcmp(v, "off") != 0;
         if (lotr_setting_get("hover_names", v, sizeof(v)))
             gui_hover_names = strcmp(v, "off") != 0;
         if (lotr_setting_get("talk_topics", v, sizeof(v)))
@@ -1637,6 +1643,7 @@ enum {
     SETTING_HD_MODELS,
     SETTING_HD_PROPS,
     SETTING_CLICK_TALK,
+    SETTING_HERE_MENU,
     SETTING_TALK_TOPICS,
     SETTING_HOVER_NAMES,
     SETTINGS_NUM
@@ -1665,7 +1672,7 @@ dialog_settings_draw(void)
     static const char *labels[SETTINGS_NUM] = {
         "Music", "Music volume", "Effects volume", "Display", "Fullscreen",
         "Pixel shape", "Widescreen", "HD map", "HD 3D figures",
-        "HD props", "Click to talk",
+        "HD props", "Click to talk", "Click leader",
         "Talk topics", "Names on hover"
     };
     static const char *topics_names[3] = { "Off", "Seen", "All (spoilers)" };
@@ -1713,6 +1720,10 @@ dialog_settings_draw(void)
             case SETTING_CLICK_TALK:
                 snprintf(value, sizeof(value), "%s",
                          gui_click_talk ? "On" : "Off");
+                break;
+            case SETTING_HERE_MENU:
+                snprintf(value, sizeof(value), "%s",
+                         gui_here_menu ? "Actions here" : "Off");
                 break;
             case SETTING_TALK_TOPICS:
                 snprintf(value, sizeof(value), "%s",
@@ -1822,6 +1833,10 @@ dialog_settings_key(int key)
             case SETTING_CLICK_TALK:
                 gui_click_talk = !gui_click_talk;
                 lotr_setting_set("click_talk", gui_click_talk ? "on" : "off");
+                break;
+            case SETTING_HERE_MENU:
+                gui_here_menu = !gui_here_menu;
+                lotr_setting_set("here_menu", gui_here_menu ? "on" : "off");
                 break;
             case SETTING_HOVER_NAMES:
                 gui_hover_names = !gui_hover_names;
@@ -3877,6 +3892,240 @@ dialog_leader_show(void)
 
 
 /*
+  cast spell index of character outside combat (MAGIC: the character has
+  more than 5 life): what choosing it in the MAGIC list does
+*/
+
+static void
+gui_cast_spell(Character *character, int index)
+{
+    int spell_code = character->spells[index];
+    int i;
+
+    if (object_name(spell_code)[0] != '!')
+        character->life -= lotr_rnd(4);
+
+    if (spot_has_action(game_get_actual_spot(), SPOT_ACTION_MAGIC,
+                        spell_code, 0xff)) {
+        if (object_name(spell_code)[0] == '!') {
+            for (i = index; i + 1 < character->spells_num; ++i)
+                character->spells[i] = character->spells[i + 1];
+            character->spells_num--;
+        }
+        music_spell_performed();
+        spot_action(game_get_actual_spot(), SPOT_ACTION_MAGIC, spell_code,
+                    0xff);
+    } else {
+        quit_menu();
+        if (spell_code == SPELL_ILLUMINATE) {
+            music_spell_performed();
+            map_set_light(2);
+            return;
+        }
+        music_spell_failed();
+    }
+}
+
+
+
+/*
+  HERE (mouse, setting here_menu): a click on the leader while the spot's
+  script waits for an action lists the ones the party can do now (a
+  skill one of them has, an item one of them carries, a spell one of
+  them can cast) plus Get / Buy when there is something to take; each
+  does exactly what choosing it in SKILL, USE, MAGIC or GET does
+*/
+
+#define HERE_SKILL 0
+#define HERE_USE   1
+#define HERE_CAST  2
+#define HERE_GET   3
+#define HERE_MAX   10
+
+static int here_num;
+static int here_kind[HERE_MAX];
+static int here_what[HERE_MAX];         /* skill, item or spell */
+static int here_who[HERE_MAX];          /* character id */
+static int here_index[HERE_MAX];        /* spell's index in their list */
+static char here_names[HERE_MAX][24];
+
+/* party member who has object what as a skill / item / castable spell;
+   *index gets its index in that list; NULL if none */
+static Character *
+gui_here_who(int kind, int what, int *index)
+{
+    int codes[10];
+    int i, j, n;
+    Character *c;
+
+    n = game_get_party(codes);
+    for (i = 0; i < n; ++i) {
+        c = character_get(codes[i]);
+        if (kind == HERE_SKILL) {
+            for (j = 0; j < c->skills_num; ++j)
+                if (c->skills[j] == what)
+                    break;
+            if (j < c->skills_num) {
+                *index = j;
+                return c;
+            }
+        } else if (kind == HERE_USE) {
+            for (j = 0; j < c->items_num; ++j)
+                if (c->items[j] == what)
+                    break;
+            if (j < c->items_num) {
+                *index = j;
+                return c;
+            }
+        } else {
+            if (c->life <= 5)
+                continue;       /* MAGIC does nothing then */
+            for (j = 0; j < c->spells_num; ++j)
+                if (c->spells[j] == what)
+                    break;
+            if (j < c->spells_num) {
+                *index = j;
+                return c;
+            }
+        }
+    }
+    return NULL;
+}
+
+/* fill the HERE rows; their number */
+static int
+gui_here_rows(void)
+{
+    static const char *verbs[3] = { "", "Use ", "Cast " };
+    CommandSpot *spot;
+    Character *c;
+    Uint8 *objects;
+    int types[HERE_MAX], whats[HERE_MAX];
+    int i, j, n, kind, index, to_buy;
+    const char *name;
+
+    here_num = 0;
+    if (!gui_here_menu || combat_get_mode()
+        || (spot = game_get_actual_spot()) == NULL)
+        return 0;
+
+    n = spot_waiting_actions(spot, types, whats, HERE_MAX);
+    for (i = 0; i < n && here_num < HERE_MAX - 1; ++i) {
+        if (whats[i] == 0xff)
+            continue;           /* "anything": nothing to list */
+        switch (types[i]) {
+            case SPOT_ACTION_SKILL:
+                kind = HERE_SKILL;
+                break;
+            case SPOT_ACTION_OBJECT:
+                kind = HERE_USE;
+                break;
+            case SPOT_ACTION_MAGIC:
+                kind = HERE_CAST;
+                break;
+            default:
+                continue;       /* moving, talking, trading, ...: as ever */
+        }
+        for (j = 0; j < here_num; ++j)
+            if (here_kind[j] == kind && here_what[j] == whats[i])
+                break;
+        if (j < here_num || (c = gui_here_who(kind, whats[i], &index)) == NULL)
+            continue;
+        here_kind[here_num] = kind;
+        here_what[here_num] = whats[i];
+        here_who[here_num] = c->id;
+        here_index[here_num] = index;
+        name = object_name(whats[i]);
+        if (kind == HERE_CAST && name[0] == '!')
+            ++name;             /* "!Elbereth": the one-use mark */
+        snprintf(here_names[here_num], sizeof(here_names[0]), "%s%s",
+                 verbs[kind], name);
+        if (kind == HERE_SKILL)
+            here_names[here_num][0] =
+                toupper((unsigned char)here_names[here_num][0]);
+        ++here_num;
+    }
+
+    objects = spot_get_objects(spot, &to_buy);
+    if (objects != NULL && objects[0] != 0xff) {
+        here_kind[here_num] = HERE_GET;
+        here_what[here_num] = 0;
+        here_who[here_num] = game_get_leader()->id;
+        here_index[here_num] = 0;
+        snprintf(here_names[here_num], sizeof(here_names[0]), "%s",
+                 to_buy ? "Buy" : "Get");
+        ++here_num;
+    }
+    return here_num;
+}
+
+/* would a click on the leader open HERE */
+static int
+gui_here_available(void)
+{
+    return gui_here_rows() > 0;
+}
+
+/* the leader clicked: show HERE; 0 if there is nothing to do */
+static int
+gui_here_show(void)
+{
+    int i;
+
+    if (gui_here_rows() == 0)
+        return 0;
+
+    game_walk_cancel();
+    main_menu_show();
+    dialog_mode = DIALOG_HERE;
+
+    dialog_list_num = here_num;
+    for (i = 0; i < here_num; ++i) {
+        dialog_list_codes[i] = i;
+        dialog_list_names[i] = here_names[i];
+    }
+
+    dialog_list_name = "HERE";
+    dialog_list_offset = 0;
+
+    dialog_list_draw(FALSE);
+    return 1;
+}
+
+/* row i of HERE chosen */
+static void
+gui_here_do(int i)
+{
+    Character *c = character_get(here_who[i]);
+
+    switch (here_kind[i]) {
+        case HERE_SKILL:
+            /* what DIALOG_SKILL does */
+            map_set_climb_mode(here_what[i] == 0x48);
+            spot_action(game_get_actual_spot(), SPOT_ACTION_SKILL,
+                        here_what[i], 0xff);
+            quit_menu();
+            break;
+        case HERE_USE:
+            /* what DIALOG_USE does when the spot takes the item */
+            if (!spot_action(game_get_actual_spot(), SPOT_ACTION_OBJECT,
+                             here_what[i], 0xff))
+                quit_menu();
+            break;
+        case HERE_CAST:
+            gui_cast_spell(c, here_index[i]);
+            break;
+        case HERE_GET:
+            choosed_character = c;
+            dialog_get_show();
+            break;
+    }
+}
+
+
+
+
+/*
   parse list keyboard input
 */
 
@@ -3980,6 +4229,7 @@ dialog_list_key(int key)
                 break;
 
             case DIALOG_TALK_CHOICE:
+            case DIALOG_HERE:
                 quit_menu();
                 break;
 
@@ -4034,35 +4284,15 @@ dialog_list_key(int key)
         case DIALOG_MAGIC:
             if (choosed_character->life <= 5)
                 break;
+            if (!combat_get_mode()) {
+                gui_cast_spell(choosed_character, code);
+                return;
+            } /* combat_get_mode */
             if (dialog_list_names[code][0] != '!')
                 choosed_character->life -= lotr_rnd(4);
 
             spell_code = choosed_character->spells[code];
-            if (!combat_get_mode()) {
-                if (spot_has_action(game_get_actual_spot(), SPOT_ACTION_MAGIC,
-                                    spell_code, 0xff)) {
-                    if (dialog_list_names[code][0] == '!') {
-                        for (i = code; i + 1 < choosed_character->spells_num;
-                             ++i)
-                            choosed_character->spells[i] =
-                                choosed_character->spells[i + 1];
-                        choosed_character->spells_num--;
-                    }
-                    music_spell_performed();
-                    spot_action(game_get_actual_spot(), SPOT_ACTION_MAGIC,
-                                spell_code, 0xff);
-                } else {
-                    quit_menu();
-                    if (spell_code == SPELL_ILLUMINATE) {
-                        music_spell_performed();
-                        map_set_light(2);
-                        return;
-                    }
-                    music_spell_failed();
-                }
-                return;
-            } /* combat_get_mode */
-            else {
+            {
                 if (spell_code == SPELL_ILLUMINATE) {
                     music_spell_performed();
                     map_set_light(2);
@@ -4185,6 +4415,10 @@ dialog_list_key(int key)
                 dialog_dismiss_show();
             if (code == 3)
                 dialog_talk_who_show();
+            break;
+
+        case DIALOG_HERE:
+            gui_here_do(code);
             break;
 
         case DIALOG_TALK_CHOICE:
@@ -4375,10 +4609,14 @@ gui_mouse_key(void)
                 if (hit < 0) {
                     int slot = -1, box[4];
                     int id;
+                    int who = map_character_hover(x, y, box);
 
+                    /* the leader: what can be done here (HERE) */
+                    if (who >= 0 && character_get(who) == game_get_leader()
+                        && gui_here_show())
+                        return 0;
                     /* a party member (not the leader): Make leader */
-                    if (gui_click_talk
-                        && gui_party_choice(map_character_hover(x, y, box)))
+                    if (gui_click_talk && gui_party_choice(who))
                         return 0;
                     id = gui_click_talk
                         ? map_character_slot_at(x, y, &slot) : -1;
@@ -4465,8 +4703,11 @@ gui_hover_begin(int map_shown)
 
     character = character_get(id);
     ink = game_in_party(character) ? HOVER_PARTY : HOVER_OTHER;
-    lotr_mouse_pointer(gui_click_talk && character != game_get_leader()
-                       ? LOTR_POINTER_HAND : LOTR_POINTER_ARROW);
+    lotr_mouse_pointer(character != game_get_leader()
+                       ? (gui_click_talk ? LOTR_POINTER_HAND
+                          : LOTR_POINTER_ARROW)
+                       : gui_here_available() ? LOTR_POINTER_HAND
+                       : LOTR_POINTER_ARROW);
 
     /* the name, without trailing blanks */
     len = 0;
@@ -4798,6 +5039,7 @@ gui_frame(void)
             case DIALOG_TALK_MAIN:
             case DIALOG_TALK_WHO:
             case DIALOG_TALK_CHOICE:
+            case DIALOG_HERE:
             case DIALOG_RECRUIT:
             case DIALOG_DISMISS:
             case DIALOG_LEADER:
