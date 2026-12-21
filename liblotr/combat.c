@@ -1003,6 +1003,14 @@ combat_frame()
 }
 
 
+void
+combat_center_view(void)
+{
+    map_set_fight_center((combat_x + COMBAT_C_X) * 8,
+                         (combat_y + COMBAT_C_Y) * 8);
+}
+
+
 /*
   the fight screen's questions
 */

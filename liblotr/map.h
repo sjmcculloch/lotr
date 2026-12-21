@@ -265,6 +265,9 @@ extern void map_set_normal(void);
 extern int map_is_dark(void);
 
 /* get map center */
+/* the map pixel the view of a fight is centred on */
+extern void map_set_fight_center(int x, int y);
+
 extern void map_get_center(int *x, int *y);
 
 #ifdef EXTENDED

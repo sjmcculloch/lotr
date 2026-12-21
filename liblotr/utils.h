@@ -61,6 +61,9 @@ extern int lotr_setting_get(const char *key, char *value, int size);
 /* store a setting in settings.txt, return 1 on success */
 extern int lotr_setting_set(const char *key, const char *value);
 
+/* on: lotr_setting_set() leaves the file alone (a look only shown) */
+extern void lotr_setting_hold(int on);
+
 /* adds suffix to a filename */
 extern char *lotr_add_suffix(const char *name, const char *suffix);
 

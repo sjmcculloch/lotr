@@ -223,6 +223,16 @@ at a data folder.
   the log and pause ~9 ticks instead of waiting for a key. Off is pixel
   identical to before (harness, HD on and off), except that closing Help
   no longer ends the turn.
+- **Flip the look (F7):** `gui_look_frame()` (gui.c, start of
+  `game_next_frame()`) swaps the shown look with the other (`Look`: hd,
+  display, aspect, widescreen, menu_bar, fight_screen, hover_names, cursor,
+  talk_topics; `look_1990`, or `look_new` if the player's own is already
+  original). The backend only counts presses (`lotr_look_pressed()`); it
+  happens in DIALOG_NONE, MAIN_MENU and DIALOG_SETTINGS, otherwise when the
+  dialog closes; in a fight too (`combat_center_view()`; the fight's area
+  is fixed cells, not the window). Only the player's own look is written
+  (`lotr_setting_hold()`). A new visual setting belongs in `Look`. Flipped
+  to 1990 = started in it, pixel for pixel (harness: map, menu, fight).
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus

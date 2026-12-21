@@ -50,6 +50,9 @@ extern int combat_get_mode();
 /* whose turn it is; NULL outside a fight */
 extern Character *combat_get_active(void);
 
+/* the view changed its size: look at the middle of the fight again */
+extern void combat_center_view(void);
+
 /* everyone in the fight in the order they act: whose turn it is, then
    by what is left of their turn, then those done, then the knocked out;
    returns how many */

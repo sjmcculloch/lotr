@@ -5621,6 +5621,110 @@ gui_hover_end(void)
 
 
 
+/*
+  F7: the whole look at once, between the player's own (as in
+  settings.txt) and the other one: the 1990 look, or, if theirs is that
+  already, everything new. Only the player's own is ever written to
+  settings.txt, so the game always starts with it.
+*/
+
+typedef struct
+{
+    int hd, filter, aspect_43, widescreen;
+    int party_bar, fight_screen, hover_names, cursor_game, topics;
+} Look;
+
+static const Look look_1990 =
+    { 0, LOTR_DISPLAY_SHARP, 1, 0, 0, 0, 0, 0, TALK_TOPICS_OFF };
+static const Look look_new =
+    { 1, LOTR_DISPLAY_SHARP, 1, 1, 1, 1, 1, 1, TALK_TOPICS_SEEN };
+
+static Look look_other;         /* the one not shown */
+static int look_flipped = 0;    /* the other one is shown */
+static int look_known = 0;      /* look_other is set */
+static int look_wanted = 0;     /* F7 waits for a dialog to close */
+
+static void
+look_get(Look *l)
+{
+    l->hd = lotr_hd();
+    l->filter = lotr_display_filter();
+    l->aspect_43 = lotr_aspect_43();
+    l->widescreen = lotr_widescreen();
+    l->party_bar = gui_party_bar;
+    l->fight_screen = fight_ui_enabled;
+    l->hover_names = gui_hover_names;
+    l->cursor_game = lotr_cursor_game();
+    l->topics = gui_talk_topics;
+}
+
+
+static void
+look_set(const Look *l)
+{
+    lotr_show_hd(l->hd);
+    lotr_display_filter_set(l->filter);
+    lotr_setting_set("display", lotr_display_filter_name());
+    lotr_set_aspect_43(l->aspect_43);
+    lotr_set_widescreen(l->widescreen);
+    gui_party_bar = l->party_bar;
+    lotr_setting_set("menu_bar", gui_party_bar ? "party" : "original");
+    fight_ui_enabled = l->fight_screen;
+    lotr_setting_set("fight_screen", fight_ui_enabled ? "new" : "original");
+    gui_hover_names = l->hover_names;
+    lotr_setting_set("hover_names", gui_hover_names ? "on" : "off");
+    lotr_set_cursor_game(l->cursor_game);
+    gui_talk_topics = l->topics;
+    lotr_setting_set("talk_topics",
+                     gui_talk_topics == TALK_TOPICS_ALL ? "all"
+                     : gui_talk_topics == TALK_TOPICS_SEEN ? "seen" : "off");
+}
+
+
+void
+gui_look_frame(void)
+{
+    Look now;
+
+    if (lotr_look_pressed())
+        look_wanted = !look_wanted;
+    /* other dialogs can't be drawn anew: once they are closed */
+    if (!look_wanted || game_get_leader() == NULL
+        || (dialog_mode != DIALOG_NONE && dialog_mode != MAIN_MENU
+            && dialog_mode != DIALOG_SETTINGS))
+        return;
+    look_wanted = 0;
+
+    look_get(&now);
+    if (!look_known) {
+        look_other = !now.hd && !now.party_bar && !now.fight_screen
+            ? look_new : look_1990;
+        look_known = 1;
+    }
+    fight_ui_back();            /* an open scroll, an aimed spell */
+
+    look_flipped = !look_flipped;
+    lotr_setting_hold(look_flipped);
+    look_set(&look_other);
+    lotr_setting_hold(0);
+    look_other = now;
+
+    party_bar_flush();
+    graphics_apply_screen_mode();
+    if (combat_get_mode())
+        combat_center_view();
+    if (dialog_mode == DIALOG_SETTINGS)
+        dialog_settings_show();
+    else if (dialog_mode == MAIN_MENU)
+        main_menu_show();
+    else {
+        gui_clear();
+        game_draw_map();
+    }
+    fprintf(stderr, "lotr: look: %s\n", look_flipped ? "other" : "own");
+}
+
+
 #ifndef DEMO
 /*
   F5: save to the quicksave slot

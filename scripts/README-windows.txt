@@ -251,6 +251,17 @@ F10, F11 and the Options menu's M (music) key. The music volume set
 here overrides the "volume" line in cd\music\music.txt. Delete
 settings.txt to go back to defaults.
 
+FLIPPING THE LOOK
+-----------------
+F7 switches the whole look at once between the game of 1990 (HD off,
+narrow 4:3 picture, original menu bar and fight screen, no names on
+hover, your system's mouse pointer, no talk topics) and your own
+settings, on the map, in the menu, in the settings and in the middle of
+a fight. With another scroll open it happens when that closes. If your
+own settings are the original look, F7 shows everything new instead.
+The other look is only shown, not kept: the game always starts with
+yours. The rules of the game are the same in both.
+
 DISPLAY
 -------
 F10 cycles the look of the game: sharp pixels (the original look),
@@ -369,6 +380,7 @@ CONTROLS
   J  journal      Tab  map of the explored area
   Esc             cancel / options
   F5 / F9         quicksave / quickload
+  F7              flip between the 1990 look and yours
   F8              HD map on/off
   F10             display: sharp pixels / smooth (hqx) / CRT scanlines
   Alt+Enter, F11  toggle fullscreen

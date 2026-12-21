@@ -1790,6 +1790,7 @@ game_next_frame(void)
     int map_shown = 0;
 
     between_ok = 0;
+    gui_look_frame();
     if (combat_get_mode())
         game_talk_cancel();
 

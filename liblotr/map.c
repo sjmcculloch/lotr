@@ -2319,6 +2319,16 @@ map_is_dark(void)
 */
 
 void
+map_set_fight_center(int x, int y)
+{
+    gui_set_map_area(&map_width, &map_height);
+    map_display_center(&x, &y);
+    map_last_x = x;
+    map_last_y = y;
+}
+
+
+void
 map_get_center(int *x, int *y)
 {
     *x = map_last_x;

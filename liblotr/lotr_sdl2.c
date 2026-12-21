@@ -66,6 +66,7 @@ static Uint32 *filter_pixels = NULL;
 /* HD presentation (F8), see hd.c; drawn into this texture when the
    picture is not shown at a whole scale with square pixels */
 static int hd_on = 0;
+static int look_pressed = 0;            /* lotr_look_pressed() */
 static int hd_between = 0;      /* lotr_show_screen_between() */
 static SDL_Texture *hd_texture = NULL;
 static int hd_texture_w, hd_texture_h;
@@ -454,6 +455,13 @@ lotr_poll_events(void)
                 if (event.key.keysym.sym == SDLK_F8) {
                     if (!event.key.repeat)
                         lotr_set_hd(!hd_on);
+                    break;
+                }
+
+                /* F7 flips the look: the game does it when it can */
+                if (event.key.keysym.sym == SDLK_F7) {
+                    if (!event.key.repeat)
+                        look_pressed = !look_pressed;
                     break;
                 }
 
@@ -1151,6 +1159,27 @@ int
 lotr_hd(void)
 {
     return hd_on;
+}
+
+
+/* on or off without reading the pack again */
+void
+lotr_show_hd(int on)
+{
+    hd_on = on != 0;
+    lotr_update_title();
+    lotr_setting_set("hd", hd_on ? "on" : "off");
+}
+
+
+/* F7 pressed (an odd number of times) since the last call that took it */
+int
+lotr_look_pressed(void)
+{
+    int pressed = look_pressed;
+
+    look_pressed = 0;
+    return pressed;
 }
 
 

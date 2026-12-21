@@ -541,6 +541,15 @@ lotr_setting_get(const char *key, char *value, int size)
 }
 
 
+static int settings_held = 0;
+
+void
+lotr_setting_hold(int on)
+{
+    settings_held = on;
+}
+
+
 /*
   store setting key, keeping every other line of the file as it was
   return 1 on success
@@ -554,6 +563,9 @@ lotr_setting_set(const char *key, const char *value)
     char copy[256];
     FILE *in, *out;
     int done = 0;
+
+    if (settings_held)
+        return 1;
 
     snprintf(tmp, sizeof(tmp), "%s.tmp", lotr_settings_path());
     out = fopen(tmp, "w");

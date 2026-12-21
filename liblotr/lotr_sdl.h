@@ -176,6 +176,8 @@ extern void lotr_system_set_screen_size(int w, int h);
    remembered in settings.txt */
 extern int lotr_hd(void);
 extern void lotr_set_hd(int on);
+extern void lotr_show_hd(int on);       /* keeps the pack as it was read */
+extern int lotr_look_pressed(void);     /* F7: flip the look */
 
 /* HD live 3D characters (hd/models/<character>.glb) on or off; on by
    default, remembered in settings.txt (hd_models) */

@@ -46,6 +46,9 @@ stand and where the things that are not in the repo live.
   script in `hd-source/3d/wolf/` (four legs; needs the exe from the same
   day for the pounce). Other enemies
   are still sprites; ask Scott before spending.
+- F7 flips the whole look (1990 / the player's own), added 2026-12-22 for a
+  video Scott wants later that switches between old and new UI; not yet
+  tried on Windows.
 - Mouse UI (Scott's list of UI requests, 2026-12-21), engine side done:
   - click a party member (not the leader): "Make leader" (`ca0b192`);
     no Talk row, the original never lets you talk to your own party;
