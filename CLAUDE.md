@@ -129,9 +129,19 @@ at a data folder.
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus
   loss / view change from Pixel shape or Widescreen);
-  `lotr_mouse_pointer(LOTR_POINTER_ARROW|HAND)` sets SDL's system
-  cursor (no-op if it can't be made, the arrow falls back to SDL's
-  default; freed at close). `game_next_frame()` brackets its
+  `lotr_mouse_pointer(LOTR_POINTER_ARROW|HAND)` sets the pointer: the
+  game's own (setting `cursor` = game|system, default game, settings
+  row "Mouse pointer"; `lotr_cursor_game()`) are an arrow and a pointing
+  hand drawn as 14x17 pixel art in `lotr_sdl2.c` (`cursor_art`, menu
+  gold 240,160,0, browns, near-black outline; nothing copied from the
+  game), made with `SDL_CreateColorCursor` at the window's whole-number
+  scale (min of window w / fb_w and h / view height, 1..8; nearest), so
+  hardware pointers, never in the frame, saves, HD mask or screenshots;
+  hot spots arrow tip, finger tip. Rebuilt when the scale changes
+  (checked on each call, on SIZE_CHANGED and in `lotr_apply_view()`).
+  If SDL can't make them it logs "lotr: game pointer: ..." once and uses
+  the system's: SDL's system cursor (no-op if it can't be made, the
+  arrow falls back to SDL's default); all freed at close. `game_next_frame()` brackets its
   `graphics_update_screen()` with `gui_hover_begin(map_shown)` /
   `gui_hover_end()`: with no dialog, no combat, no spot running and the
   map just drawn, the name from `map_character_hover()` (like
@@ -384,9 +394,10 @@ at a data folder.
   Windows, `~/.lotr` elsewhere. Keys: `display`, `fullscreen` (F11 too),
   `music` (on/off, also Options M), `music_volume` (overrides music.txt),
   `effects_volume`, `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
-  `hover_names` (on|off), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
+  `hover_names` (on|off), `cursor` (game|system), `hd`, `hd_models` (on|off),
+  `aspect`, `widescreen`.
   Each is read where it is applied: `lotr_system_init()`
-  (display, fullscreen, hd_models), `sound_init()` (effects), cdmusic `init()` (music),
+  (display, fullscreen, hd_models, cursor), `sound_init()` (effects), cdmusic `init()` (music),
   `gui_init()` (click_talk, here_menu, talk_topics, hover_names).
   The menu font has no `#`; check glyphs before using new symbols.
 - **Music:** the CD editions used CD audio. `cdmusic.c` plays ripped

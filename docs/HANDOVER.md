@@ -27,7 +27,11 @@ stand and where the things that are not in the repo live.
     fight or a teleport on entry, so doors, exits and ambushes keep the
     arrow; needs "Click leader" and "Click to talk". The click and the
     pointer now test the ground only (`map_terrain_free()`), so a click
-    at someone's feet is not taken for an object.
+    at someone's feet is not taken for an object;
+  - the game's own mouse pointers: a gold arrow and pointing hand drawn
+    as pixel art in `lotr_sdl2.c`, hardware colour cursors at the
+    window's whole-number scale; setting `cursor` (game|system), row
+    "Mouse pointer"; falls back to the system's if SDL can't make them.
   Objects are not tiles in Vol. I: they are spot rectangles whose script
   shows the text on entry and may wait at an ACTION; there are no levers
   or switches in Vol. I's scripts. Details in `CLAUDE.md` (Mouse).
@@ -60,7 +64,10 @@ has been played on the real machine:
 - CRT filter and 32:9 with props;
 - the mouse UI above (Make leader, walking into doors/signs/chests, the
   HERE menu, the hand pointer over the leader and over objects; only the
-  library shelf has been played). Harness-checked on the
+  library shelf has been played; the game's pointers were checked only
+  as composed images over screenshots and by creating them headless,
+  never on Windows: their size on Scott's 5120x1440 screen (scale up to
+  8, 112x136 px at most), the hot spots, and the fallback path). Harness-checked on the
   game data only: Bag End's door (open, locked, the key via HERE) and
   Bilbo's chest (Picklock, then Get), Bag End's library shelf (spot
   0x7d: Read, paragraph 117, Gandalf's letter). No sign was tried. The

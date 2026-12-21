@@ -64,6 +64,9 @@ MOUSE
                            or a sign, shelf or chest a click would use
 The keyboard works as before. A key, or a dialog opening, stops a walk.
 The pointer hides after a few seconds without moving.
+The pointer is the game's own, a gold arrow and pointing hand drawn in
+the menu's colours and sized with the window; "Mouse pointer" in the
+settings switches to the normal Windows pointers (System).
 Names show on the map only, for your party too (gold for others, pale
 for your own), not in menus or fights; a key hides them until the mouse
 moves again. "Names on hover" in the settings turns them off.
@@ -149,7 +152,7 @@ Options (O), then C (Configure) opens the settings: music on/off, music
 volume, effects volume, display filter, fullscreen, pixel shape,
 widescreen, HD map, HD 3D figures, HD props, Click to talk, Click
 leader, Talk
-topics (see TALKING) and Names on hover (see MOUSE).
+topics (see TALKING), Names on hover and Mouse pointer (see MOUSE).
   Pixel shape  "4:3 (original)" shows each pixel 1.2 times taller than
                wide, as the game looked on a 1990 monitor; "Square" is
                the shape this build used before.
