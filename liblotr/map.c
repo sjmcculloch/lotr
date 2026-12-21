@@ -1353,9 +1353,11 @@ map_display(int x, int y)
 
     gui_set_full_window();
 
-    if (combat_get_mode() && screen_width > SCREEN_WIDTH) {
+    if ((combat_get_mode() && screen_width > SCREEN_WIDTH)
+        || gui_party_bar_shown()) {
         /* Must redraw menu for large screens because
-           it overlaps with the map */
+           it overlaps with the map; the party bar is always there, and
+           its life numbers change as the party walks */
         main_menu_draw();
     }
 }

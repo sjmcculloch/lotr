@@ -62,6 +62,9 @@
 #define DIALOG_DISCARD_CONFIRM 126
 #define DIALOG_SKILL           127
 #define DIALOG_MAGIC           128
+#define DIALOG_SHEET           130  /* party bar: a member's items */
+#define DIALOG_SHEET_ITEM      131  /* one item: Equip/Use, Give, Drop */
+#define DIALOG_SHEET_GIVE      132  /* to whom */
 
 /* if in combat mode, some options are disabled */
 #define DISABLE_IN_COMBAT  200
@@ -121,6 +124,10 @@ extern void quit_menu();
 
 /* draw main menu */
 extern void main_menu_draw();
+
+/* the party bar is on screen (setting menu_bar = party): map_display()
+   draws it again with every map */
+extern int gui_party_bar_shown(void);
 
 /* shows a message */
 extern void gui_message(const char *text, int small_window);

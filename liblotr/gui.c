@@ -37,6 +37,7 @@
 #include "lotr_sdl.h"
 #include "map.h"
 #include "object.h"
+#include "partybar.h"
 #include "shape.h"
 #include "sound.h"
 #include "timing.h"
@@ -103,6 +104,11 @@ int gui_talk_topics = TALK_TOPICS_OFF;
    pointer over someone a click would talk to (setting hover_names =
    on|off) */
 int gui_hover_names = 1;
+
+/* the bottom bar: the original (0) or the party bar (1): a face per
+   member, life under each, action words (setting menu_bar =
+   original|party) */
+int gui_party_bar = 0;
 
 /* Show cart10 after DIALOG_DIED */
 static int dialog_died_show_cartoon = FALSE;
@@ -179,6 +185,8 @@ gui_init(void)
             gui_here_menu = strcmp(v, "off") != 0;
         if (lotr_setting_get("hover_names", v, sizeof(v)))
             gui_hover_names = strcmp(v, "off") != 0;
+        if (lotr_setting_get("menu_bar", v, sizeof(v)))
+            gui_party_bar = !strcmp(v, "party");
         if (lotr_setting_get("talk_topics", v, sizeof(v)))
             gui_talk_topics = !strcmp(v, "all") ? TALK_TOPICS_ALL
                 : !strcmp(v, "seen") ? TALK_TOPICS_SEEN : TALK_TOPICS_OFF;
@@ -227,6 +235,8 @@ gui_init(void)
                 pixmap_subpixmap(gui_components[GUI_FONT], i * 8, j * 8,
                                  i * 8 + 7, j * 8 + 7);
 
+
+    party_bar_init(gui_components[GUI_MENU], gui_font);
 
     gui_life_bar = pixmap_new(10, 100);
 
@@ -286,6 +296,8 @@ gui_close(void)
 {
     int i;
 
+    party_bar_close();
+
     for (i = 0; i < GUI_COMP_NUM; ++i)
         if (gui_components[i])
             pixmap_free(gui_components[i]);
@@ -315,6 +327,8 @@ void
 gui_set_palette(void)
 {
     graphics_set_palette(gui_palette, 0x40, 0x20);
+    if (gui_party_bar)
+        party_bar_set_palette();
 }
 
 
@@ -351,6 +365,10 @@ static void gui_clickmap_add(int x, int y, int w, int h, int key);
 #define GUI_MOUSE_KEY_ROW 0x20000
 /* right click where it means "back" but no key does (question topics) */
 #define GUI_MOUSE_KEY_BACK 0x20100
+/* party bar: a face (+ member), a right click on one, a word (+ word) */
+#define GUI_MOUSE_KEY_FACE  0x20200
+#define GUI_MOUSE_KEY_SHEET 0x20300
+#define GUI_MOUSE_KEY_WORD  0x20400
 
 /* registers line `line` of the last scroll drawn as a whole */
 static void
@@ -588,6 +606,15 @@ draw_scroll(int x, int y, int width, int height, const char *text[])
         width = -width;
         x = screen_width - 8 - size * (2 + width);
         y = screen_height - size * (2 + height);
+        /* the party bar's faces stay clickable: above it if it fits */
+        if (gui_party_bar_shown()) {
+            PartyBarRect bar;
+            int h = size * (2 + height);
+            party_bar_area(&bar);
+            if (x < bar.x + bar.w && x + size * (2 + width) > bar.x
+                && bar.y - h >= SCROLL_ELEMENT_SIZE)
+                y = bar.y - h;
+        }
     }
 
     /* first draw an empty scroll */
@@ -645,7 +672,7 @@ gui_set_map_area(int *width, int *height)
 {
 
 
-    if (dialog_mode < MAIN_MENU
+    if ((dialog_mode < MAIN_MENU && !gui_party_bar_shown())
         || screen_width > 320 /* Draw whole map for large screens */ ) {
 
 #if PIXEL_PRECISE
@@ -709,10 +736,98 @@ gui_set_full_window(void)
 
 #define MAX_LIFE_BAR 55
 
+/*
+  the party bar (setting menu_bar = party): faces of the party with life
+  under each, the leader framed gold, and a strip of action words. A click
+  on a face makes them leader (as SELECT LEADER), a right click opens
+  their sheet (items: Equip/Use, Give, Drop); the words are keys.
+*/
+
+static PartyBarLayout bar_layout;
+static Character *bar_members[PARTY_BAR_MEMBERS];
+static int bar_n = 0;
+static int bar_word_keys[PARTY_BAR_WORDS];
+static int bar_targets = 0;     /* faces the Give dialog offers */
+
+/* Drop / Give confirmations go back to the sheet */
+static int sheet_active = 0;
+static void gui_sheet_show(void);
+
+int
+gui_party_bar_shown(void)
+{
+    return gui_party_bar && game_get_leader() != NULL
+        && dialog_mode != DIALOG_BOOK && dialog_mode != DIALOG_DIED;
+}
+
+static void
+party_bar_show(void)
+{
+    static const char *map_words[] =
+        { "Attack", "Get", "Talk", "Journal", "Map", "Options" };
+    static const int map_keys[] = { 'a', 'g', 't', 'j', KEY_TAB, 'o' };
+    static const char *combat_words[] =
+        { "Attack", "Magic", "Skill", "Use", "End turn" };
+    static const int combat_keys[] = { 'a', 'm', 's', 'u', 'x' };
+    Character *party[LOTR_PARTY_SIZE];
+    PartyBarState state;
+    int i, n, combat = combat_get_mode();
+
+    n = game_get_party_characters(party);
+    if (n > PARTY_BAR_MEMBERS)
+        n = PARTY_BAR_MEMBERS;
+    memset(&state, 0, sizeof(state));
+    for (i = 0; i < n; ++i)
+        state.members[i] = bar_members[i] = party[i];
+    state.n = bar_n = n;
+    state.leader = game_get_leader();
+    state.turn = combat ? choosed_character : NULL;
+    state.targets = dialog_mode == DIALOG_SHEET_GIVE ? bar_targets : 0;
+    state.nwords = combat ? 5 : 6;
+    for (i = 0; i < state.nwords; ++i) {
+        state.words[i] = combat ? combat_words[i] : map_words[i];
+        bar_word_keys[i] = combat ? combat_keys[i] : map_keys[i];
+    }
+
+    gui_set_full_window();
+    party_bar_draw(&state, &bar_layout);
+
+    gui_clickmap_add(bar_layout.bar.x, bar_layout.bar.y, bar_layout.bar.w,
+                     bar_layout.bar.h, 0);
+    for (i = 0; i < state.nwords; ++i)
+        gui_clickmap_add(bar_layout.words[i].x, bar_layout.words[i].y,
+                         bar_layout.words[i].w, bar_layout.words[i].h,
+                         GUI_MOUSE_KEY_WORD + i);
+    for (i = 0; i < n; ++i)
+        gui_clickmap_add(bar_layout.slots[i].x, bar_layout.slots[i].y,
+                         bar_layout.slots[i].w, bar_layout.slots[i].h,
+                         GUI_MOUSE_KEY_FACE + i);
+}
+
+/* the face under x, y (screen pixels), -1 if none */
+static int
+party_bar_face_at(int x, int y)
+{
+    int i;
+
+    for (i = 0; i < bar_n; ++i)
+        if (x >= bar_layout.slots[i].x
+            && x < bar_layout.slots[i].x + bar_layout.slots[i].w
+            && y >= bar_layout.slots[i].y
+            && y < bar_layout.slots[i].y + bar_layout.slots[i].h)
+            return i;
+    return -1;
+}
+
 void
 main_menu_draw(void)
 {
     int life;
+
+    if (gui_party_bar) {
+        party_bar_show();
+        return;
+    }
 
     /* the menu bar is 320 wide: centred on a wider screen */
     gui_menu_x = (screen_width - gui_components[GUI_MENU]->width) / 2;
@@ -795,6 +910,7 @@ quit_menu()
     dialog_mode = DIALOG_NONE;
     choosed_character = NULL;
     talk_direct = 0;
+    sheet_active = 0;
 
     if (combat_get_mode()) {
         main_menu_show();
@@ -960,6 +1076,16 @@ gui_message(const char *text, int small_window)
         while (lines < 7)
             formatted_text[lines++] = "";
         draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, 7, formatted_text);
+    } else if (gui_party_bar_shown()) {
+        /* above the party bar */
+        PartyBarRect bar;
+        party_bar_area(&bar);
+        y = bar.y - SCROLL_ELEMENT_SIZE * (lines + 2);
+        if (y > 128)
+            y = 128;
+        if (y < SCROLL_ELEMENT_SIZE)
+            y = SCROLL_ELEMENT_SIZE;
+        draw_scroll(SCROLL_ELEMENT_SIZE, y, width, lines, formatted_text);
     } else {
         draw_scroll(SCROLL_ELEMENT_SIZE, 128, width, lines, formatted_text);
     }
@@ -1647,6 +1773,7 @@ enum {
     SETTING_TALK_TOPICS,
     SETTING_HOVER_NAMES,
     SETTING_CURSOR,
+    SETTING_MENU_BAR,
     SETTINGS_NUM
 };
 
@@ -1674,7 +1801,7 @@ dialog_settings_draw(void)
         "Music", "Music volume", "Effects volume", "Display", "Fullscreen",
         "Pixel shape", "Widescreen", "HD map", "HD 3D figures",
         "HD props", "Click to talk", "Click leader",
-        "Talk topics", "Names on hover", "Mouse pointer"
+        "Talk topics", "Names on hover", "Mouse pointer", "Menu bar"
     };
     static const char *topics_names[3] = { "Off", "Seen", "All (spoilers)" };
     static const char *display_names[LOTR_DISPLAY_FILTERS] = {
@@ -1737,6 +1864,10 @@ dialog_settings_draw(void)
             case SETTING_CURSOR:
                 snprintf(value, sizeof(value), "%s",
                          lotr_cursor_game() ? "Game" : "System");
+                break;
+            case SETTING_MENU_BAR:
+                snprintf(value, sizeof(value), "%s",
+                         gui_party_bar ? "Party" : "Original");
                 break;
             case SETTING_HD_MODELS:
                 snprintf(value, sizeof(value), "%s",
@@ -1858,6 +1989,14 @@ dialog_settings_key(int key)
                                  : gui_talk_topics == TALK_TOPICS_SEEN
                                  ? "seen" : "off");
                 break;
+            case SETTING_MENU_BAR:
+                /* the map window changes height at 320 */
+                gui_party_bar = !gui_party_bar;
+                lotr_setting_set("menu_bar",
+                                 gui_party_bar ? "party" : "original");
+                party_bar_flush();
+                dialog_settings_show();
+                return;
             case SETTING_ASPECT:
             case SETTING_WIDESCREEN:
                 /* both change the picture's shape; widescreen's width
@@ -1964,8 +2103,11 @@ dialog_map_show(void)
                         gui_nearest_color(0, 0, 0, 0x40, 0xff));
 
     /* the marker uses interface colours, which night does not darken */
-    overview_marker_color = gui_nearest_color(63, 8, 8, 0x40, 0xff);
-    overview_marker_edge = gui_nearest_color(63, 63, 63, 0x40, 0xff);
+    /* (not the party bar's faces' colours) */
+    overview_marker_color = gui_nearest_color(63, 8, 8, 0x40,
+                                              gui_party_bar ? 0xbf : 0xff);
+    overview_marker_edge = gui_nearest_color(63, 63, 63, 0x40,
+                                             gui_party_bar ? 0xbf : 0xff);
     if (leader) {
         /* character coordinates are half map pixels; tiles are 32 */
         overview_marker_x = leader->x * 2 / 32 * OVERVIEW_SIZE
@@ -2611,6 +2753,7 @@ dialog_attack_show(void)
 void
 dialog_skill_show(void)
 {
+    sheet_active = 0;
     int i;
 
     main_menu_show();
@@ -2642,6 +2785,7 @@ dialog_skill_show(void)
 void
 dialog_magic_show(void)
 {
+    sheet_active = 0;
     int i;
 
     main_menu_show();
@@ -2671,6 +2815,7 @@ dialog_magic_show(void)
 void
 dialog_use_main_show(void)
 {
+    sheet_active = 0;
 
     main_menu_show();
     dialog_mode = DIALOG_USE_MAIN;
@@ -2701,6 +2846,7 @@ dialog_use_main_show(void)
 void
 dialog_discard_show(void)
 {
+    sheet_active = 0;
     int i;
 
     main_menu_show();
@@ -2773,10 +2919,17 @@ dialog_discard_confirm_key(int key)
                         dialog_what_discard, 0xff))
             return;
 
-        dialog_discard_show();
+        if (sheet_active)
+            gui_sheet_show();
+        else
+            dialog_discard_show();
     }
-    if (key == 'x' || key == 'n')
-        dialog_discard_show();
+    if (key == 'x' || key == 'n') {
+        if (sheet_active)
+            gui_sheet_show();
+        else
+            dialog_discard_show();
+    }
 }
 
 
@@ -2876,6 +3029,8 @@ dialog_trade_to_show(void)
 
     int i, j;
 
+    sheet_active = 0;
+
     if (choosed_character->items_num == 0) {
         dialog_use_main_show();
         return;
@@ -2935,6 +3090,8 @@ void
 dialog_trade_show(int to_who)
 {
     int i;
+
+    sheet_active = 0;
 
     main_menu_show();
     dialog_mode = DIALOG_TRADE;
@@ -3007,14 +3164,355 @@ dialog_trade_confirm_key(int key)
                         what, dialog_trade_to_who))
             return;
 
-        dialog_trade_show(dialog_trade_to_who);
+        if (sheet_active)
+            gui_sheet_show();
+        else
+            dialog_trade_show(dialog_trade_to_who);
 
     }
-    if (key == 'x' || key == 'n')
-        dialog_trade_show(dialog_trade_to_who);
+    if (key == 'x' || key == 'n') {
+        if (sheet_active)
+            gui_sheet_show();
+        else
+            dialog_trade_show(dialog_trade_to_who);
+    }
 }
 
 
+
+
+
+
+/*
+  party bar: a member's sheet. Their life and strength, their items (as
+  the USE lists mark them), Skill and Magic; an item gives Equip/Use,
+  Give (to a face or a listed name) and Drop, which do what the USE
+  menu's Equip/Use, Trade and Discard do.
+*/
+
+static int sheet_item = -1;
+static int sheet_give_codes[10];
+static int sheet_give_num = 0;
+
+/* "*" weapon, "&" armour, "^" shield, "!" the ring worn: as dialog_list_draw */
+static char
+sheet_item_mark(Character *c, int index)
+{
+    int object = c->items[index];
+
+    if (!c->item_used[index])
+        return ' ';
+    if (object_is_ring(object) && c->ring_mode == 2)
+        return '!';
+    if (object_is_armour(object))
+        return '&';
+    if (object_is_shield(object))
+        return '^';
+    if (object_is_weapon(object))
+        return '*';
+    return ' ';
+}
+
+static void
+gui_sheet_show(void)
+{
+    char lines[13][32];
+    const char *text[13];
+    Character *c;
+    int n = 0, i, len;
+
+    if (choosed_character == NULL)
+        choosed_character = game_get_leader();
+    c = choosed_character;
+    if (c == NULL)
+        return;
+
+    main_menu_show();
+    dialog_mode = DIALOG_SHEET;
+    sheet_active = 1;
+
+    /* "<  Sam Gamgee  >": the arrows go to the next member */
+    snprintf(lines[n], sizeof(lines[0]), combat_get_mode()
+             ? "                    " : "<                  >");
+    len = strlen(c->name);
+    if (len > 18)
+        len = 18;
+    memcpy(lines[n++] + (20 - len) / 2, c->name, len);
+    snprintf(lines[n++], sizeof(lines[0]), "Life:%d/%d Str.:%d", c->life,
+             c->end, c->str);
+    for (i = 0; i < c->items_num && i < 10; ++i)
+        snprintf(lines[n++], sizeof(lines[0]), "%d.%c%s",
+                 i == 9 ? 0 : i + 1, sheet_item_mark(c, i),
+                 object_name(c->items[i]));
+    if (c->items_num == 0)
+        snprintf(lines[n++], sizeof(lines[0]), "   (no items)");
+    snprintf(lines[n++], sizeof(lines[0]), " Skill Magic eXit");
+
+    for (i = 0; i < n; ++i)
+        text[i] = lines[i];
+    draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, n, text);
+}
+
+static void
+gui_sheet_item_show(int index)
+{
+    char lines[7][32];
+    const char *text[7];
+    Character *c = choosed_character;
+    int item, n = 0, i, len;
+    const char *name;
+
+    if (c == NULL || index < 0 || index >= c->items_num)
+        return;
+    item = c->items[index];
+    sheet_item = index;
+
+    main_menu_show();
+    dialog_mode = DIALOG_SHEET_ITEM;
+    sheet_active = 1;
+
+    memset(lines[n], ' ', DEFAULT_SCROLL_WIDTH);
+    lines[n][DEFAULT_SCROLL_WIDTH] = 0;
+    name = object_name(item);
+    len = strlen(name);
+    if (len > DEFAULT_SCROLL_WIDTH)
+        len = DEFAULT_SCROLL_WIDTH;
+    memcpy(lines[n++] + (DEFAULT_SCROLL_WIDTH - len) / 2, name, len);
+    lines[n++][0] = 0;
+    snprintf(lines[n++], sizeof(lines[0]), "1. %s",
+             c->item_used[index] ? "Unequip"
+             : object_food_value(item) > 0 ? "Eat"
+             : object_is_weapon(item) || object_is_armour(item)
+             || object_is_shield(item) || object_is_ring(item)
+             ? "Equip" : "Use");
+    /* the Ring: never dropped, given only by the dead (as Trade) */
+    if (!object_is_ring(item) || c->life <= 0)
+        snprintf(lines[n++], sizeof(lines[0]), "2. Give");
+    if (!object_is_ring(item))
+        snprintf(lines[n++], sizeof(lines[0]), "3. Drop");
+    lines[n++][0] = 0;
+    snprintf(lines[n++], sizeof(lines[0]), "       eXit");
+
+    for (i = 0; i < n; ++i)
+        text[i] = lines[i];
+    draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, n, text);
+}
+
+static void
+gui_sheet_give_show(void)
+{
+    char lines[12][32];
+    const char *text[12];
+    Character *c = choosed_character;
+    int i, j, n = 0;
+
+    if (c == NULL || sheet_item < 0 || sheet_item >= c->items_num)
+        return;
+
+    /* who could take it: as TRADE TO? */
+    if (c->life > 0)
+        sheet_give_num = map_npc_stay_near(c, sheet_give_codes, 1);
+    else {
+        sheet_give_num = game_get_party(sheet_give_codes);
+        for (i = 0, j = 0; i < sheet_give_num; ++i)
+            if (character_get(sheet_give_codes[i])->life > 0)
+                sheet_give_codes[j++] = sheet_give_codes[i];
+        sheet_give_num = j;
+    }
+    if (sheet_give_num <= 0) {
+        gui_sheet_item_show(sheet_item);
+        return;
+    }
+    if (sheet_give_num > 10)
+        sheet_give_num = 10;
+
+    bar_targets = 0;
+    for (i = 0; i < bar_n; ++i)
+        for (j = 0; j < sheet_give_num; ++j)
+            if (bar_members[i]->id == sheet_give_codes[j])
+                bar_targets |= 1 << i;
+
+    main_menu_show();
+    dialog_mode = DIALOG_SHEET_GIVE;
+    sheet_active = 1;
+    main_menu_draw();           /* the faces that can take it, lit */
+
+    snprintf(lines[n++], sizeof(lines[0]), "GIVE %s",
+             object_name(c->items[sheet_item]));
+    for (i = 0; i < sheet_give_num; ++i)
+        snprintf(lines[n++], sizeof(lines[0]), "%d. %s",
+                 i == 9 ? 0 : i + 1, character_get(sheet_give_codes[i])->name);
+    snprintf(lines[n++], sizeof(lines[0]), "       eXit");
+
+    for (i = 0; i < n; ++i)
+        text[i] = lines[i];
+    draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, n, text);
+}
+
+/* what DIALOG_TRADE does with the item, then back to the sheet */
+static void
+gui_sheet_give_to(int id)
+{
+    Character *c = choosed_character, *to;
+    int item;
+
+    if (c == NULL || sheet_item < 0 || sheet_item >= c->items_num
+        || !character_exists(id))
+        return;
+    to = character_get(id);
+    item = c->items[sheet_item];
+
+    if (game_in_party(to)) {
+        if (object_is_ring(item) && c->life > 0) {
+            gui_sheet_show();
+            return;
+        }
+        if (character_add_item(to, item)) {
+            character_discard_item(c, sheet_item);
+            if (item == OBJECT_TORCH)
+                game_check_light();
+        }
+        if (object_is_ring(item)) {
+            to->ring_mode = 1;
+            c->ring_mode = 0;
+        }
+        gui_sheet_show();
+    } else if (spot_has_action(game_get_actual_spot(), SPOT_ACTION_TRADE,
+                               item, id)) {
+        dialog_trade_to_who = id;
+        dialog_trade_confirm_show(sheet_item);
+    } else
+        gui_sheet_show();
+}
+
+static void
+gui_sheet_key(int key)
+{
+    Character *c = choosed_character;
+    int i;
+
+    if (c == NULL) {
+        quit_menu();
+        return;
+    }
+
+    if (key >= '0' && key <= '9') {
+        i = key == '0' ? 9 : key - '1';
+        switch (dialog_mode) {
+            case DIALOG_SHEET:
+                gui_sheet_item_show(i);
+                break;
+            case DIALOG_SHEET_ITEM:
+                if (sheet_item < 0 || sheet_item >= c->items_num)
+                    break;
+                if (key == '1') {
+                    /* what Equip/Use does */
+                    if (!spot_action(game_get_actual_spot(),
+                                     SPOT_ACTION_OBJECT,
+                                     c->items[sheet_item], 0xff)) {
+                        character_use(c, sheet_item);
+                        gui_sheet_show();
+                    }
+                } else if (key == '2' && (!object_is_ring(c->items[sheet_item])
+                                          || c->life <= 0))
+                    gui_sheet_give_show();
+                else if (key == '3' && !object_is_ring(c->items[sheet_item]))
+                    dialog_discard_confirm_show(sheet_item);
+                break;
+            case DIALOG_SHEET_GIVE:
+                if (i < sheet_give_num)
+                    gui_sheet_give_to(sheet_give_codes[i]);
+                break;
+        }
+        return;
+    }
+
+    switch (key) {
+        case KEY_LEFT:
+        case KEY_RIGHT:
+            if (dialog_mode == DIALOG_SHEET && !combat_get_mode()) {
+                if (key == KEY_LEFT)
+                    choose_prev_character();
+                else
+                    choose_next_character();
+                gui_sheet_show();
+            }
+            break;
+        case 's':
+            if (dialog_mode == DIALOG_SHEET)
+                dialog_skill_show();
+            break;
+        case 'm':
+            if (dialog_mode == DIALOG_SHEET)
+                dialog_magic_show();
+            break;
+        case 'x':
+            if (dialog_mode == DIALOG_SHEET_GIVE)
+                gui_sheet_item_show(sheet_item);
+            else if (dialog_mode == DIALOG_SHEET_ITEM)
+                gui_sheet_show();
+            else if (combat_get_mode()) {
+                sheet_active = 0;
+                main_menu_show();
+            } else
+                quit_menu();
+            break;
+    }
+}
+
+/* a click on the party bar: the key it stands for here, or 0 when it
+   was done already (or means nothing now) */
+static int
+gui_party_bar_key(int key)
+{
+    Character *c;
+    int i;
+
+    if (key >= GUI_MOUSE_KEY_WORD) {
+        i = key - GUI_MOUSE_KEY_WORD;
+        if (i < PARTY_BAR_WORDS
+            && (dialog_mode == DIALOG_NONE || dialog_mode == MAIN_MENU))
+            return bar_word_keys[i];
+        return 0;
+    }
+
+    i = key >= GUI_MOUSE_KEY_SHEET ? key - GUI_MOUSE_KEY_SHEET
+        : key - GUI_MOUSE_KEY_FACE;
+    if (i < 0 || i >= bar_n)
+        return 0;
+    c = bar_members[i];
+
+    if (key >= GUI_MOUSE_KEY_SHEET) {
+        /* their sheet; in combat only whose turn it is */
+        if (combat_get_mode() ? c != choosed_character
+            : dialog_mode != DIALOG_NONE && dialog_mode != MAIN_MENU
+            && dialog_mode != DIALOG_SHEET && dialog_mode != DIALOG_SHEET_ITEM)
+            return 0;
+        game_walk_cancel();
+        choosed_character = c;
+        gui_sheet_show();
+        return 0;
+    }
+
+    /* Give: the face takes it */
+    if (dialog_mode == DIALOG_SHEET_GIVE) {
+        if (bar_targets & (1 << i))
+            gui_sheet_give_to(c->id);
+        return 0;
+    }
+
+    /* make leader, as SELECT LEADER does */
+    if (combat_get_mode()
+        || (dialog_mode != DIALOG_NONE && dialog_mode != MAIN_MENU))
+        return 0;
+    if (c != game_get_leader()) {
+        game_walk_cancel();
+        game_set_leader(c);
+    }
+    if (dialog_mode == MAIN_MENU)
+        quit_menu();
+    return 0;
+}
 
 
 
@@ -4627,6 +5125,11 @@ main_menu_key(int key)
             dialog_view_show();
             break;
 
+        case 'i':
+            if (gui_party_bar)
+                gui_sheet_show();
+            break;
+
         case 'o':
             if (!combat_get_mode())
                 dialog_options_show();
@@ -4715,6 +5218,16 @@ gui_mouse_key(void)
             return 0;
 
         case LOTR_MOUSE_RIGHT:
+            /* party bar: a face opens their sheet; the map has no menu to
+               open */
+            if (gui_party_bar) {
+                hit = gui_clickmap_hit(x, y);
+                if (hit >= GUI_MOUSE_KEY_FACE
+                    && hit < GUI_MOUSE_KEY_FACE + PARTY_BAR_MEMBERS)
+                    return GUI_MOUSE_KEY_SHEET + hit - GUI_MOUSE_KEY_FACE;
+                if (dialog_mode == DIALOG_NONE)
+                    return 0;
+            }
             /* back out; on the map it opens the menu */
             switch (dialog_mode) {
                 case DIALOG_NONE:
@@ -4763,15 +5276,109 @@ gui_mouse_key(void)
 
 static int hover_drawn = 0;
 
+/* a black box with a parchment border and rounded corners, the text in
+   the menu font's letters, in the colour ink */
+static Pixmap *
+hover_label_new(const char *text, int len, int ink)
+{
+    Pixmap *label, *glyph;
+    int w, h, i, j, k, paper;
+
+    w = len * SCROLL_ELEMENT_SIZE + 4;
+    h = SCROLL_ELEMENT_SIZE + 4;
+    label = pixmap_new(w, h);
+    memset(label->data, HOVER_FILL, w * h);
+    for (i = 0; i < w; ++i)
+        label->data[i] = label->data[(h - 1) * w + i] = HOVER_BORDER;
+    for (j = 0; j < h; ++j)
+        label->data[j * w] = label->data[j * w + w - 1] = HOVER_BORDER;
+    label->data[0] = label->data[w - 1] = 0xff;
+    label->data[(h - 1) * w] = label->data[h * w - 1] = 0xff;
+    pixmap_set_alpha(label, 0xff);
+
+    paper = gui_font[(Uint8)' ']->data[0];
+    for (k = 0; k < len; ++k) {
+        glyph = gui_font[(Uint8)text[k]];
+        if (glyph == NULL)
+            continue;
+        for (j = 0; j < glyph->height && j < SCROLL_ELEMENT_SIZE; ++j)
+            for (i = 0; i < glyph->width && i < SCROLL_ELEMENT_SIZE; ++i)
+                if (glyph->data[j * glyph->width + i] != paper)
+                    label->data[(2 + j) * w + 2 + k * SCROLL_ELEMENT_SIZE
+                                + i] = (Uint8)ink;
+    }
+    return label;
+}
+
+/* the pointer over the party bar: a face gets its name and life above
+   the bar; returns 0 if x, y is not on the bar */
+static int
+party_bar_hover(int x, int y)
+{
+    char text[48];
+    Character *c;
+    Pixmap *label;
+    PartyBarRect *r;
+    int i, len, w, h, lx, ly;
+
+    r = &bar_layout.bar;
+    if (!gui_party_bar_shown() || x < r->x || x >= r->x + r->w
+        || y < r->y || y >= r->y + r->h)
+        return 0;
+
+    if ((i = party_bar_face_at(x, y)) < 0) {
+        int hand = 0;
+        for (i = 0; i < PARTY_BAR_WORDS; ++i)
+            if (bar_layout.words[i].w > 0 && x >= bar_layout.words[i].x
+                && x < bar_layout.words[i].x + bar_layout.words[i].w
+                && y >= bar_layout.words[i].y
+                && y < bar_layout.words[i].y + bar_layout.words[i].h)
+                hand = 1;
+        lotr_mouse_pointer(hand ? LOTR_POINTER_HAND : LOTR_POINTER_ARROW);
+        return 1;
+    }
+
+    c = bar_members[i];
+    lotr_mouse_pointer(c != game_get_leader() ? LOTR_POINTER_HAND
+                       : LOTR_POINTER_ARROW);
+    len = 0;
+    while (len < (int)sizeof(c->name) && c->name[len])
+        ++len;
+    while (len > 0 && c->name[len - 1] == ' ')
+        --len;
+    len = snprintf(text, sizeof(text), "%.*s  %d/%d %s", len, c->name,
+                   c->life, c->end, party_bar_life_state(c));
+    if (len >= (int)sizeof(text))
+        len = sizeof(text) - 1;
+    while (len > 0 && text[len - 1] == ' ')
+        --len;
+
+    label = hover_label_new(text, len, HOVER_PARTY);
+    w = label->width;
+    h = label->height;
+    lx = bar_layout.slots[i].x + bar_layout.slots[i].w / 2 - w / 2;
+    if (lx > screen_width - 8 - w)
+        lx = screen_width - 8 - w;
+    if (lx < 8)
+        lx = 8;
+    ly = r->y - HOVER_GAP - h;
+    if (graphics_overlay_begin(lx, ly, w, h)) {
+        gui_set_full_window();
+        pixmap_draw(label, lx, ly);
+        hover_drawn = 1;
+    }
+    pixmap_free(label);
+    return 1;
+}
+
 void
 gui_hover_begin(int map_shown)
 {
     int x, y, id, box[4];
     int mx, my, mw, mh;
-    int lx, ly, w, h, len, i, j, k, ink, paper;
+    int lx, ly, w, h, len, ink;
     Character *character;
     Pixmap *label;
-    Pixmap *glyph;
 
     hover_drawn = 0;
     if (!map_shown || dialog_mode != DIALOG_NONE || combat_get_mode()
@@ -4779,6 +5386,8 @@ gui_hover_begin(int map_shown)
         lotr_mouse_pointer(LOTR_POINTER_ARROW);
         return;
     }
+    if (party_bar_hover(x, y))
+        return;
     if ((id = map_character_hover(x, y, box)) < 0) {
         /* a door, sign, chest or shelf a click would use */
         lotr_mouse_pointer(gui_object_pointer(x, y) ? LOTR_POINTER_HAND
@@ -4807,31 +5416,9 @@ gui_hover_begin(int map_shown)
     if (len == 0)
         return;
 
-    /* a black box with a parchment border and rounded corners */
-    w = len * SCROLL_ELEMENT_SIZE + 4;
-    h = SCROLL_ELEMENT_SIZE + 4;
-    label = pixmap_new(w, h);
-    memset(label->data, HOVER_FILL, w * h);
-    for (i = 0; i < w; ++i)
-        label->data[i] = label->data[(h - 1) * w + i] = HOVER_BORDER;
-    for (j = 0; j < h; ++j)
-        label->data[j * w] = label->data[j * w + w - 1] = HOVER_BORDER;
-    label->data[0] = label->data[w - 1] = 0xff;
-    label->data[(h - 1) * w] = label->data[h * w - 1] = 0xff;
-    pixmap_set_alpha(label, 0xff);
-
-    /* the menu font's letters, in the label's colour */
-    paper = gui_font[(Uint8)' ']->data[0];
-    for (k = 0; k < len; ++k) {
-        glyph = gui_font[(Uint8)character->name[k]];
-        if (glyph == NULL)
-            continue;
-        for (j = 0; j < glyph->height && j < SCROLL_ELEMENT_SIZE; ++j)
-            for (i = 0; i < glyph->width && i < SCROLL_ELEMENT_SIZE; ++i)
-                if (glyph->data[j * glyph->width + i] != paper)
-                    label->data[(2 + j) * w + 2 + k * SCROLL_ELEMENT_SIZE
-                                + i] = (Uint8)ink;
-    }
+    label = hover_label_new(character->name, len, ink);
+    w = label->width;
+    h = label->height;
 
     /* above the sprite, else below it; inside the map window */
     map_view_area(&mx, &my, &mw, &mh);
@@ -4951,6 +5538,9 @@ gui_frame(void)
     key = lotr_get_key();
     if (key == 0)
         key = gui_mouse_key();
+    if (key >= GUI_MOUSE_KEY_FACE
+        && key < GUI_MOUSE_KEY_WORD + PARTY_BAR_WORDS)
+        key = gui_party_bar_key(key);
 
     if (key == 0 && !lotr_key_esc())
         return dialog_mode;
@@ -5029,6 +5619,12 @@ gui_frame(void)
 
             case 'j':
                 dialog_journal_show();
+                break;
+
+            case 'i':
+                /* the leader's sheet (party bar) */
+                if (gui_party_bar)
+                    gui_sheet_show();
                 break;
 
             case KEY_TAB:
@@ -5147,6 +5743,12 @@ gui_frame(void)
 
             case DIALOG_TALK:
                 dialog_talk_key(key);
+                break;
+
+            case DIALOG_SHEET:
+            case DIALOG_SHEET_ITEM:
+            case DIALOG_SHEET_GIVE:
+                gui_sheet_key(key);
                 break;
 
             case DIALOG_QUESTION:
