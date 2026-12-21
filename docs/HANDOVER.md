@@ -32,11 +32,18 @@ stand and where the things that are not in the repo live.
     as pixel art in `lotr_sdl2.c`, hardware colour cursors at the
     window's whole-number scale; setting `cursor` (game|system), row
     "Mouse pointer"; falls back to the system's if SDL can't make them.
+  - the party bar (Scott approved the mockups, 2026-12-21: words on
+    parchment, a plain click on a face makes leader, right click opens
+    the sheet, no blinking): setting `menu_bar` (original|party), row
+    "Menu bar"; faces from the portraits with life under each, action
+    words, a member sheet with Equip/Give/Drop (`5eb39d8`, `4ed41ae`).
+    Mockups and the plan: `hd-source\ui-mockups\drawer\index.html`.
   Objects are not tiles in Vol. I: they are spot rectangles whose script
   shows the text on entry and may wait at an ACTION; there are no levers
   or switches in Vol. I's scripts. Details in `CLAUDE.md` (Mouse).
-- Scott's install (`C:\games\lotr`) runs the Windows build of `7403959`
-  (later commits are docs only).
+- Scott's install (`C:\games\lotr`) runs the Windows build of `4ed41ae`
+  (the party bar; later commits are docs only). Its settings.txt has no
+  `menu_bar` line, so the original bar shows until he picks Party.
 - Installed art, all outside the repo:
   - `hd\models\160-163.glb/.json`: the four hobbits with walk, idle, three
     idle actions, attack, and thick dagger / sword / club.
@@ -73,6 +80,15 @@ has been played on the real machine:
   0x7d: Read, paragraph 117, Gandalf's letter). No sign was tried. The
   object hand pointer was checked only as tinted harness screenshots
   (library shelf, Bag End door: none).
+
+- the party bar: harness-checked only (`ui-harness/partybar_off.c`:
+  with the setting off every screen hashes as the build before, 320
+  and 864; `partybar_on.c`: leader by face, sheet, Give to a face,
+  Drop, Eat, I, words, 20 checks, plus screenshots). Not checked at all:
+  the combat strip and red turn frame (`combat_start()` runs the fight
+  itself, so the harness can't stop in it), right click in a fight,
+  Give to someone outside the party (trade confirmation), the bar in HD
+  and with 4:3 pixels, the hover label on Windows.
 
 Ask Scott to play, then read `C:\games\lotr\lotr.log`.
 
@@ -124,6 +140,12 @@ Everything is under `C:\games\lotr\hd-source` (`/mnt/c/games/lotr/hd-source`):
   `liblotr_la-game.o` removed by `ar d`). Run both with
   `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy LOTR_DATA=/mnt/c/games/lotr/cd`
   and `HOME` set to a scratch folder (it writes an autosave).
+- `ui-harness/drawer.c` dumps the art for the party bar mockups;
+  `partybar_off.c` (public API only: build it against a `git archive`
+  of the old commit too and diff the hashes) and `partybar_on.c`
+  (`#include`s gui.c/game.c like `here.c`; needs `menu_bar = party` in
+  the scratch `HOME/.lotr/settings.txt`). `ui-mockups/drawer/` has the
+  mockups, `tool/compose.c` that made them and `index.html`.
 - `demo3d/`: the three.js Bag End demo (`run.sh` serves it on port 8765).
 - `floor/`: the ground painting sources; `floor/indoor/` has the indoor
   map overviews, `compose.py` (cells over the original, for comparisons)

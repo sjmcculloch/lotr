@@ -48,7 +48,7 @@ MOUSE
   sign, chest, shelf       shows as when you walk there yourself
   Left click on the        what can be done here (see HERE)
   leader
-  Right click on the map   main menu
+  Right click on the map   main menu (nothing with the party bar)
   Left click in a menu     the line or button clicked, e.g. a slot,
                            "eXit", "(Y/N)", the < > arrows
   Right click in a menu    back / exit
@@ -57,6 +57,8 @@ MOUSE
   Main menu pictures       top: Attack, View, Get, Use, Skill;
                            bottom: Magic, Talk, Leader, Options, Exit;
                            the portrait chooses a character
+  Party bar (setting)      click a face: make them leader; right
+                           click a face: their items (see PARTY BAR)
   Pointer on someone       shows their name; the pointer turns into a
                            hand over someone a click would talk to,
                            or a party member a click would make leader,
@@ -129,6 +131,37 @@ line or a right click goes back.
 Topics you asked about before come first, then NEWS. What you have
 asked is part of each saved game.
 
+PARTY BAR
+---------
+"Menu bar" in the settings switches the bottom bar from the original
+(pictures, one portrait) to the party bar: a face for everyone in the
+party, with their life under it, and a strip of words.
+  Faces    the leader has a gold frame. Click another face to make them
+           leader. Point at a face for their name and life, e.g.
+           "Sam Gamgee  7/15 hurt".
+  Life     a bar as long as their most, with the number on it ("7/15",
+           or just "7" when ten faces make the slots narrow). Green is
+           well, gold is half or less, red is knocked out (under 6:
+           they can't act, and in a fight they lose 1 every round until
+           it is over), grey "dead" is dead. A knocked-out face is
+           dimmed, a dead one grey.
+  Words    Attack Get Talk Journal Map Options: click one, or press its
+           key (A G T J Tab O) as before. In a fight: Attack Magic
+           Skill Use End turn, and whose turn it is has a red frame.
+  Items    right click a face (or press I for the leader) for their
+           sheet: life, strength, items (* weapon, & armour, ^ shield,
+           ! the Ring worn), Skill, Magic. < and > go to the next
+           member. Click an item for Equip (or Unequip, Eat, Use), Give
+           or Drop. Give lights up the faces that can take it: click
+           one, or pick a number (people nearby are listed too). Drop
+           asks first. The Ring can't be dropped, and only the dead
+           can give it, as in the original Trade.
+The bar stays on screen while you walk, so at the original size the map
+shows the same area as with the menu open. Messages and lists open
+above the bar where they fit, so the faces stay clickable. Every key
+does what it did; the original menu's Use, View, Leader and Choose
+still work from the keyboard.
+
 MAP
 ---
 Tab shows the whole map of the region you are in, shrunk to fit the
@@ -152,7 +185,8 @@ Options (O), then C (Configure) opens the settings: music on/off, music
 volume, effects volume, display filter, fullscreen, pixel shape,
 widescreen, HD map, HD 3D figures, HD props, Click to talk, Click
 leader, Talk
-topics (see TALKING), Names on hover and Mouse pointer (see MOUSE).
+topics (see TALKING), Names on hover and Mouse pointer (see MOUSE) and
+Menu bar (Original or Party, see PARTY BAR).
   Pixel shape  "4:3 (original)" shows each pixel 1.2 times taller than
                wide, as the game looked on a 1990 monitor; "Square" is
                the shape this build used before.

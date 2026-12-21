@@ -125,6 +125,33 @@ at a data folder.
   that member chosen. Hand pointer over the leader when it would open.
   Harness-checked on real data (outside the repo): Bilbo's chest
   (Picklock, then Get), Bag End key and door.
+- **Party bar** (`partybar.c`, setting `menu_bar` = original|party,
+  default original, row "Menu bar"): with party, `main_menu_draw()`
+  draws it instead (`party_bar_show()` in gui.c) and `map_display()`
+  draws it with every map while `gui_party_bar_shown()` (not in BOOK /
+  DIED), so at 320 the map window keeps the menu's height in
+  DIALOG_NONE too (`gui_set_map_area()`). 72 px, the original's chain,
+  320 wide or up to 496 centred on a wide screen. A parchment strip of
+  words (Attack Get Talk Journal Map Options; combat Attack Magic Skill
+  Use End turn) and up to ten slots (48 px up to six, 30 for ten): a
+  portrait cropped 1:1 around its skin pixels and a life bar (green,
+  gold at half, red under 6, grey "dead"; "7/15" or "7"). Faces share
+  63 colours at 0xc0-0xfe (median cut over the faces shown; portraits
+  bring their own 32 at 0x60, so only one shows truly at a time);
+  `gui_set_palette()` puts them back; the overview's marker search stops
+  at 0xbf with the bar on. Clicks: GUI_MOUSE_KEY_FACE / SHEET (right
+  click) / WORD keys, turned by `gui_party_bar_key()` (faces: leader
+  via `game_set_leader()`, only in DIALOG_NONE / MAIN_MENU, not combat;
+  words only there). Right click on the map does nothing with the bar.
+  Sheet: DIALOG_SHEET (I, or right click a face; in combat only whose
+  turn) -> DIALOG_SHEET_ITEM (Equip/Unequip/Eat/Use = DIALOG_USE's
+  path, Give, Drop; Ring never dropped, given only by the dead) ->
+  DIALOG_SHEET_GIVE (TRADE TO?'s list; `bar_targets` lights faces).
+  `sheet_active` sends the trade / discard confirmations back to the
+  sheet. Bottom-right scrolls and full-width messages sit above the bar
+  when it is shown and they fit. Hover over a face: name, life, state
+  above the bar (`party_bar_hover()`, same label as hover names).
+  Off is pixel identical (harness: every screen but Settings' new row).
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus
@@ -155,7 +182,7 @@ at a data folder.
   `gui_frame()` with a dialog open, cartoons and films set the arrow.
 - `liblotr/lotr_sdl.c` is the **dead SDL1 backend**. Don't edit or copy from it.
 - **Keys / dialogs:** `gui_frame()` in `gui.c` dispatches on literal chars
-  (space, a c g h l m o q s t u v). Options menu: s save, l load, m music,
+  (space, a c g h l m o q s t u v; i with the party bar). Options menu: s save, l load, m music,
   p pause, c configure (settings screen, `dialog_settings_*` in gui.c),
   q quit. Save/load list slots 1-9 with leader, region, date;
   load also offers Q (`savegame.quick`, F5/F9) and A (`savegame.auto`,
@@ -394,11 +421,12 @@ at a data folder.
   Windows, `~/.lotr` elsewhere. Keys: `display`, `fullscreen` (F11 too),
   `music` (on/off, also Options M), `music_volume` (overrides music.txt),
   `effects_volume`, `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
-  `hover_names` (on|off), `cursor` (game|system), `hd`, `hd_models` (on|off),
-  `aspect`, `widescreen`.
+  `hover_names` (on|off), `cursor` (game|system), `menu_bar`
+  (original|party), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
   Each is read where it is applied: `lotr_system_init()`
   (display, fullscreen, hd_models, cursor), `sound_init()` (effects), cdmusic `init()` (music),
-  `gui_init()` (click_talk, here_menu, talk_topics, hover_names).
+  `gui_init()` (click_talk, here_menu, talk_topics, hover_names,
+  menu_bar).
   The menu font has no `#`; check glyphs before using new symbols.
 - **Music:** the CD editions used CD audio. `cdmusic.c` plays ripped
   `cd/music/trackNN.(ogg|flac|mp3|wav)` with settings in `music.txt`
