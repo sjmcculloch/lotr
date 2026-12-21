@@ -17,14 +17,22 @@ stand and where the things that are not in the repo live.
     spot, so its script runs as when walking in (`18afc52`);
   - click the leader: HERE lists what the waiting spot accepts and the
     party can do (Skill, Use item, Cast spell, Get/Buy), setting
-    `here_menu`, settings row "Click leader" (`615a6ff`); since the
-    library-shelf report, HERE also opens by itself when a click on an
-    object ends in (or starts in) its spot; the pointer is a hand over
-    such objects (not over doors, exits or ambushes).
+    `here_menu`, settings row "Click leader" (`615a6ff`);
+  - HERE opens by itself when a click on an object ends in (or starts
+    in) its spot, or says "There is nothing your party can do here."
+    (`0b8e73b`). Scott played Bag End's library shelf: "it works";
+  - hand pointer over objects a click would use (`7403959`): the spot
+    the click aims at shows text or waits for something the party can
+    do (or, standing in it, HERE has rows); never over spots with a
+    fight or a teleport on entry, so doors, exits and ambushes keep the
+    arrow; needs "Click leader" and "Click to talk". The click and the
+    pointer now test the ground only (`map_terrain_free()`), so a click
+    at someone's feet is not taken for an object.
   Objects are not tiles in Vol. I: they are spot rectangles whose script
   shows the text on entry and may wait at an ACTION; there are no levers
   or switches in Vol. I's scripts. Details in `CLAUDE.md` (Mouse).
-- Scott's install (`C:\games\lotr`) runs the Windows build of `615a6ff`.
+- Scott's install (`C:\games\lotr`) runs the Windows build of `7403959`
+  (later commits are docs only).
 - Installed art, all outside the repo:
   - `hd\models\160-163.glb/.json`: the four hobbits with walk, idle, three
     idle actions, attack, and thick dagger / sword / club.
@@ -51,7 +59,8 @@ has been played on the real machine:
   and looked good; the log showed all 583 cells of map 1 loaded;
 - CRT filter and 32:9 with props;
 - the mouse UI above (Make leader, walking into doors/signs/chests, the
-  HERE menu, the hand pointer over the leader). Harness-checked on the
+  HERE menu, the hand pointer over the leader and over objects; only the
+  library shelf has been played). Harness-checked on the
   game data only: Bag End's door (open, locked, the key via HERE) and
   Bilbo's chest (Picklock, then Get), Bag End's library shelf (spot
   0x7d: Read, paragraph 117, Gandalf's letter). No sign was tried. The
