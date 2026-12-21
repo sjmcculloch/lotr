@@ -1857,6 +1857,53 @@ map_is_in_spot(Character *character, CommandSpot *spot, int *w, int *h)
 
 
 /*
+  mouse: the smallest enabled spot of this map with a rectangle within
+  slack of character position x, y (the spot map_get_spot() would pick
+  among those); its rectangle in rect (x, y, w, h, as map_is_in_spot()
+  tests them: x..x+w, y..y+h). NULL if none
+*/
+
+CommandSpot *
+map_spot_near(int x, int y, int slack, int rect[4])
+{
+    CommandSpot *spot, *found = NULL;
+    int i, j, sx, sy, sw, sh;
+
+    for (i = 0; i < map_num_spots; ++i) {
+        spot = map_spots[i];
+        if (!spot->flag || spot->map != map_id)
+            continue;
+#ifdef TTT
+        if (spot->building != building_id)
+            continue;
+#endif
+        for (j = 5; j + 6 < spot->headersize; j += 6) {
+            sx = spot->data[j] + 0x100 * spot->data[j + 1];
+            sy = spot->data[j + 2] + 0x100 * spot->data[j + 3];
+            sw = spot->data[j + 4];
+            sh = spot->data[j + 5];
+#ifdef TTT
+            if (spot->building != -1)
+                sy += spot->floor * 32 * 4 * TILESIZE / 2;
+#endif
+            if (sw == 0 || sh == 0 || x < sx - slack || x > sx + sw + slack
+                || y < sy - slack || y > sy + sh + slack)
+                continue;
+            if (found == NULL || (sw < rect[2] && sh < rect[3])) {
+                found = spot;
+                rect[0] = sx;
+                rect[1] = sy;
+                rect[2] = sw;
+                rect[3] = sh;
+            }
+        }
+    }
+    return found;
+}
+
+
+
+/*
   get npcs who stand near the given character
 */
 

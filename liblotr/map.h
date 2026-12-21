@@ -294,6 +294,11 @@ extern int map_character_slot_at(int sx, int sy, int *slot);
    too), -1 if no one; box: x, y, w, h of the sprite in screen pixels */
 extern int map_character_hover(int sx, int sy, int *box);
 
+/* mouse: the smallest enabled spot of this map with a rectangle within
+   slack of character position x, y; rect gets that rectangle (x, y, w,
+   h: x..x+w, y..y+h, as a character's x, y is tested). NULL if none */
+extern CommandSpot *map_spot_near(int x, int y, int slack, int rect[4]);
+
 /* the map window as last displayed, in screen pixels */
 extern void map_view_area(int *x, int *y, int *w, int *h);
 

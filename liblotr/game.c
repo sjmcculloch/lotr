@@ -995,6 +995,9 @@ static unsigned between_generation = 0;
 static int between_cost = 0;      /* ms the last in-between present took */
 static int walk_follow = 0;     /* the button is still held */
 static int walk_goal_x, walk_goal_y;
+static int walk_spot = 0;       /* the goal is inside walk_spot_rect */
+static int walk_spot_rect[4];   /* x, y, w, h in character positions */
+#define WALK_SPOT_SLACK 8       /* a blocked click this near a spot ... */
 static int walk_path[WALK_MAX_PATH];    /* directions */
 static int walk_path_len, walk_path_pos;
 static int walk_x, walk_y;      /* cell the party should be on */
@@ -1072,6 +1075,28 @@ game_leader_stand(int *x, int *y)
 }
 
 
+/* how far a plain walk standing at character position px, py (cell cx,
+   cy) is from its goal: cells to the goal cell, or with walk_spot to the
+   spot's rectangle (0 inside, where map_is_in_spot() finds the leader) */
+static int
+game_walk_distance(int cx, int cy, int px, int py)
+{
+    int dx = 0, dy = 0;
+
+    if (!walk_spot)
+        return abs(cx - walk_goal_x) + abs(cy - walk_goal_y);
+    if (px < walk_spot_rect[0])
+        dx = walk_spot_rect[0] - px;
+    else if (px > walk_spot_rect[0] + walk_spot_rect[2])
+        dx = px - walk_spot_rect[0] - walk_spot_rect[2];
+    if (py < walk_spot_rect[1])
+        dy = walk_spot_rect[1] - py;
+    else if (py > walk_spot_rect[1] + walk_spot_rect[3])
+        dy = py - walk_spot_rect[1] - walk_spot_rect[3];
+    return (dx + 3) / 4 + (dy + 3) / 4;
+}
+
+
 static int walk_prev[WALK_MAX_PATH];    /* index of the cell we came from */
 static int walk_queue[WALK_MAX_PATH];
 static int walk_steps[WALK_MAX_PATH];   /* from the start */
@@ -1104,7 +1129,7 @@ game_walk_search(int x0, int y0, int w, int h, int lx, int ly,
     if (talk)
         *bestd = game_talk_near(lx, ly, tx, ty) ? 0 : 2;
     else
-        *bestd = abs(sx - walk_goal_x) + abs(sy - walk_goal_y);
+        *bestd = game_walk_distance(sx, sy, lx, ly);
 
     while (head < tail && *bestd > 0) {
         c = walk_queue[head++];
@@ -1123,17 +1148,17 @@ game_walk_search(int x0, int y0, int w, int h, int lx, int ly,
             walk_prev[n] = c;
             walk_steps[n] = walk_steps[c] + 1;
             walk_queue[tail++] = n;
+            /* each step moves the leader by 4 */
+            px = lx + 4 * (x0 + x - sx);
+            py = ly + 4 * (y0 + y - sy);
             if (talk) {
-                /* each step moves the leader by 4 */
-                px = lx + 4 * (x0 + x - sx);
-                py = ly + 4 * (y0 + y - sy);
                 d = !game_talk_near(px, py, tx, ty) ? 2
                     : abs(px - tx) > TALK_CLOSE
                     || abs(py - ty) > TALK_CLOSE;
                 if (d < 2 && limit < 0)
                     limit = walk_steps[n] + TALK_DETOUR;
             } else
-                d = abs(x0 + x - walk_goal_x) + abs(y0 + y - walk_goal_y);
+                d = game_walk_distance(x0 + x, y0 + y, px, py);
             if (d < *bestd) {
                 *bestd = d;
                 best = n;
@@ -1279,14 +1304,22 @@ game_walk_goal(int sx, int sy, int *gx, int *gy)
 
 
 void
-game_walk_to(int sx, int sy)
+game_walk_to(int sx, int sy, int spots)
 {
     talk_target = -1;           /* a new click: forget whom to talk to */
     talk_slot = -1;
     talk_paused = 0;
+    walk_spot = 0;
     if (leader == NULL || combat_get_mode()
         || !game_walk_goal(sx, sy, &walk_goal_x, &walk_goal_y))
         return;
+    /* a click on something the party can not stand on (a sign, a door, a
+       chest) next to a spot: into the spot, so its script runs as when
+       walking in */
+    if (spots && !map_can_move_to(leader, walk_goal_x, walk_goal_y)
+        && map_spot_near(walk_goal_x * 4 + 2, walk_goal_y * 4 + 2,
+                         WALK_SPOT_SLACK, walk_spot_rect) != NULL)
+        walk_spot = 1;
     walk_active = 1;
     walk_follow = 1;
     walk_path_len = walk_path_pos = 0;  /* planned at the next step */
@@ -1308,6 +1341,7 @@ game_walk_step(int *left, int *right, int *up, int *down)
         if (lotr_mouse_held(&sx, &sy)) {
             if (game_walk_goal(sx, sy, &gx, &gy)
                 && (gx != walk_goal_x || gy != walk_goal_y)) {
+                walk_spot = 0;  /* dragged off it */
                 walk_goal_x = gx;
                 walk_goal_y = gy;
                 walk_path_len = walk_path_pos = 0;
@@ -1727,7 +1761,15 @@ game_next_frame(void)
         /* a dialog stops a walk; one to talk to someone only pauses */
         if (talk_target >= 0 && (walk_active || talk_paused))
             talk_paused = 1;
-        game_walk_stop();
+        /* so does a script's message on the way into a clicked spot (a
+           porch in front of the door clicked); moved meanwhile, the walk
+           stops (game_walk_step) */
+        if (walk_spot && walk_active
+            && (game_spot_running || gui_mode() == DIALOG_MESSAGE
+                || gui_mode() == DIALOG_PARAGRAPH))
+            walk_follow = 0;
+        else
+            game_walk_stop();
         goto end_next_frame;
     }
 

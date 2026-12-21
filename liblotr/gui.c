@@ -4385,7 +4385,7 @@ gui_mouse_key(void)
 
                     /* not on the map after all: walk there */
                     if (id < 0 || !game_walk_to_character_at(id, slot))
-                        game_walk_to(x, y);
+                        game_walk_to(x, y, gui_click_talk);
                 }
                 return 0;
             }

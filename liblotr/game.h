@@ -51,8 +51,10 @@ extern int game_load(int n);
    return 1 if valid, 0 if the slot is empty, -1 if it can not be read */
 extern int game_save_info(int n, int *map, int *leader_id, time_t *mtime);
 
-/* walk the party to the map spot under screen pixel x, y (mouse) */
-extern void game_walk_to(int x, int y);
+/* walk the party to the map spot under screen pixel x, y (mouse); with
+   spots, a click on a cell the party can not stand on that is next to a
+   command spot walks into that spot instead (map_spot_near) */
+extern void game_walk_to(int x, int y, int spots);
 
 /* walk up to character id, the one in slot slot of the map's character
    list (map_character_slot_at), and talk to them (mouse): at once if they
