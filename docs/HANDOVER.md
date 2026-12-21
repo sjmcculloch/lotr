@@ -19,6 +19,11 @@ stand and where the things that are not in the repo live.
     "HD 3D figures" is off or a model does not cover a frame.
   - `hd\props\0`: 4,172 images, 5,914 placements for the whole Shire;
     `hd\maps\0` has the painted ground plus 1,694 `_clean` cells.
+  - `hd\maps\1, 3, 5, 7, 11`: the indoor maps painted by
+    `tools/hdpack/paint_indoor.py` (4,492 cells, 836 MB): planks in the
+    houses and Bag End, flagstones in the stone halls, earth in caves,
+    stones for the rock, snow and ice in map 7's icy area. The old Bag
+    End trial (33 cells) is in `hd-source\floor\indoor\trial_map1`.
 
 ## Not tested on Windows
 
@@ -28,6 +33,8 @@ has been played on the real machine:
 - live 3D figures, idle actions, live attacks, thick weapons in a fight;
 - props over the whole Shire (and the pause while `props.txt` loads);
 - the settings rows "HD 3D figures" and "HD props";
+- the painted indoor maps (Bag End, halls, caves, the icy area): seen
+  only as composed images, never in the game;
 - CRT filter and 32:9 with props.
 
 Ask Scott to play, then read `C:\games\lotr\lotr.log`.
@@ -63,7 +70,9 @@ Everything is under `C:\games\lotr\hd-source` (`/mnt/c/games/lotr/hd-source`):
 - `3d/props/`: prop art scripts; `full/` has the whole-map tools
   (placement, coverage check, woods) and the tree models.
 - `demo3d/`: the three.js Bag End demo (`run.sh` serves it on port 8765).
-- `floor/`: the ground painting sources.
+- `floor/`: the ground painting sources; `floor/indoor/` has the indoor
+  map overviews, `compose.py` (cells over the original, for comparisons)
+  and `out3/` (the painted indoor maps as installed).
 
 The scratch folders under `/tmp` used during the session are disposable;
 what matters was copied to the places above.
@@ -90,5 +99,6 @@ None of this has been asked for yet:
 2. Models for the still-painted Shire objects.
 3. Better attacks: up direction, wind-up, timing, more weapons (axe 246).
 4. Other characters as 3D models.
-5. Props for the other outdoor maps, then indoor and underground maps.
+5. Props for the other outdoor maps, then indoor and underground maps
+   (the indoor floors are painted; maps 9 and 13, tile set 314, are not).
 6. Moving the art tools into `tools/hdpack`.

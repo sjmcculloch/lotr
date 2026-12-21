@@ -68,6 +68,10 @@ explicitly out of scope.
       objects (`hd_props` setting); props covering the party fade. Art
       for the whole of map 0 (the Shire: trees, bushes, hobbit holes,
       hedges, walls, woods).
+    - ~~Indoor floors~~ (done): `tools/hdpack/paint_indoor.py` paints
+      the indoor maps of tile set 10 (1, 3, 5, 7, 11) as map-cell art:
+      planks, hall flagstones, cave earth, rock stones, snow and ice;
+      walls, furniture, crates and ladders keep their pixels.
     - Planned: models for the Shire objects that are still painted
       (houses, mill, ruins, standing stones, gate), props for the other
       outdoor maps and for indoor/underground maps, models for other

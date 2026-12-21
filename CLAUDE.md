@@ -221,7 +221,8 @@ at a data folder.
   Tile set ids in Vol. I: 2, 10, 290, 314, 322. `tools/dumpart <dir>`
   dumps all tiles/shapes with those names plus a census and each map's
   layout (`maps/<map>.txt` tile ids, `maps/<map>_cells.txt` large tile
-  ids) (never inside the repo). `tools/hdpack/` (Python, stdlib only;
+  ids) (never inside the repo). `tools/hdpack/` (Python, stdlib only but
+  `paint_indoor.py`, which needs numpy;
   README.md there) generates characters with PixelLab (`generate_character.py`; create/
   animate spend generations), fits them to the game
   (`build_character.py`: 0.4 slant, 12 px shadow, one anchor per
@@ -229,7 +230,13 @@ at a data folder.
   `characters.json` (`build_all.py`, byte-identical to the installed
   pack) and makes labelled test tiles; `paint_map.py` paints a map's
   ground as map-cell art from four textures (colour rules tuned for the
-  Shire, set 2, only; whole map 0 = 4096 files, ~340 MB, ~7 min).
+  Shire, set 2, only; whole map 0 = 4096 files, ~340 MB, ~7 min);
+  `paint_indoor.py` does the indoor maps of set 10 (1, 3, 5, 7, 11)
+  procedurally: planks, hall flagstones, cave earth, rock stones, and
+  snow/ice for map 7's icy area (by tile id, 452-493); plain
+  rock cells (large tile 0) only within `--margin` 4x2 cells of anything
+  else (all five ~0.8 GB; write to a real disk, WSL's /tmp is a RAM
+  disk).
   With no pack and the sharp filter, HD equals HD off pixel for pixel;
   the smooth filter is shown as sharp in HD, and CRT in HD is close but
   not identical (brightness added after scaling, sharper on
