@@ -27,6 +27,9 @@ in `cd\music\`. To deploy, copy `build-win/pkg/LOTR/lotr.exe` there (the DLLs
 rarely change). He tests by playing; ask him to try a change, then read
 `C:\games\lotr\lotr.log`, where all stderr goes on Windows.
 
+`make check` runs `tests/` (no game data needed; so far `combat_rules`,
+the fight formulas). Run it after touching combat or item rules.
+
 There is no game data in the repo, and there must never be any. Test without
 it: write small harnesses that link `liblotr/.libs/liblotr.a` and call engine
 functions directly; use `SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software`,
@@ -168,6 +171,18 @@ at a data folder.
   places (upstream put the new one on the old one's spot, where the old
   one stayed, stacked: it is already "at the leader"); mid-step it does
   as before. The original Leader menu gets this too.
+- **Combat rules** (`combat_roll()` and the ratings in combat.c, item
+  tables in object.c) are LORD.EXE's own, read from its attack routine:
+  chance to hit in percent = 3 * (str/4 + dex/2 + weapon + 4 if skilled)
+  - ((dex + luck)/3 + shield 5 - leather 3 / chain, magic mail 6 +
+  carried charms); damage = 1..weapon (bare hands 4) + weapon bonus +
+  (str - 8)/6 - armour (1-5, or a creature's natural hide). Stats run
+  0-100. The original has no spider / troll / Balrog specials. Not taken
+  over: its fighting styles (menu when attacking; tables at DS:0x458
+  attack, 0x45e defence, 0x464 damage: dodge +3 defence instead of
+  attacking; -2/+2/-2; -1/-2/+5; +2/-3/+3), so the dodge skill gives its
+  +3 always; its turn and movement points. Nobody left standing = the
+  fight is lost: the knocked out die, those who escaped live.
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus

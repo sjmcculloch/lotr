@@ -73,6 +73,15 @@ stand and where the things that are not in the repo live.
     stones for the rock, snow and ice in map 7's icy area. The old Bag
     End trial (33 cells) is in `hd-source\floor\indoor\trial_map1`.
 
+- Combat rules (2026-12-22): the guessed formula (armour of the attacker
+  used for the defender, invented sword bonuses) replaced by the CD
+  edition's own, read from LORD.EXE; a party knocked out to the last one
+  now loses instead of being revived when the enemies wander off. Checked
+  by `make check` and by scripted fights on the game data under the
+  sanitizers, not played. Not built: the original's fighting styles
+  (dodge and three swings), see `CLAUDE.md`. A redesigned fight screen
+  (click to attack and move, reach, life bars, log) is proposed.
+
 ## Not tested on Windows
 
 Scott has seen videos and captures only. Nothing since the 16-frame walk

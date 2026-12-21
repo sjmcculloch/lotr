@@ -364,6 +364,11 @@ Changes in this build:
     for what can be done there (HERE);
     optional topics to click when asking questions (Seen / All)
   - the name of whoever is under the mouse pointer
+  - fights follow the original CD edition's rules, as read from its
+    program: armour and shields protect whoever wears them, weapon
+    skills, strength and luck count as they did, and tough hides turn
+    weak blows. If everyone still in the fight is knocked out, the
+    fight is lost
   - CD music cues, fight and victory music as in the original CD
     edition; the right sound effects for hits, misses and "cry"
   - original 4:3 pixel shape and widescreen, in the settings
