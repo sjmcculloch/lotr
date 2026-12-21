@@ -9,7 +9,8 @@ the exe (or `$LOTR_HD`):
     hd/maps/<map>/<cx>_<cy>_<large>.png      the ground of a map, per cell
 
 These tools make such a pack. They are Python 3, standard library only (no
-PIL, no ffmpeg).
+PIL, no ffmpeg), except `paint_indoor.py`, which needs numpy
+(`apt install python3-numpy`).
 
 | file                    | what it does                                        |
 |-------------------------|-----------------------------------------------------|
@@ -19,6 +20,7 @@ PIL, no ffmpeg).
 | `characters.json`       | the recipe of each character (prompts, PixelLab id, fitting settings) |
 | `make_test_tiles.py`    | labelled 4x test tiles for one tile set             |
 | `paint_map.py`          | paint a map's ground as seamless map-cell art (Shire rules) |
+| `paint_indoor.py`       | paint the indoor maps (set 10): planks, flagstones, cave earth, stones, snow and ice (numpy) |
 | `pixellab.py`           | minimal client for PixelLab's MCP server (module + CLI) |
 | `pngio.py`, `recipes.py`| PNG reader/writer, recipe loader                    |
 
@@ -178,6 +180,62 @@ Limitations:
   man-made things may be painted over or kept unevenly.
 - Animated (palette-cycling) tiles are left transparent: the engine shows
   the original tiles there, not painted art.
+
+## Painting the indoor maps
+
+`paint_indoor.py` is the same idea for the indoor and underground maps of
+tile set 10 (maps 1, 3, 5, 7, 11: hobbit houses, Bag End, halls, caves). It
+needs no textures; its materials are drawn procedurally in map
+coordinates:
+
+- **floor** (the brown speckle of houses): wooden planks running east-west;
+- **hall floor** (the fine dark cobbles inside grey-walled halls):
+  square-cut flagstones, so a built hall reads apart from the rock;
+- **rock** (the grey lumps around everything): rounded stones with cracks;
+- **cave floor** (near-black, with brown flecks; also dithered black cave
+  mouths): dark packed earth with pebbles, its edge decided between game
+  pixels so it runs smooth;
+- **snow** and **ice** (map 7's pale lavender area, found by its tiles,
+  452-493, since walls share its colours): snow drifts on the raised ice,
+  a cracked ice sheet on the walkable floor. Its two ladders are drawn in
+  the same colours; the pixels where a ladder tile differs from the plain
+  tile under it (455) stay.
+
+Each is shaded by the original's blurred brightness (sampled between game
+pixels, so there are no 4x4 steps), so the shadows walls cast stay. Walls, doors, furniture, crates, plinths and lamps keep their
+original pixels (brightened, blocky); palette-cycling tiles (lamps, fire,
+water) are left transparent so they still move.
+
+    ./paint_indoor.py --dump <artdump> --hd <hd> --map 1 \
+        [--cells cx0 cy0 cx1 cy1] [--margin 4 2] [--tone 0.8] [--jobs 14]
+
+Most of an indoor map is plain rock (large tile 0) that the view never
+reaches. A plain-rock cell is painted only within `--margin` cells
+(default 4 across, 2 up and down) of anything else: the widest view, 864
+px, shows 3.4 cells to each side of the leader and 0.8 up and down.
+
+It works on whole arrays with numpy, in the same order of operations as
+the plain per-pixel loop it replaced, and its output was checked byte
+for byte against that loop; about 15x faster. All five maps are about
+5,000 cells and 0.8 GB. `/tmp` in WSL is a RAM disk: write `--hd` to a
+folder on a real disk.
+
+Pitfalls the rules handle (each was seen on a real map):
+
+- Crates are solid blocks of the floor's own browns. Planks grow only
+  from where a 19x19 square is almost all floor colour or black (black:
+  the dithered shadows furniture casts), never from a stack of crates.
+- The black specks of the original floor touching a wall would stay as
+  black dots; a black pixel with no black neighbour, touching floor, is
+  floor.
+- The cave floor's colours are all in the rock palette; it is told apart
+  by having almost no light grey and no black.
+
+Limitations:
+
+- The colours are tuned for tile set 10. Maps 9 and 13 (set 314) are not
+  covered.
+- A plinth's light bevel is partly painted over.
 
 ## What was learned fitting the hobbits
 
