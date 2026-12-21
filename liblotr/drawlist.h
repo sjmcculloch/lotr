@@ -73,6 +73,9 @@ typedef struct
     int anchor_x, anchor_y;     /* the point it was drawn at (its box's
                                    bottom right, window pixels); else 0 */
     int party;                  /* shape of a party member: 1, else 0 */
+    int attack;                 /* shape: a walking frame standing in for
+                                   an attack (nothing in hand to draw, as
+                                   a wolf's bite): 1, else 0 */
 } DrawItem;
 
 typedef struct
@@ -159,6 +162,9 @@ extern void drawlist_set_motion(int sure, int dx, int dy);
 /* the shapes drawn next are walking frames, phase 0..255 into the frame,
    rate its advance per game tick (0..256); -1, 0 after them */
 extern void drawlist_set_walk(int phase, int rate);
+
+/* the shape drawn next is an attack without a frame of its own */
+extern void drawlist_set_attack(int on);
 
 /* the view moves dx, dy game pixels in the next game tick; after
    map_display() */

@@ -38,6 +38,7 @@ static int party = 0;           /* drawlist_set_party() */
 /* drawlist_set_motion(), drawlist_set_walk() */
 static int motion_sure = 0, motion_x = 0, motion_y = 0;
 static int walk_phase = -1, walk_rate = 0;
+static int attack = 0;          /* drawlist_set_attack() */
 
 /* cycle group of each tile, for one tile set and set of groups */
 static signed char tile_cycle[MAP_TILE_NUM];
@@ -66,6 +67,7 @@ drawlist_invalidate(void)
     motion_sure = motion_x = motion_y = 0;
     walk_phase = -1;
     walk_rate = 0;
+    attack = 0;
 }
 
 
@@ -128,6 +130,7 @@ drawlist_begin(int tileset, int map_id, int mode, int fog, int light)
     motion_sure = motion_x = motion_y = 0;
     walk_phase = -1;
     walk_rate = 0;
+    attack = 0;
 }
 
 
@@ -176,6 +179,13 @@ drawlist_set_walk(int phase_in, int rate)
 {
     walk_phase = phase_in;
     walk_rate = rate;
+}
+
+
+void
+drawlist_set_attack(int on)
+{
+    attack = on != 0;
 }
 
 
@@ -297,6 +307,7 @@ drawlist_tile(int id, int x, int y, int map_x, int map_y, int largetile)
     item->dx = item->dy = 0;
     item->anchor = item->anchor_x = item->anchor_y = 0;
     item->party = 0;
+    item->attack = 0;
 }
 
 
@@ -350,6 +361,7 @@ drawlist_shape(int id, int frame, int x, int y, int w, int h,
     item->anchor_x = anchor_x;
     item->anchor_y = anchor_y;
     item->party = party;
+    item->attack = attack;
     in_item = 1;
 }
 
@@ -377,6 +389,7 @@ drawlist_end(void)
     motion_sure = motion_x = motion_y = 0;
     walk_phase = -1;
     walk_rate = 0;
+    attack = 0;
     list.valid = 1;
 }
 

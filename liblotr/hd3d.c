@@ -66,6 +66,8 @@
   character_draw()) is from that bank; hd.c then leaves the original
   overlay out (hd3d_attack_weapon()). Bank 222 (bare hands) needs no
   node. Without the clip, attacks are left to the PNGs / the original.
+  An attack with nothing in hand that has no frame of its own (wolves:
+  DrawItem.attack, a walking frame) plays the clip too, to its end.
 
   Animation is driven by what the draw list says: direction from the
   shape (walking) or frame (standing), the walk cycle's position from
@@ -262,6 +264,7 @@ typedef struct
     int attacking;              /* the attack shape last drawn */
     double atk_ms;              /* time into the attack clip */
     float atk_w;
+    int bite;                   /* it is one without a frame of its own */
     int weapon;                 /* bank shown, -1 none */
 
     /* sprite */
@@ -2430,6 +2433,11 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
     next_weapon = -1;
     if (dir < 0)
         return 0;
+    if (item->attack && walking && m->attack_clip[dir] >= 0) {
+        walking = 0;
+        attacking = 1;
+        weapon = -1;
+    }
     if ((in = instance_find(item->character, item->x, item->y, &fresh))
         == NULL)
         return 0;
@@ -2459,9 +2467,21 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
         in->act_w = 0;
         in->act_out = 0;
         in->attacking = 0;
+        in->bite = 0;
         in->atk_w = attacking ? 1.0f : 0.0f;
         in->weapon = -1;
     }
+    /* the game shows an attack with nothing in hand for two ticks only:
+       the clip goes on to its end, unless they move or turn */
+    if (item->attack)
+        in->bite = attacking;
+    else if (in->bite && !walking && !attacking && dir == in->dir
+             && item->x == in->x && item->y == in->y
+             && in->atk_ms < m->clips[m->attack_clip[dir]].length * 1000) {
+        attacking = 1;
+        weapon = -1;
+    } else
+        in->bite = 0;
     /* anything but standing on, as last frame, in the normal map */
     changed = walking || attacking || dir != in->dir || item->x != in->x
         || item->y != in->y || in->frame + 1 != frame_no || !actions_on

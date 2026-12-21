@@ -41,7 +41,10 @@ stand and where the things that are not in the repo live.
   attacks with a sword. Sources, bake and README in `hd-source/3d/nazgul/`;
   `bake_char2.py` got "cloak" and "head_square" settings for it. The
   orcs (148, 152, 153, 213, one figure) the same day, 42 credits, sources
-  in `hd-source/3d/orc/` ("hunch" and "weapons" settings). Other enemies
+  in `hd-source/3d/orc/` ("hunch" and "weapons" settings). Wolves
+  (145, 155, one figure) on 22 December, 48 credits, sources and own bake
+  script in `hd-source/3d/wolf/` (four legs; needs the exe from the same
+  day for the pounce). Other enemies
   are still sprites; ask Scott before spending.
 - Mouse UI (Scott's list of UI requests, 2026-12-21), engine side done:
   - click a party member (not the leader): "Make leader" (`ca0b192`);
@@ -218,8 +221,8 @@ Blender 4.5.3 runs headless from `~/tools/blender-4.5.3-linux-x64/blender`.
 ## Services
 
 - Meshy: key in `~/.config/lotr/meshy_key`, read only by the client
-  script, never printed or committed. Balance 580 credits (after the
-  orcs). Every spend
+  script, never printed or committed. Balance 532 credits (after the
+  wolves). Every spend
   needs Scott's OK with a stated cap; check the balance before and after.
   Rough costs: a character about 42 credits, a prop model about 34, an
   animation clip 3.

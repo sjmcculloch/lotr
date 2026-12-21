@@ -759,7 +759,9 @@ character_draw(int id, int x, int y, int dir)
 
     if (character->action == CHARACTER_ATTACK) {
         if (character->weapon_shape_id < 0) {
+            drawlist_set_attack(1);
             shape_draw(character->shapes[dir], 2, x, y);
+            drawlist_set_attack(0);
         } else {
             if (dir == CHARACTER_DOWN || dir == CHARACTER_RIGHT)
                 shape_draw(character->shapes[CHARACTER_ATTACK], dir, x, y);

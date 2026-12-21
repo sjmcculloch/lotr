@@ -447,6 +447,11 @@ at a data folder.
   as 200 Witch-king): shapes 210-213, 215, 214; cloak weighted to the hips.
   Orc (148, copies 152 Uruk, 153 Snaga, 213 Grimbosh): shapes 114-117, 119,
   118; weapon banks 348 cleaver, 384 bow (orc overlays are 336 + 6 * class).
+  Wolf (145, copy 155 Warg): shapes 6-9, 11; four-legged Meshy rig, clips
+  `_0`/`_2` turned 14.4 deg against the slant. Its bite has no frame of its
+  own (`character_draw()` shows a walking frame, `drawlist_set_attack()` ->
+  `DrawItem.attack`): hd3d plays Attack for it, to the end though the
+  game's attack lasts 2 ticks. Dogs (3, 132) share the sprite, no model.
   Setting `hd_models` (on|off,
   settings row "HD 3D figures"); loaded lazily, freed by `hd_flush()`;
   a bad file is logged once and the pack is used. ~0.8 ms per figure
