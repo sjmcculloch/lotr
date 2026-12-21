@@ -112,6 +112,30 @@ extern int combat_reach_path(const CombatReach *reach, int x, int y,
    be done this turn */
 extern int combat_plan(int x, int y, Character *enemy);
 
+/* what they would do with a weapon (-1: bare hands) before armour */
+extern void combat_weapon_damage(const Character *c, int weapon, int *least,
+                                 int *most);
+
+/* what a spell does in a fight, as in the original */
+#define COMBAT_SPELL_NONE    0
+#define COMBAT_SPELL_DAMAGE  1  /* one enemy: never misses, no armour helps */
+#define COMBAT_SPELL_HEAL    2  /* everyone in the fight but the caster */
+#define COMBAT_SPELL_LIGHT   3
+#define COMBAT_SPELL_BANISH  4  /* one Nazgul leaves the fight */
+
+/* least and most damage or healing for the first two */
+extern int combat_spell(int spell, int *least, int *most);
+
+/* can the spell be cast at them? */
+extern int combat_spell_target(int spell, const Character *enemy);
+
+/* life left to cast a spell that costs some (words of power do not) */
+extern int combat_can_cast(const Character *c, int spell);
+
+/* whose turn it is casts the spell in place index of their list; target
+   for damage and banishing. 0: nothing happened, the turn goes on */
+extern int combat_cast(int index, Character *target);
+
 /* somebody is walking, attacking or falling: no orders now */
 extern int combat_is_busy(void);
 

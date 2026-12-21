@@ -1392,6 +1392,21 @@ combat_defence_rating(const Character *whom)
 
 
 /* what a hit adds to (or takes from) the weapon's roll of 1..*roll */
+void
+combat_weapon_damage(const Character *c, int weapon, int *least, int *most)
+{
+    int bonus = c->str > 8 ? (c->str - 8) / 6 : 0;
+
+    *most = 4;
+    if (weapon >= 0) {
+        *most = object_weapon_damage(weapon);
+        bonus += object_weapon_to_hit(weapon);
+    }
+    *least = 1 + bonus;
+    *most += bonus;
+}
+
+
 int
 combat_damage_bonus(const Character *who, const Character *whom, int *roll)
 {
@@ -1521,6 +1536,146 @@ combat_roll(const Character *who, const Character *whom, int *damage)
 /*
   get enemies in bow range
 */
+
+/*
+  spells, from the original's magic routine: all others do nothing in a
+  fight there either
+*/
+
+#define COMBAT_NAZGUL 0x95
+
+static const struct {
+    int spell, kind, least, most;
+} combat_spells[] = {
+    {0x01, COMBAT_SPELL_LIGHT, 0, 0},   /* Illuminate */
+    {0x03, COMBAT_SPELL_DAMAGE, 3, 18}, /* Firefinger */
+    {0x07, COMBAT_SPELL_DAMAGE, 2, 12}, /* Vinecrush */
+    {0x0a, COMBAT_SPELL_HEAL, 1, 6},    /* Healing Hand */
+    {0x0b, COMBAT_SPELL_DAMAGE, 2, 12}, /* Winterchill */
+    {0x11, COMBAT_SPELL_BANISH, 0, 0}   /* Elbereth */
+};
+
+
+int
+combat_spell(int spell, int *least, int *most)
+{
+    size_t i;
+
+    *least = *most = 0;
+    for (i = 0; i < sizeof(combat_spells) / sizeof(combat_spells[0]); ++i)
+        if (combat_spells[i].spell == spell) {
+            *least = combat_spells[i].least;
+            *most = combat_spells[i].most;
+            return combat_spells[i].kind;
+        }
+    return COMBAT_SPELL_NONE;
+}
+
+
+int
+combat_spell_target(int spell, const Character *enemy)
+{
+    int least, most, kind = combat_spell(spell, &least, &most);
+
+    return kind == COMBAT_SPELL_DAMAGE
+        || (kind == COMBAT_SPELL_BANISH && enemy->type_id == COMBAT_NAZGUL);
+}
+
+
+int
+combat_can_cast(const Character *c, int spell)
+{
+    /* it costs 1-4 and more than 5 must be left */
+    return object_name(spell)[0] == '!' ? c->life > 5 : c->life > 6;
+}
+
+
+int
+combat_cast(int index, Character *target)
+{
+    Character *who = active_character;
+    int spell, kind, least, most, amount, cost, i;
+
+    if (combat_is_busy() || index < 0 || index >= who->spells_num)
+        return 0;
+    spell = who->spells[index];
+    kind = combat_spell(spell, &least, &most);
+    if (kind == COMBAT_SPELL_NONE || !combat_can_cast(who, spell))
+        return 0;
+    if ((kind == COMBAT_SPELL_DAMAGE || kind == COMBAT_SPELL_BANISH)
+        && (target == NULL || !combat_spell_target(spell, target)))
+        return 0;
+
+    if (object_name(spell)[0] != '!') {
+        cost = lotr_rnd(4);
+        if (who->life - 5 <= cost) {
+            /* too weak for it after all: costs nothing */
+            music_spell_failed();
+            fight_ui_say("The spell fails: too little life left.");
+            return 0;
+        }
+        who->life -= cost;
+    }
+    music_spell_performed();
+
+    if (kind == COMBAT_SPELL_LIGHT) {
+        /* takes no time */
+        map_set_light(2);
+        fight_ui_say("There is light.");
+        return 1;
+    }
+
+    who->ap -= COMBAT_ATTACK_COST;
+    if (kind == COMBAT_SPELL_HEAL) {
+        for (i = 0; i < combat_party_size; ++i) {
+            if (combat_party[i] == who || combat_party[i]->life <= 0)
+                continue;
+            amount = least - 1 + lotr_rnd(most - least + 1);
+            if (amount > combat_party[i]->end - combat_party[i]->life)
+                amount = combat_party[i]->end - combat_party[i]->life;
+            if (amount <= 0)
+                continue;
+            combat_party[i]->life += amount;
+            fight_ui_healed(combat_party[i], amount);
+        }
+        snprintf(combat_result_text, sizeof(combat_result_text),
+                 "%s heals the others.", who->name);
+        fight_ui_say(combat_result_text);
+    } else {
+        character_attack(who, map_toward(who->x, who->y, target->x,
+                                         target->y));
+        if (kind == COMBAT_SPELL_BANISH) {
+            /* a word of power is used up */
+            for (i = index; i + 1 < who->spells_num; ++i)
+                who->spells[i] = who->spells[i + 1];
+            who->spells_num--;
+            snprintf(combat_result_text, sizeof(combat_result_text),
+                     "%s flees from the name of Elbereth.", target->name);
+            fight_ui_say(combat_result_text);
+            combat_character_remove(target);
+        } else {
+            amount = least - 1 + lotr_rnd(most - least + 1);
+            target->life -= amount;
+            if (target->life < 0)
+                target->life = 0;
+            fight_ui_attacked(who, target, 1, amount);
+            if (target->life == 0) {
+                snprintf(combat_result_text, sizeof(combat_result_text),
+                         "%s kills %s with %s.", who->name, target->name,
+                         object_name(spell));
+                target->ap = 0;
+                combat_character_killed(target);
+            } else
+                snprintf(combat_result_text, sizeof(combat_result_text),
+                         "%s hits %s with %s for %d points of damage.",
+                         who->name, target->name, object_name(spell),
+                         amount);
+        }
+    }
+    fprintf(stderr, "lotr: combat - %s\n", combat_result_text);
+    return 1;
+}
+
 
 int
 combat_in_bow_range(Character *character, int codes[10])

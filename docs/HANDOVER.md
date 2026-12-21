@@ -11,8 +11,15 @@ stand and where the things that are not in the repo live.
   into the game, with the original's fighting styles. Fights played to
   the end by a fake mouse on the game data, 4:3 / square / widescreen, HD
   on and off, some under the sanitizers. Not tested: on Windows, by hand,
-  with a real renderer, magic from it, the smooth filter, two-part
+  with a real renderer, the smooth filter, two-part
   creatures (balrog), balance of Dodge 30 / Block 15.
+- Magic, Skill and Use on the fight screen open a scroll in its own style
+  (same day), and spells work in fights by the original's rules, on both
+  fight screens; before, all but Illuminate only cost life. Open: the
+  original's Healing Hand also works outside fights, the engine's does
+  not yet; it asks the spot's script about a spell first in a fight too,
+  the engine only outside; Sorcerers and the Balrog cast nothing (nor do
+  they in the original's fight loop, as far as read).
 - Branch `play`, pushed to `origin`. The engine side of roadmap item 11 is
   done up to live attacks: in-between walking frames, live 3D figures, idle
   actions, live attacks with the model's own weapon, props with fading over

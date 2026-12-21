@@ -2883,6 +2883,40 @@ dialog_magic_show(void)
 
 
 /*
+  in a fight: at whom to cast spell index of their list
+ */
+
+static int dialog_cast_index;
+
+static void
+dialog_cast_who_show(int index)
+{
+    Character *list[32];
+    int i, n, spell = choosed_character->spells[index];
+
+    main_menu_show();
+    dialog_cast_index = index;
+    dialog_list_num = 0;
+    n = combat_order(list, 32);
+    for (i = 0; i < n && dialog_list_num < 10; ++i)
+        if (!game_in_party(list[i]) && list[i]->life > 0
+            && combat_spell_target(spell, list[i])) {
+            dialog_list_codes[dialog_list_num] = list[i]->id;
+            dialog_list_names[dialog_list_num++] = list[i]->name;
+        }
+    if (dialog_list_num == 0) {
+        music_spell_failed();
+        return;
+    }
+    dialog_mode = DIALOG_CAST_WHO;
+    dialog_list_name = "CAST AT";
+    dialog_list_offset = 0;
+    dialog_list_draw(FALSE);
+}
+
+
+
+/*
   show use dialog
  */
 
@@ -4472,6 +4506,31 @@ dialog_leader_show(void)
 
 
 
+int
+gui_do_skill(int skill)
+{
+    if (skill == 0x48)          /* climb */
+        map_set_climb_mode(1);
+    else
+        map_set_climb_mode(0);
+    if (!spot_action(game_get_actual_spot(), SPOT_ACTION_SKILL, skill, 0xff))
+        return 0;
+    quit_menu();
+    return 1;
+}
+
+
+int
+gui_do_item(Character *character, int index)
+{
+    if (spot_action(game_get_actual_spot(), SPOT_ACTION_OBJECT,
+                    character->items[index], 0xff))
+        return 1;
+    character_use(character, index);
+    return 0;
+}
+
+
 /*
   cast spell index of character outside combat (MAGIC: the character has
   more than 5 life): what choosing it in the MAGIC list does
@@ -4923,14 +4982,7 @@ dialog_list_key(int key)
             break;
 
         case DIALOG_SKILL:
-            if (code == 0x48)   /*climb */
-                map_set_climb_mode(1);
-            else
-                map_set_climb_mode(0);
-            if (spot_action
-                (game_get_actual_spot(), SPOT_ACTION_SKILL, code, 0xff))
-                quit_menu();
-            else
+            if (!gui_do_skill(code))
                 dialog_skill_show();
             return;
 
@@ -4940,19 +4992,28 @@ dialog_list_key(int key)
             if (!combat_get_mode()) {
                 gui_cast_spell(choosed_character, code);
                 return;
-            } /* combat_get_mode */
-            if (dialog_list_names[code][0] != '!')
-                choosed_character->life -= lotr_rnd(4);
-
-            spell_code = choosed_character->spells[code];
-            {
-                if (spell_code == SPELL_ILLUMINATE) {
-                    music_spell_performed();
-                    map_set_light(2);
-                    return;
-                }
             }
+            /* in a fight, as the original */
+            spell_code = choosed_character->spells[code];
+            switch (combat_spell(spell_code, &i, &item)) {
+                case COMBAT_SPELL_DAMAGE:
+                case COMBAT_SPELL_BANISH:
+                    dialog_cast_who_show(code);
+                    break;
+                case COMBAT_SPELL_NONE:
+                    main_menu_show();
+                    music_spell_failed();
+                    break;
+                default:
+                    main_menu_show();
+                    combat_cast(code, NULL);
+                    break;
+            }
+            break;
+
+        case DIALOG_CAST_WHO:
             main_menu_show();
+            combat_cast(dialog_cast_index, combat_get_enemy(code));
             break;
 
         case DIALOG_USE_MAIN:
@@ -4969,12 +5030,8 @@ dialog_list_key(int key)
             break;
 
         case DIALOG_USE:
-            if (!spot_action
-                (game_get_actual_spot(), SPOT_ACTION_OBJECT,
-                 choosed_character->items[code], 0xff)) {
-                character_use(choosed_character, code);
+            if (!gui_do_item(choosed_character, code))
                 dialog_use_show();
-            }
             break;
 
         case DIALOG_GET:
@@ -5316,6 +5373,7 @@ gui_mouse_key(void)
                 case DIALOG_BOOK:
                     return ' ';
                 case MAIN_MENU:
+                    fight_ui_back();
                     /* in combat X would end the character's turn */
                     return combat_get_mode() ? 0 : 'x';
                 case DIALOG_QUESTION:  /* typing; with topics: back */
@@ -5823,6 +5881,7 @@ gui_frame(void)
 
             case DIALOG_SKILL:
             case DIALOG_MAGIC:
+            case DIALOG_CAST_WHO:
             case DIALOG_USE_MAIN:
             case DIALOG_DISCARD:
             case DIALOG_USE:

@@ -42,6 +42,7 @@
 #include "object.h"
 #include "overlay.h"
 #include "shape.h"
+#include "spot.h"
 #include "utils.h"
 #include <math.h>
 #include <stdio.h>
@@ -88,7 +89,7 @@ static int order_frame = 0, order_frame_w = 0;
 static int face_frame = 0;
 static struct {
     int image, w, h;
-} scrolls[2];                   /* the tip, the notice */
+} scrolls[3];                   /* the tip, the notice, the list */
 
 #define FACES_MAX 48
 static struct {
@@ -117,6 +118,21 @@ static int enemy_numbers[16];
 
 static char notice[64];         /* why a click did nothing */
 static int notice_time = 0;
+
+/* the open scroll */
+enum { LIST_NONE, LIST_MAGIC, LIST_SKILL, LIST_USE };
+
+static int list_open = LIST_NONE;
+static int aim_spell = -1;      /* place in their list: choosing at whom */
+static Character *list_owner = NULL;    /* both end with their turn */
+
+static void
+list_close(void)
+{
+    list_open = LIST_NONE;
+    aim_spell = -1;
+}
+
 
 
 /*
@@ -905,6 +921,18 @@ fight_ui_float(const Character *c, const char *text, Uint32 ink)
 
 
 void
+fight_ui_healed(const Character *who, int life)
+{
+    char text[12];
+
+    if (!fight_ui_on())
+        return;
+    snprintf(text, sizeof(text), "%d", life);
+    fight_ui_float(who, text, 0xff80e040);
+}
+
+
+void
 fight_ui_attacked(const Character *who, const Character *whom, int hit,
                   int damage)
 {
@@ -919,7 +947,7 @@ fight_ui_attacked(const Character *who, const Character *whom, int hit,
         snprintf(line, sizeof(line), "%s misses %s.", a, b);
     } else if (damage <= 0) {
         fight_ui_float(whom, "0", 0xfff0e0b0);
-        snprintf(line, sizeof(line), "%s hits %s, no harm done.", a, b);
+        snprintf(line, sizeof(line), "%s hits %s but does no harm.", a, b);
     } else {
         snprintf(number, sizeof(number), "-%d", damage);
         fight_ui_float(whom, number, 0xfff04020);
@@ -945,6 +973,7 @@ fight_ui_start(Character **enemies, int n)
     for (i = 0; i < FLOATS; ++i)
         floats[i].age = FLOAT_LIFE;
     notice_time = 0;
+    list_close();
     for (i = 0; i < n; ++i) {
         same = before = 0;
         for (j = 0; j < n; ++j)
@@ -1113,6 +1142,237 @@ fight_ui_on(void)
 }
 
 
+/*
+  the scroll over the pictures: spells, skills or items of whose turn it
+  is, what each does in a fight, and those that do something can be chosen
+*/
+
+#define ROWS_MAX   11
+#define LIST_X     132          /* the paper */
+#define LIST_W     362
+#define LIST_BOTTOM 281
+#define ROW_H      18
+#define LIST_HEAD  26           /* roll and title */
+#define LIST_FOOT  11
+
+typedef struct {
+    char name[32], text[64];
+    int usable;
+    int index;                  /* in their list; -1 the last row of Use */
+} Row;
+
+/* forgets a scroll left open by a turn that is over */
+static void
+list_check(void)
+{
+    if (combat_is_busy() || combat_get_active() != list_owner)
+        list_close();
+}
+
+static void
+row_spell(Row *row, const Character *c, int spell)
+{
+    int least, most, word = object_name(spell)[0] == '!';
+
+    snprintf(row->name, sizeof(row->name), "%s",
+             object_name(spell) + word);
+    row->usable = 1;
+    switch (combat_spell(spell, &least, &most)) {
+        case COMBAT_SPELL_DAMAGE:
+            snprintf(row->text, sizeof(row->text), "%d-%d damage to one foe",
+                     least, most);
+            break;
+        case COMBAT_SPELL_HEAL:
+            snprintf(row->text, sizeof(row->text),
+                     "%d-%d life to all others", least, most);
+            break;
+        case COMBAT_SPELL_LIGHT:
+            snprintf(row->text, sizeof(row->text), "Light (takes no time)");
+            break;
+        case COMBAT_SPELL_BANISH:
+            snprintf(row->text, sizeof(row->text),
+                     "One Nazgul flees (once)");
+            break;
+        default:
+            snprintf(row->text, sizeof(row->text), "No use in a fight");
+            row->usable = 0;
+            break;
+    }
+    if (row->usable && !combat_can_cast(c, spell)) {
+        snprintf(row->text, sizeof(row->text), "Too little life left");
+        row->usable = 0;
+    }
+}
+
+static void
+row_skill(Row *row, int skill)
+{
+    snprintf(row->name, sizeof(row->name), "%s", object_name(skill));
+    row->usable = 1;
+    if (spot_has_action(game_get_actual_spot(), SPOT_ACTION_SKILL, skill,
+                        0xff)) {
+        snprintf(row->text, sizeof(row->text), "Use it here");
+        return;
+    }
+    if (skill == 0x48) {
+        snprintf(row->text, sizeof(row->text), "Climb where others can't");
+        return;
+    }
+    row->usable = 0;            /* the rest work by themselves */
+    snprintf(row->text, sizeof(row->text), "%s",
+             skill == 0x40 ? "Bare hands hit 12% more"
+             : skill == 0x41 ? "Swords hit 12% more (Block)"
+             : skill == 0x42 ? "Axes hit 12% more (Swing)"
+             : skill == 0x43 ? "Maces hit 12% more"
+             : skill == 0x44 ? "Flails hit 12% more"
+             : skill == 0x45 ? "Bows hit 12% more (Aim)"
+             : skill == 0x46 ? "Foes hit 3% less (Dodge)"
+             : "No use in a fight");
+}
+
+static void
+row_item(Row *row, const Character *c, int index)
+{
+    int item = c->items[index], used = c->item_used[index], least, most;
+    char *text = row->text;
+    size_t size = sizeof(row->text);
+
+    snprintf(row->name, sizeof(row->name), "%s", object_name(item));
+    row->usable = 1;
+    if (spot_has_action(game_get_actual_spot(), SPOT_ACTION_OBJECT, item,
+                        0xff))
+        snprintf(text, size, "Use it here");
+    else if (object_is_weapon(item)) {
+        combat_weapon_damage(c, item, &least, &most);
+        if (object_weapon_weight(item) > c->str) {
+            snprintf(text, size, "Too heavy");
+            row->usable = 0;
+        } else
+            snprintf(text, size, "%d-%d damage%s", least, most,
+                     used ? " (in hand)" : item == OBJECT_TORCH
+                     ? " and light" : "");
+    } else if (object_is_armour(item))
+        snprintf(text, size, "Hits do %d less%s",
+                 object_armour_reduced(item), used ? " (worn)" : "");
+    else if (object_is_shield(item))
+        snprintf(text, size, "Foes hit %d%% less%s",
+                 object_defence(item),
+                 used ? " (in hand)" : "");
+    else if (object_is_ring(item))
+        snprintf(text, size, used ? "Take it off (worn)" : "Put it on");
+    else if (object_food_value(item) > 0) {
+        if (map_get_frame() - c->last_eat <= 0x800) {
+            snprintf(text, size, "Not hungry yet");
+            row->usable = 0;
+        } else if (c->life >= c->end) {
+            snprintf(text, size, "Not hurt");
+            row->usable = 0;
+        } else
+            snprintf(text, size, "Eat: %d life", object_food_value(item));
+    } else {
+        snprintf(text, size, "No use in a fight");
+        row->usable = 0;
+    }
+}
+
+static int
+list_rows(Row *rows)
+{
+    const Character *c = combat_get_active();
+    int i, n = 0;
+
+    list_check();
+    if (list_open == LIST_MAGIC)
+        for (i = 0; i < c->spells_num && i < 10; ++i)
+            row_spell(rows + n++, c, c->spells[i]);
+    else if (list_open == LIST_SKILL) {
+        for (i = 0; i < c->skills_num && i < 10; ++i)
+            row_skill(rows + n++, c->skills[i]);
+    } else if (list_open == LIST_USE)
+        for (i = 0; i < c->items_num && i < 10; ++i)
+            row_item(rows + n++, c, i);
+    for (i = 0; i < n; ++i)
+        rows[i].index = i;
+    if (list_open == LIST_USE) {
+        snprintf(rows[n].name, sizeof(rows[n].name), "Drop or trade");
+        rows[n].text[0] = 0;
+        rows[n].usable = 1;
+        rows[n++].index = -1;
+    }
+    return n;
+}
+
+static int
+list_top(int rows)
+{
+    return LIST_BOTTOM - LIST_FOOT - LIST_HEAD - ROW_H * rows;
+}
+
+/* row at x, y; -1 elsewhere on the scroll, -2 not on it */
+static int
+row_at(int x, int y, int rows)
+{
+    float ux = (x + 0.5f - origin_x()) / UNIT, uy = (y + 0.5f) / UNIT;
+    float at = (uy - list_top(rows) - LIST_HEAD) / ROW_H;
+
+    if (ux < LIST_X - 8 || ux >= LIST_X + LIST_W + 8
+        || uy < list_top(rows) || uy >= LIST_BOTTOM)
+        return -2;
+    return at < 0 || at >= rows ? -1 : (int) at;
+}
+
+int
+fight_ui_row_area(int i, int *x, int *y, int *w, int *h)
+{
+    Row rows[ROWS_MAX];
+    int n;
+
+    if (!fight_ui_on() || i < 0 || i >= (n = list_rows(rows)))
+        return 0;
+    *x = (int) ceilf(origin_x() + LIST_X * UNIT);
+    *y = (int) ceilf((list_top(n) + LIST_HEAD + i * ROW_H) * UNIT);
+    *w = (int) (LIST_W * UNIT);
+    *h = (int) (ROW_H * UNIT);
+    return 1;
+}
+
+static void
+list_show(int which)
+{
+    int old = list_open;
+
+    list_close();
+    if (combat_is_busy() || old == which)
+        return;
+    list_open = which;
+    list_owner = combat_get_active();
+}
+
+static void
+row_choose(const Row *row)
+{
+    Character *c = combat_get_active();
+    int least, most, which = list_open, kind;
+
+    if (!row->usable)
+        return;
+    if (row->index < 0) {
+        list_close();
+        dialog_use_main_show();
+    } else if (which == LIST_MAGIC) {
+        list_close();
+        kind = combat_spell(c->spells[row->index], &least, &most);
+        if (kind == COMBAT_SPELL_DAMAGE || kind == COMBAT_SPELL_BANISH)
+            aim_spell = row->index;
+        else
+            combat_cast(row->index, NULL);
+    } else if (which == LIST_SKILL) {
+        list_close();
+        gui_do_skill(c->skills[row->index]);
+    } else if (gui_do_item(c, row->index))
+        list_close();
+}
+
 static int
 style_choose(int style)
 {
@@ -1136,32 +1396,93 @@ style_choose(int style)
 int
 fight_ui_key(int key)
 {
-    if (!fight_ui_shown() || key < '1' || key > '0' + COMBAT_STYLES)
+    Row rows[ROWS_MAX];
+    int n, i;
+
+    if (!fight_ui_shown())
+        return 0;
+    list_check();
+    if (key == 'm' || key == 's' || key == 'u') {
+        i = key == 'm' ? ICON_MAGIC : key == 's' ? ICON_SKILL : ICON_USE;
+        if (icon_usable(i, combat_get_active()))
+            list_show(LIST_MAGIC + i - ICON_MAGIC);
+        return 1;
+    }
+    if (list_open || aim_spell >= 0) {
+        if (key == 'x' || key == ' ') {
+            list_close();
+            return 1;
+        }
+        n = list_rows(rows);
+        i = key == 'd' && list_open == LIST_USE ? n - 1
+            : key == '0' ? 9 : key >= '1' && key <= '9' ? key - '1' : -1;
+        if (i >= 0) {
+            if (i < n && (key == 'd' || rows[i].index >= 0))
+                row_choose(rows + i);
+            return 1;
+        }
+    }
+    if (key < '1' || key > '0' + COMBAT_STYLES)
         return 0;
     style_choose(key - '1');
     return 1;
 }
 
 
+void
+fight_ui_back(void)
+{
+    if (fight_ui_shown())
+        list_close();
+}
+
+
 int
 fight_ui_click(int x, int y)
 {
-    static const int keys[ICONS] = { 0, 0, 0, 0, 0, 'm', 's', 'u', 'x' };
+    Row rows[ROWS_MAX];
     Character *enemy;
-    int i, cx, cy;
+    int i, n, cx, cy, spell;
 
     if (combat_is_busy())
         return 0;
+    if ((n = list_rows(rows)) > 0 && (i = row_at(x, y, n)) > -2) {
+        if (i >= 0)
+            row_choose(rows + i);
+        return 0;
+    }
     if ((i = icon_at(x, y)) >= 0) {
         if (!icon_usable(i, combat_get_active()))
             return 0;           /* the line above says why */
+        if (i >= ICON_MAGIC && i <= ICON_USE) {
+            list_show(LIST_MAGIC + i - ICON_MAGIC);
+            return 0;
+        }
+        list_close();
         if (i < COMBAT_STYLES)
             style_choose(i);
-        return keys[i];
+        return i == ICON_END ? 'x' : 0;
+    }
+    if (n > 0) {
+        list_close();           /* beside the scroll */
+        return 0;
     }
     if (covered(x, y))
         return 0;
     enemy = target_at(x, y, &cx, &cy);
+    if (aim_spell >= 0) {
+        spell = combat_get_active()->spells[aim_spell];
+        if (enemy == NULL)
+            fight_ui_notice("Click a foe. Right click: back.");
+        else if (!combat_spell_target(spell, enemy))
+            fight_ui_notice("That name means nothing to it.");
+        else {
+            i = aim_spell;
+            list_close();
+            combat_cast(i, enemy);
+        }
+        return 0;
+    }
     if (!combat_plan(cx, cy, enemy)
         && (enemy != NULL || cx != combat_get_active()->x / 4
             || cy != combat_get_active()->y / 4))
@@ -1177,17 +1498,23 @@ int
 fight_ui_hand(void)
 {
     CombatReach reach;
+    Row rows[ROWS_MAX];
     Character *enemy;
-    int x, y, i, cx, cy;
+    int x, y, i, n, cx, cy;
 
     if (!fight_ui_shown() || combat_is_busy()
         || !lotr_mouse_position(&x, &y))
         return 0;
+    if ((n = list_rows(rows)) > 0 && (i = row_at(x, y, n)) > -2)
+        return i >= 0 && rows[i].usable;
     if ((i = icon_at(x, y)) >= 0)
         return icon_usable(i, combat_get_active());
-    if (covered(x, y))
+    if (n > 0 || covered(x, y))
         return 0;
     enemy = target_at(x, y, &cx, &cy);
+    if (aim_spell >= 0)
+        return enemy != NULL && combat_spell_target(
+            combat_get_active()->spells[aim_spell], enemy);
     combat_reach(&reach);
     return enemy != NULL ? combat_attack_cell(&reach, enemy, &cx, &cy)
         : combat_reach_steps(&reach, cx, cy) > 0;
@@ -1255,24 +1582,32 @@ typedef struct {
     Character *enemy;
     int can;                    /* it can be attacked this turn */
     int cx, cy;                 /* the cell; to attack from, if can */
+    int spell;                  /* to cast at them, or -1 */
 } Aim;
 
 static Aim
 aim_get(const CombatReach *reach)
 {
     Aim aim;
+    Row rows[ROWS_MAX];
     int x, y;
 
     memset(&aim, 0, sizeof(aim));
     aim.icon = -1;
+    list_check();
+    aim.spell = aim_spell >= 0 ? combat_get_active()->spells[aim_spell] : -1;
     if (combat_is_busy() || !lotr_mouse_position(&x, &y))
         return aim;
+    if (list_open && row_at(x, y, list_rows(rows)) > -2)
+        return aim;
     aim.icon = icon_at(x, y);
-    if (aim.icon >= 0 || covered(x, y))
+    if (aim.icon >= 0 || list_open || covered(x, y))
         return aim;
     aim.on = 1;
     aim.enemy = target_at(x, y, &aim.cx, &aim.cy);
-    if (aim.enemy != NULL)
+    if (aim.enemy != NULL && aim.spell >= 0)
+        aim.can = combat_spell_target(aim.spell, aim.enemy);
+    else if (aim.enemy != NULL)
         aim.can = combat_attack_cell(reach, aim.enemy, &aim.cx, &aim.cy);
     return aim;
 }
@@ -1286,7 +1621,17 @@ ground_draw(const CombatReach *reach, const Aim *aim, int ox, int oy)
     Character *c = combat_get_active();
     int dx, dy, i, n, path[COMBAT_REACH_SIZE][2];
 
-    if (!combat_is_busy())
+    if (aim->spell >= 0) {
+        /* everyone the spell could be cast at */
+        Character *list[32];
+
+        n = combat_order(list, 32);
+        for (i = 0; i < n; ++i)
+            if (!game_in_party(list[i]) && list[i] != aim->enemy
+                && combat_spell_target(aim->spell, list[i]))
+                ring_draw(2 * list[i]->x + 13 - ox,
+                          2 * list[i]->y + 9.5f - oy, 20, 13, 0x90ff4a30);
+    } else if (!combat_is_busy())
         for (dy = -COMBAT_REACH; dy <= COMBAT_REACH; ++dy)
             for (dx = -COMBAT_REACH; dx <= COMBAT_REACH; ++dx) {
                 int cx = reach->x + dx, cy = reach->y + dy;
@@ -1307,7 +1652,7 @@ ground_draw(const CombatReach *reach, const Aim *aim, int ox, int oy)
         ring_draw(2 * aim->enemy->x + 13 - ox,
                   2 * aim->enemy->y + 9.5f - oy, 22, 14.5f,
                   aim->can ? 0xffff4a30 : 0xff787878);
-        n = aim->can ? combat_reach_path(reach, aim->cx, aim->cy, path,
+        n = aim->can && aim->spell < 0 ? combat_reach_path(reach, aim->cx, aim->cy, path,
                                          COMBAT_REACH_SIZE) : 0;
         for (i = 0; i < n; ++i)
             overlay_rect(OVERLAY_GROUND, 8 * path[i][0] + 12 - ox,
@@ -1341,7 +1686,7 @@ fight_ui_ground(int view_x, int view_y)
 
     combat_reach(&reach);
     aim = aim_get(&reach);
-    if (!combat_is_busy())
+    if (!combat_is_busy() && aim.spell < 0)
         for (dy = -COMBAT_REACH; dy <= COMBAT_REACH; ++dy)
             for (dx = -COMBAT_REACH; dx <= COMBAT_REACH; ++dx) {
                 int cx = reach.x + dx, cy = reach.y + dy;
@@ -1502,13 +1847,13 @@ line_text(int i, const Character *c, char *buf, size_t size)
     else if (i == COMBAT_STYLE_ATTACK)
         snprintf(buf, size, "Attack. A plain blow.");
     else if (i == COMBAT_STYLE_DODGE)
-        snprintf(buf, size, "Dodge. No attack, but foes hit %d%% less.",
+        snprintf(buf, size, "Dodge. No attack and foes hit %d%% less.",
                  guard);
     else if (guard > 0)
-        snprintf(buf, size, "%s. Foes hit %d%% less, you do %d less damage.",
+        snprintf(buf, size, "%s. Foes hit %d%% less and you do %d less damage.",
                  icon_names[i], guard, -damage);
     else
-        snprintf(buf, size, "%s. %d more damage, hits %d%% %s.",
+        snprintf(buf, size, "%s. %d more damage and hits %d%% %s.",
                  icon_names[i], damage, abs(hit), hit < 0 ? "less" : "more");
 }
 
@@ -1535,7 +1880,13 @@ icons_draw(const Character *c, const Aim *aim, const CombatReach *reach)
     }
     if (busy)
         return;
-    if (aim->on && !aim->enemy && cell_kind(reach, aim->cx, aim->cy) == 3)
+    if (list_open)
+        return;                 /* the scroll is there */
+    if (aim->spell >= 0)
+        snprintf(line, sizeof(line), "%s: click a foe. Right click: back.",
+                 object_name(aim->spell) + (object_name(aim->spell)[0]
+                                            == '!'));
+    else if (aim->on && !aim->enemy && cell_kind(reach, aim->cx, aim->cy) == 3)
         snprintf(line, sizeof(line), "Leave the fight here.");
     else {
         i = aim->icon >= 0 ? aim->icon : c->fight_style;
@@ -1579,13 +1930,22 @@ tip_draw(const Aim *aim, int ox, int oy)
 {
     const Character *e = aim->enemy;
     char name[32], a[64], b[48], c[40];
-    int least, most, chance, few, many, w, h;
+    int least, most, chance, few, many, w, h, i;
     float x, y, left, right, away;
 
     fighter_name(e, name, sizeof(name));
     snprintf(a, sizeof(a), "%s  %d of %d", name, e->life, e->end);
     c[0] = 0;
-    if (!aim->can)
+    least = most = 0;
+    if (aim->spell >= 0) {
+        i = combat_spell(aim->spell, &least, &most);
+        if (!aim->can)
+            snprintf(b, sizeof(b), "Does not fear it");
+        else if (i == COMBAT_SPELL_BANISH)
+            snprintf(b, sizeof(b), "Will flee the fight");
+        else
+            snprintf(b, sizeof(b), "Sure to hit for %d-%d", least, most);
+    } else if (!aim->can)
         snprintf(b, sizeof(b), "Too far this turn");
     else {
         chance = combat_chance(combat_get_active(), e, &least, &most);
@@ -1594,6 +1954,8 @@ tip_draw(const Aim *aim, int ox, int oy)
         else
             snprintf(b, sizeof(b), "%d%% to hit for %d-%d", chance, least,
                      most);
+    }
+    if (aim->can && (aim->spell < 0 || most > 0)) {
         few = most > 0 ? (e->life + most - 1) / most : 0;
         many = least > 0 ? (e->life + least - 1) / least : 0;
         if (few == 0)
@@ -1635,6 +1997,38 @@ tip_draw(const Aim *aim, int ox, int oy)
 
 
 static void
+list_draw(void)
+{
+    static const char *titles[4] = { "", "Magic never misses. Spells cost "
+        "1-4 life.", "Skills work by themselves in a fight.",
+        "Items. Changing them takes no time." };
+    Row rows[ROWS_MAX];
+    int i, n = list_rows(rows), x, y, over = -1;
+    char number[8];
+
+    if (n == 0)
+        return;
+    if (lotr_mouse_position(&x, &y))
+        over = row_at(x, y, n);
+    y = list_top(n);
+    scroll_draw(2, LIST_X, y, LIST_W, LIST_BOTTOM - y);
+    write_text(titles[list_open], LIST_X + 8, y + 12, 46, INK_RED, 0, 0);
+    y += LIST_HEAD;
+    for (i = 0; i < n; ++i, y += ROW_H) {
+        Uint32 ink = rows[i].usable ? INK_DARK : INK_FAINT;
+
+        if (i == over && rows[i].usable)
+            unit_rect(LIST_X + 3, y - 1, LIST_W - 6, ROW_H - 1, 0xffe09a58);
+        snprintf(number, sizeof(number), "%c.",
+                 rows[i].index < 0 ? 'D' : i == 9 ? '0' : '1' + i);
+        write_text(number, LIST_X + 8, y + 3, 56, ink, 0, 0);
+        write_text(rows[i].name, LIST_X + 26, y + 3, 56, ink, 0, 0);
+        write_text(rows[i].text, LIST_X + 166, y + 4, 48, ink, 0, 0);
+    }
+}
+
+
+static void
 floats_draw(int ox, int oy)
 {
     int i;
@@ -1670,7 +2064,7 @@ images_free(void)
         overlay_image_free(icon_images[i][1]);
         icon_images[i][0] = icon_images[i][1] = 0;
     }
-    for (i = 0; i < 2; ++i) {
+    for (i = 0; i < 3; ++i) {
         overlay_image_free(scrolls[i].image);
         scrolls[i].image = 0;
     }
@@ -1712,10 +2106,12 @@ fight_ui_present(void)
     order_draw();
     turn_draw(c);
     icons_draw(c, &aim, &reach);
-    log_draw();
+    if (!list_open)
+        log_draw();
     if (aim.enemy != NULL)
         tip_draw(&aim, ox, oy);
     floats_draw(ox, oy);
+    list_draw();
     if (notice_time > 0) {
         int w = (int) text_width(notice, 64) + 20;
 

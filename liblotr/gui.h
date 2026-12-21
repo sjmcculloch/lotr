@@ -62,6 +62,7 @@
 #define DIALOG_DISCARD_CONFIRM 126
 #define DIALOG_SKILL           127
 #define DIALOG_MAGIC           128
+#define DIALOG_CAST_WHO        129  /* in a fight: at whom to cast */
 #define DIALOG_SHEET           130  /* party bar: a member's items */
 #define DIALOG_SHEET_ITEM      131  /* one item: Equip/Use, Give, Drop */
 #define DIALOG_SHEET_GIVE      132  /* to whom */
@@ -91,6 +92,14 @@ extern void gui_init(void);
 
 /* close gui */
 extern void gui_close(void);
+
+/* what choosing it in the SKILL and EQUIP/USE lists does: 1 if the spot's
+   script took it (and no menu is open any more) */
+extern int gui_do_skill(int skill);
+extern int gui_do_item(Character *character, int index);
+
+/* the USE menu (discard, equip, trade) */
+extern void dialog_use_main_show(void);
 
 /* set the gui palette */
 extern void gui_set_palette(void);

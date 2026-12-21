@@ -164,5 +164,24 @@ main(void)
               combat_style_allowed(&d, COMBAT_STYLE_DODGE), 1);
     }
 
+    /* spells in a fight */
+    {
+        int least, most;
+
+        check("Firefinger", combat_spell(0x03, &least, &most),
+              COMBAT_SPELL_DAMAGE);
+        check("Firefinger, least", least, 3);
+        check("Firefinger, most", most, 18);
+        check("Firestorm does nothing", combat_spell(0x04, &least, &most),
+              COMBAT_SPELL_NONE);
+        d.type_id = 0x91;
+        check("Elbereth, wolf", combat_spell_target(0x11, &d), 0);
+        d.type_id = 0x95;
+        check("Elbereth, Nazgul", combat_spell_target(0x11, &d), 1);
+        a.life = 6;
+        check("too weak for a spell", combat_can_cast(&a, 0x03), 0);
+        check("not for a word", combat_can_cast(&a, 0x11), 1);
+    }
+
     return failed;
 }

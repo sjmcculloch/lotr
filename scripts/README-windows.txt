@@ -191,6 +191,17 @@ the original fight and a new one played by mouse on the whole map.
              Swing   axe and its skill: 5 more damage, easier to hit
              Aim     bow and its skill: hits more often and harder,
                      easier to hit
+Magic, Skill and Use open a scroll with what each spell, skill or item
+does in a fight. Click one (or press its number); the grey ones do nothing
+now. For a spell at a foe, then click the foe, near or far. X or a right
+click goes back. Equipping and eating take no time; "Drop or trade" opens
+the old menu.
+  Spells   as in the original they never miss and armour does not help.
+           They cost 1-4 life, and you need more than 5 left. Firefinger
+           does 3-18 damage, Vinecrush and Winterchill 2-12, Healing Hand
+           gives everyone else 1-6 life, and the word Elbereth drives one
+           Nazgul from the fight (once, no life). The other spells do
+           nothing in a fight. The original fight screen has them too.
 The last three blows are written at the right. Arrow keys and the letters
 work as before. Dodge and Block protect better than in 1990, when they
 gave only 3% and 2%.

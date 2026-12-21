@@ -185,7 +185,15 @@ at a data folder.
   skill 0x46 instead of attacking. `combat_styles[]` has the numbers:
   Swing and Aim the original's, Dodge's and Block's guard raised from 3
   and 2 percent to 30 and 15. The dodge skill also gives its original
-  +3 always. Nobody left standing = the
+  +3 always. Spells
+  in a fight are its magic routine's (file 0x16786; `combat_cast()`, both
+  fight screens): never miss, ignore armour, cost 1-4 life (more than 5
+  must be left; else nothing happens), end the turn like an attack.
+  Firefinger 3-18, Vinecrush and Winterchill 2-12 at one foe anywhere in
+  the fight, Healing Hand 1-6 to everyone else in the party, Illuminate
+  light (no turn), Elbereth makes a Nazgul (0x95) flee and is used up;
+  all others do nothing there. Words ("!") cost no life. Nobody left
+  standing = the
   fight is lost: the knocked out die, those who escaped live.
 - **Fight screen** (`fightui.c`, setting `fight_screen` = original|new,
   default original, row "Fight screen"; design "No Panel" picked by
@@ -199,9 +207,12 @@ at a data folder.
   `map_display()`. Made of the original's chain, studs, scroll, menu
   pictures, portraits and menu font (smoothed: scale2x three times, blur,
   cut); no stock UI look (Scott). Only shown in gui mode MAIN_MENU, so
-  the old lists (Use, Skill, Magic) still open over it. Layout unit is
+  other dialogs still open over it. Layout unit is
   5/8 game pixel. Clicks: `gui_mouse_key()` -> `fight_ui_click()`: style
-  pictures (keys 1-5), Magic / Skill / Use / End turn (their old keys),
+  pictures (keys 1-5), End turn, Magic / Skill / Use (M S U: a scroll
+  over the pictures, `list_rows()`, with what each spell, skill or item
+  does in a fight; a spell at a foe is then aimed, `aim_spell`; X or a
+  right click backs out; "Drop or trade" opens the old USE menu),
   enemy or their face on the strip (walk up, attack), lit cell (walk).
   combat.c: `combat_reach()` (BFS, a step costs 15, an attack needs
   anything left), `combat_plan()` (steps then attack, run by

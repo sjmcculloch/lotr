@@ -36,6 +36,7 @@ extern int fight_ui_on(void);
 extern void fight_ui_start(Character **enemies, int n);
 extern void fight_ui_attacked(const Character *who, const Character *whom,
                               int hit, int damage);
+extern void fight_ui_healed(const Character *who, int life);
 extern void fight_ui_say(const char *text);
 
 /* map.c: marks on the ground, under the characters, where HD does not
@@ -50,8 +51,14 @@ extern void fight_ui_present(void);
 extern int fight_ui_click(int x, int y);
 extern int fight_ui_key(int key);
 
+/* gui.c: a right click: closes the scroll or gives up aiming a spell */
+extern void fight_ui_back(void);
+
 /* would a click under the pointer do something? */
 extern int fight_ui_hand(void);
+
+/* row i of the open scroll, in screen pixels: 0 if there is none (tests) */
+extern int fight_ui_row_area(int i, int *x, int *y, int *w, int *h);
 
 /* where picture i (the five styles, Magic, Skill, Use, End turn) is, in
    screen pixels (tests) */
