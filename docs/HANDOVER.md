@@ -10,6 +10,13 @@ stand and where the things that are not in the repo live.
   done up to live attacks: in-between walking frames, live 3D figures, idle
   actions, live attacks with the model's own weapon, props with fading over
   the party.
+- Strider (164) is a live 3D figure (trial, 2026-12-21, Meshy 51
+  credits of a 60 cap): walks, idles (Act1-3) and attacks with a sword
+  (bank 234) among the hobbits; installed as `hd/models/164.*`, sources
+  and `strider_trial.mp4` in `hd-source/3d/strider/` (README.txt there).
+  No engine change: the json points the model at the Human sprite
+  (walk 24-27, attack 28, stand 29; `fit_human.py`). Gandalf, Gimli,
+  Legolas, Boromir are not started: ask Scott before spending.
 - Mouse UI (Scott's list of UI requests, 2026-12-21), engine side done:
   - click a party member (not the leader): "Make leader" (`ca0b192`);
     no Talk row, the original never lets you talk to your own party;
@@ -133,6 +140,11 @@ Everything is under `C:\games\lotr\hd-source` (`/mnt/c/games/lotr/hd-source`):
   `meshy.py` (no key in it), credit ledger.
 - `3d/{sam,pippin,merry}/`: Meshy rigs (`model/`) and the old PixelLab
   packs.
+- `3d/strider/`: Strider's Meshy files, bake, `fit_human.py`, `cap.c`
+  (in-game capture harness: recruits the party, walks, attacks, stands).
+- `3d/live/r3d/`: the r3d helpers (`model_char.py`, `regionmap.py`,
+  `g4/char_*.json`) and the `model_*` sources that `bake_char2.py` reads
+  (moved out of a `/tmp` scratch folder; `$LOTR_R3D` overrides).
 - `3d/live/`: bake tools for the live models; `idle/` has
   `bake_char2.py` (clips, attack by IK, the `WEAPONS` table),
   `retarget.py` (Frodo's clips from Sam's), `STATUS.md`, harnesses and
@@ -172,7 +184,8 @@ Blender 4.5.3 runs headless from `~/tools/blender-4.5.3-linux-x64/blender`.
 ## Services
 
 - Meshy: key in `~/.config/lotr/meshy_key`, read only by the client
-  script, never printed or committed. Balance 715 credits. Every spend
+  script, never printed or committed. Balance 664 credits (after the
+  Strider trial). Every spend
   needs Scott's OK with a stated cap; check the balance before and after.
   Rough costs: a character about 42 credits, a prop model about 34, an
   animation clip 3.
