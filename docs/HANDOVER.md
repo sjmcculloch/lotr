@@ -10,8 +10,18 @@ stand and where the things that are not in the repo live.
   done up to live attacks: in-between walking frames, live 3D figures, idle
   actions, live attacks with the model's own weapon, props with fading over
   the party.
-- Scott's install (`C:\games\lotr`) runs the Windows build of `77e7fec`
-  (later commits are docs only).
+- Mouse UI (Scott's list of UI requests, 2026-12-21), engine side done:
+  - click a party member (not the leader): "Make leader" (`ca0b192`);
+    no Talk row, the original never lets you talk to your own party;
+  - click a door, sign, chest or shelf: the walk goes into its command
+    spot, so its script runs as when walking in (`18afc52`);
+  - click the leader: HERE lists what the waiting spot accepts and the
+    party can do (Skill, Use item, Cast spell, Get/Buy), setting
+    `here_menu`, settings row "Click leader" (`615a6ff`).
+  Objects are not tiles in Vol. I: they are spot rectangles whose script
+  shows the text on entry and may wait at an ACTION; there are no levers
+  or switches in Vol. I's scripts. Details in `CLAUDE.md` (Mouse).
+- Scott's install (`C:\games\lotr`) runs the Windows build of `615a6ff`.
 - Installed art, all outside the repo:
   - `hd\models\160-163.glb/.json`: the four hobbits with walk, idle, three
     idle actions, attack, and thick dagger / sword / club.
@@ -36,7 +46,11 @@ has been played on the real machine:
 - the painted indoor maps other than Bag End (halls, caves, the icy
   area): seen only as composed images. Bag End was played on 2026-12-21
   and looked good; the log showed all 583 cells of map 1 loaded;
-- CRT filter and 32:9 with props.
+- CRT filter and 32:9 with props;
+- the mouse UI above (Make leader, walking into doors/signs/chests, the
+  HERE menu, the hand pointer over the leader). Harness-checked on the
+  game data only: Bag End's door (open, locked, the key via HERE) and
+  Bilbo's chest (Picklock, then Get). No sign or bookshelf was tried.
 
 Ask Scott to play, then read `C:\games\lotr\lotr.log`.
 
@@ -52,6 +66,11 @@ Ask Scott to play, then read `C:\games\lotr\lotr.log`.
   still clickable.
 - Hobbits: Sam is the least distinct (beige); Merry's hair hides his face
   side-on.
+- Object clicks: a click is only aimed at a spot when the clicked cell
+  is blocked and a spot lies within 2 cells; the smallest such spot
+  wins, which may be a trap or teleport rather than the object meant.
+  Spot scripts that wait only for wildcard or Move/Talk/Trade actions
+  get no HERE rows. HERE is a hint by design (it lists only what works).
 - One behaviour test in the live-figure harness ("attack falls back to
   PNG") fails by design with the new models and was not updated.
 
@@ -70,6 +89,14 @@ Everything is under `C:\games\lotr\hd-source` (`/mnt/c/games/lotr/hd-source`):
   `models-thin-weapons`.
 - `3d/props/`: prop art scripts; `full/` has the whole-map tools
   (placement, coverage check, woods) and the tree models.
+- `ui-harness/`: `spotdump.c` (prints every Vol. I command spot with its
+  rectangle and script; `spots.txt` is its output, game text, so never
+  in the repo) and `here.c` (the object-click / HERE harness; it
+  `#include`s `gui.c` and `game.c` to reach their statics, so link it
+  against a copy of `liblotr.a` with `liblotr_la-gui.o` and
+  `liblotr_la-game.o` removed by `ar d`). Run both with
+  `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy LOTR_DATA=/mnt/c/games/lotr/cd`
+  and `HOME` set to a scratch folder (it writes an autosave).
 - `demo3d/`: the three.js Bag End demo (`run.sh` serves it on port 8765).
 - `floor/`: the ground painting sources; `floor/indoor/` has the indoor
   map overviews, `compose.py` (cells over the original, for comparisons)
@@ -103,3 +130,5 @@ None of this has been asked for yet:
 5. Props for the other outdoor maps, then indoor and underground maps
    (the indoor floors are painted; maps 9 and 13, tile set 314, are not).
 6. Moving the art tools into `tools/hdpack`.
+7. More of Scott's UI list, if he sends it (the requests so far were
+   items 1-6: Make leader, bookshelf, door, chest, lever, sign).
