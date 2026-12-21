@@ -2,7 +2,8 @@
 
     partybar.c
     the party bar: a face per party member along the top of the map, life
-    under each, and a strip of action words along its bottom, both over
+    under each, and the original menu's pictures as icons along its
+    bottom, both over
     the map (no frame of their own; the map keeps its full height); an
     alternative to the original menu bar (setting menu_bar = party)
 
@@ -48,10 +49,18 @@
 #define C_RED     0x5e
 
 #define CLEAR 0xff     /* pixmaps' transparent colour */
-#define STRIP_H    14           /* black edge, gold edge, 10 rows of words */
+#define ICON_W     21           /* the menu's pictures at two thirds */
+#define ICON_H     17
+#define ICON_STEP  (ICON_W + 2)
+#define STRIP_H    (ICON_H + 8) /* black edge, gold edge, black, icons */
+#define FACE_W     24           /* the portraits at a third */
+#define FACE_H     19
 #define SLOT_GAP    2           /* between two slots */
 
 static Pixmap **menu_font = NULL;
+static Pixmap *menu_pixmap = NULL;
+static Palette *menu_palette = NULL;
+static Pixmap *icons[PARTY_BAR_ICONS];  /* the menu's pictures, shrunk */
 
 static Pixmap *cur = NULL;      /* what fill() and text() draw into */
 static Pixmap *row = NULL;      /* the faces are made here, then drawn */
@@ -67,8 +76,10 @@ static Palette face_palette;
 
 
 void
-party_bar_init(Pixmap **font)
+party_bar_init(Pixmap *menu, Palette *palette, Pixmap **font)
 {
+    menu_pixmap = menu;
+    menu_palette = palette;
     menu_font = font;
 }
 
@@ -90,7 +101,14 @@ party_bar_flush(void)
 void
 party_bar_close(void)
 {
+    int i;
+
     party_bar_flush();
+    for (i = 0; i < PARTY_BAR_ICONS; ++i)
+        if (icons[i]) {
+            pixmap_free(icons[i]);
+            icons[i] = NULL;
+        }
     if (row)
         pixmap_free(row);
     if (strip)
@@ -301,6 +319,43 @@ make_faces(const PartyBarState *s, int w, int h)
 }
 
 
+/* the original bar's ten pictures (Attack View Get Use Skill on top,
+   Magic Talk Leader Options Exit below; 32 x 26 each, 39 apart), shrunk
+   to ICON_W x ICON_H by area average and mapped back to the nearest of
+   the interface colours (0x40-0x5f) */
+static void
+make_icons(void)
+{
+    Uint8 pal[0x20][3];
+    Uint8 rgb[3 * ICON_W * ICON_H];
+    Portrait pic;
+    Palette whole;
+    int k, i;
+
+    if (icons[0] || menu_pixmap == NULL || menu_palette == NULL
+        || menu_pixmap->width < 320 || menu_pixmap->height < 72)
+        return;
+    for (i = 0; i < 0x20; ++i)
+        memcpy(pal[i], menu_palette->colors + 3 * (0x40 + i), 3);
+    memcpy(&whole, menu_palette, sizeof(whole));
+    for (k = 0; k < PARTY_BAR_ICONS; ++k) {
+        Pixmap *src = pixmap_new(32, 26);
+        int x, y, sx = 124 + 39 * (k % 5), sy = k < 5 ? 6 : 37;
+        for (y = 0; y < 26; ++y)
+            for (x = 0; x < 32; ++x)
+                src->data[y * 32 + x] =
+                    menu_pixmap->data[(sy + y) * menu_pixmap->width + sx + x];
+        pic.pixmap = src;
+        pic.palette = &whole;
+        face_shrink(&pic, ICON_W, ICON_H, rgb);
+        pixmap_free(src);
+        icons[k] = pixmap_new(ICON_W, ICON_H);
+        for (i = 0; i < ICON_W * ICON_H; ++i)
+            icons[k]->data[i] = (Uint8)(0x40 + nearest(pal, 0x20, rgb + 3 * i));
+    }
+}
+
+
 /*
   drawing into the row and strip pixmaps
 */
@@ -435,21 +490,11 @@ slot(const PartyBarState *s, int i, int x, int y, int fw, int fh)
 }
 
 
-/* the strip's width: its words with single gaps at 320, up to four on a
-   wide screen */
-static int
-strip_width(void)
-{
-    int w = screen_width - 24;
-
-    return w > 456 ? 456 : w;
-}
-
-
 void
 party_bar_area(PartyBarRect *r)
 {
-    r->w = strip_width();
+    /* the most icons a strip has (the map's eight) */
+    r->w = 8 * ICON_STEP + 4 + 2;
     r->h = STRIP_H;
     r->x = (screen_width - r->w) / 2;
     r->y = screen_height - 9 - STRIP_H;
@@ -459,24 +504,16 @@ party_bar_area(PartyBarRect *r)
 void
 party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
 {
-    int w, x, i, n, chars, gap, len, fw, fh, step;
+    int w, x, i, fw = FACE_W, fh = FACE_H, step = FACE_W + 4 + SLOT_GAP;
 
     memset(l, 0, sizeof(*l));
 
-    /* the faces: the whole portrait at half size (34 x 27), or a third
-       (24 x 19) when that row would not fit */
-    fw = 34;
-    fh = 27;
-    if (s->n * (fw + 4 + SLOT_GAP) - SLOT_GAP > screen_width - 16 - 8) {
-        fw = 24;
-        fh = 19;
-    }
-    step = fw + 4 + SLOT_GAP;
+    /* the faces, in a row from the top left of the map */
     if (s->n > 0) {
         make_faces(s, fw, fh);
         l->row.w = s->n * step - SLOT_GAP;
         l->row.h = fh + 12;
-        l->row.x = (screen_width - l->row.w) / 2;
+        l->row.x = 11;
         l->row.y = 11;
         canvas(&row, l->row.w, l->row.h);
         for (i = 0; i < s->n; ++i) {
@@ -489,36 +526,30 @@ party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
         pixmap_draw(row, l->row.x, l->row.y);
     }
 
-    /* the words, spaced out as far as they go, on parchment edged gold */
-    party_bar_area(&l->strip);
+    /* the icons, centred along the bottom in a box edged gold */
+    make_icons();
+    if (icons[0] == NULL || s->nwords == 0)
+        return;
+    l->strip.w = s->nwords * ICON_STEP + 4 + 2;
+    l->strip.h = STRIP_H;
+    l->strip.x = (screen_width - l->strip.w) / 2;
+    l->strip.y = screen_height - 9 - STRIP_H;
     w = l->strip.w;
     x = l->strip.x;
     canvas(&strip, w, STRIP_H);
     fill(0, 0, w, STRIP_H, C_BLACK);
     fill(1, 1, w - 2, STRIP_H - 2, C_GOLD);
-    fill(2, 2, w - 4, STRIP_H - 4, C_PAPER);
-    chars = 0;
-    for (i = 0; i < s->nwords; ++i)
-        chars += strlen(s->words[i]);
-    gap = 1;
-    if (s->nwords > 1) {
-        gap = ((w - 12) / 8 - chars) / (s->nwords - 1);
-        if (gap > 4)
-            gap = 4;
-        if (gap < 1)
-            gap = 1;
-    }
-    len = chars + gap * (s->nwords > 0 ? s->nwords - 1 : 0);
-    n = (w - 8 * len) / 2;
+    fill(2, 2, w - 4, STRIP_H - 4, C_BLACK);
     for (i = 0; i < s->nwords; ++i) {
-        int k = strlen(s->words[i]);
-        text(n, 2, s->words[i], -1, -1);
-        /* clickable up to half the gap either side */
-        l->words[i].x = x + n - 4 * gap;
+        int ix = 4 + i * ICON_STEP, k = s->icons[i], j;
+        if (k < 0 || k >= PARTY_BAR_ICONS)
+            continue;
+        for (j = 0; j < ICON_W * ICON_H; ++j)
+            fill(ix + j % ICON_W, 4 + j / ICON_W, 1, 1, icons[k]->data[j]);
+        l->words[i].x = x + ix - 1;
         l->words[i].y = l->strip.y;
-        l->words[i].w = 8 * (k + gap);
+        l->words[i].w = ICON_STEP;
         l->words[i].h = STRIP_H;
-        n += 8 * (k + gap);
     }
     pixmap_draw(strip, x, l->strip.y);
 }

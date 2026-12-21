@@ -236,7 +236,7 @@ gui_init(void)
                                  i * 8 + 7, j * 8 + 7);
 
 
-    party_bar_init(gui_font);
+    party_bar_init(gui_components[GUI_MENU], gui_palette, gui_font);
 
     gui_life_bar = pixmap_new(10, 100);
 
@@ -739,7 +739,8 @@ gui_set_full_window(void)
 /*
   the party bar (setting menu_bar = party): faces of the party along the
   top of the map with life under each, the leader framed gold, and a
-  strip of action words along its bottom; the map keeps its full height.
+  bar of the original menu's pictures along its bottom (a word shows when
+  the pointer is on one); the map keeps its full height.
   A click
   on a face makes them leader (as SELECT LEADER), a right click opens
   their sheet (items: Equip/Use, Give, Drop); the words are keys.
@@ -749,6 +750,7 @@ static PartyBarLayout bar_layout;
 static Character *bar_members[PARTY_BAR_MEMBERS];
 static int bar_n = 0;
 static int bar_word_keys[PARTY_BAR_WORDS];
+static const char *bar_words[PARTY_BAR_WORDS];
 static int bar_targets = 0;     /* faces the Give dialog offers */
 
 /* Drop / Give confirmations go back to the sheet */
@@ -765,12 +767,17 @@ gui_party_bar_shown(void)
 static void
 party_bar_show(void)
 {
-    static const char *map_words[] =
-        { "Attack", "Get", "Talk", "Journal", "Map", "Options" };
-    static const int map_keys[] = { 'a', 'g', 't', 'j', KEY_TAB, 'o' };
+    static const char *map_words[] = { "Attack", "Get", "Talk", "Use",
+        "Skill", "Magic", "Journal", "Options" };
+    static const int map_keys[] = { 'a', 'g', 't', 'u', 's', 'm', 'j', 'o' };
+    static const int map_icons[] = { PARTY_ICON_ATTACK, PARTY_ICON_GET,
+        PARTY_ICON_TALK, PARTY_ICON_USE, PARTY_ICON_SKILL, PARTY_ICON_MAGIC,
+        PARTY_ICON_VIEW, PARTY_ICON_OPTIONS };
     static const char *combat_words[] =
         { "Attack", "Magic", "Skill", "Use", "End turn" };
     static const int combat_keys[] = { 'a', 'm', 's', 'u', 'x' };
+    static const int combat_icons[] = { PARTY_ICON_ATTACK, PARTY_ICON_MAGIC,
+        PARTY_ICON_SKILL, PARTY_ICON_USE, PARTY_ICON_EXIT };
     Character *party[LOTR_PARTY_SIZE];
     PartyBarState state;
     int i, n, combat = combat_get_mode();
@@ -785,10 +792,12 @@ party_bar_show(void)
     state.leader = game_get_leader();
     state.turn = combat ? choosed_character : NULL;
     state.targets = dialog_mode == DIALOG_SHEET_GIVE ? bar_targets : 0;
-    state.nwords = combat ? 5 : 6;
+    state.nwords = combat ? 5 : 8;
     for (i = 0; i < state.nwords; ++i) {
         state.words[i] = combat ? combat_words[i] : map_words[i];
+        state.icons[i] = combat ? combat_icons[i] : map_icons[i];
         bar_word_keys[i] = combat ? combat_keys[i] : map_keys[i];
+        bar_words[i] = state.words[i];
     }
 
     gui_set_full_window();
@@ -5316,7 +5325,8 @@ hover_label_new(const char *text, int len, int ink)
 }
 
 /* the pointer over the party bar: a face gets its name and life under
-   it; returns 0 if x, y is not on the faces or the words */
+   it, an icon its word above it; returns 0 if x, y is not on the faces
+   or the icons */
 static int
 party_bar_hover(int x, int y)
 {
@@ -5333,14 +5343,34 @@ party_bar_hover(int x, int y)
         return 0;
 
     if ((i = party_bar_face_at(x, y)) < 0) {
-        int hand = 0;
+        int hand = -1;
         for (i = 0; i < PARTY_BAR_WORDS; ++i)
             if (bar_layout.words[i].w > 0 && x >= bar_layout.words[i].x
                 && x < bar_layout.words[i].x + bar_layout.words[i].w
                 && y >= bar_layout.words[i].y
                 && y < bar_layout.words[i].y + bar_layout.words[i].h)
-                hand = 1;
-        lotr_mouse_pointer(hand ? LOTR_POINTER_HAND : LOTR_POINTER_ARROW);
+                hand = i;
+        lotr_mouse_pointer(hand >= 0 ? LOTR_POINTER_HAND
+                           : LOTR_POINTER_ARROW);
+        if (hand >= 0 && bar_words[hand]) {
+            len = strlen(bar_words[hand]);
+            label = hover_label_new(bar_words[hand], len, HOVER_PARTY);
+            w = label->width;
+            h = label->height;
+            lx = bar_layout.words[hand].x + bar_layout.words[hand].w / 2
+                - w / 2;
+            if (lx > screen_width - 8 - w)
+                lx = screen_width - 8 - w;
+            if (lx < 8)
+                lx = 8;
+            ly = st->y - HOVER_GAP - h;
+            if (graphics_overlay_begin(lx, ly, w, h)) {
+                gui_set_full_window();
+                pixmap_draw(label, lx, ly);
+                hover_drawn = 1;
+            }
+            pixmap_free(label);
+        }
         return 1;
     }
 

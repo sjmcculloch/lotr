@@ -135,8 +135,9 @@ PARTY BAR
 ---------
 "Menu bar" in the settings switches the bottom bar from the original
 (pictures, one portrait) to the party bar: a face for everyone in the
-party along the top of the map, with their life under it, and a strip
-of words along the bottom. The map keeps its full height.
+party along the top left of the map, with their life under it, and
+the original menu's pictures as small icons along the bottom. The map
+keeps its full height.
   Faces    the leader has a gold frame. Click another face to make them
            leader. Point at a face for their name and life, e.g.
            "Sam Gamgee  7/15 hurt".
@@ -146,9 +147,11 @@ of words along the bottom. The map keeps its full height.
            they can't act, and in a fight they lose 1 every round until
            it is over), grey "dead" is dead. A knocked-out face is
            dimmed, a dead one grey.
-  Words    Attack Get Talk Journal Map Options: click one, or press its
-           key (A G T J Tab O) as before. In a fight: Attack Magic
-           Skill Use End turn, and whose turn it is has a red frame.
+  Icons    sword Attack, hand Get, TALK, Use, Skill, Magic, scroll
+           Journal, disk Options: click one (point at it for its
+           word), or press its key (A G T U S M J O) as before. Map
+           stays on Tab. In a fight: Attack Magic Skill Use, and the
+           Exit picture ends the turn; whose turn it is has a red frame.
   Items    right click a face (or press I for the leader) for their
            sheet: life, strength, items (* weapon, & armour, ^ shield,
            ! the Ring worn), Skill, Magic. < and > go to the next
@@ -157,9 +160,9 @@ of words along the bottom. The map keeps its full height.
            one, or pick a number (people nearby are listed too). Drop
            asks first. The Ring can't be dropped, and only the dead
            can give it, as in the original Trade.
-The faces are the game's own portraits shrunk to half size (a third
-with eight or more at the original size). Lists that open in the
-bottom right corner sit above the words where they fit. Every key
+The faces are the game's own portraits shrunk to a third, and the icons
+are the original bar's pictures shrunk to two thirds. Lists that open
+in the bottom right corner sit above the icons where they fit. Every key
 does what it did; the original menu's Use, View, Leader and Choose
 still work from the keyboard.
 

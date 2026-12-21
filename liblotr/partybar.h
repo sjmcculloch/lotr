@@ -2,7 +2,8 @@
 
     partybar.h
     the party bar: a face per party member along the top of the map, life
-    under each, and a strip of action words along its bottom; an
+    under each, and the original menu's pictures as icons along its
+    bottom; an
     alternative to the original menu bar
 
 
@@ -24,6 +25,12 @@
 
 #define PARTY_BAR_MEMBERS   10
 #define PARTY_BAR_WORDS      8
+#define PARTY_BAR_ICONS     10  /* the original bar's pictures */
+
+/* the pictures, as on the original bar */
+enum { PARTY_ICON_ATTACK, PARTY_ICON_VIEW, PARTY_ICON_GET, PARTY_ICON_USE,
+    PARTY_ICON_SKILL, PARTY_ICON_MAGIC, PARTY_ICON_TALK, PARTY_ICON_LEADER,
+    PARTY_ICON_OPTIONS, PARTY_ICON_EXIT };
 
 /* the face palette: colours the faces share (0xff is pixmaps'
    transparent colour, so it stays out) */
@@ -40,26 +47,28 @@ typedef struct {
     Character *leader;          /* gold frame */
     Character *turn;            /* red frame (combat), or NULL */
     int targets;                /* bit i: member i can be chosen (Give) */
-    const char *words[PARTY_BAR_WORDS];
+    const char *words[PARTY_BAR_WORDS]; /* what each icon does */
+    int icons[PARTY_BAR_WORDS];         /* PARTY_ICON_* */
     int nwords;
 } PartyBarState;
 
 typedef struct {
     PartyBarRect row;           /* the faces, along the top of the map */
-    PartyBarRect strip;         /* the words, along its bottom */
+    PartyBarRect strip;         /* the icons, along its bottom */
     PartyBarRect slots[PARTY_BAR_MEMBERS];
     PartyBarRect words[PARTY_BAR_WORDS];
 } PartyBarLayout;
 
-/* the menu font */
-extern void party_bar_init(Pixmap **font);
+/* the original bar (its pictures), the interface palette (0x40-0x5f)
+   and the menu font */
+extern void party_bar_init(Pixmap *menu, Palette *palette, Pixmap **font);
 
 extern void party_bar_close(void);
 
-/* where the strip of words is (screen pixels) */
+/* where the icons are (screen pixels; the widest, the map's) */
 extern void party_bar_area(PartyBarRect *r);
 
-/* draws the faces along the top of the map and the words along its
+/* draws the faces along the top of the map and the icons along its
    bottom, over the map (full window) */
 extern void party_bar_draw(const PartyBarState *state,
                            PartyBarLayout *layout);

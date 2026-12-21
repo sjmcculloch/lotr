@@ -42,7 +42,10 @@ stand and where the things that are not in the repo live.
     second round (`concepts.html` there, after Solasta): faces in a row
     along the top of the map (whole portraits shrunk evenly; same-size
     crops zoomed in differently per face), words in a strip along the
-    bottom, map full height (`57eff3f`).
+    bottom, map full height (`57eff3f`). Still too big for him: round
+    three (`concepts3.html`) put the original menu's pictures in as
+    icons; he picked H (faces a third, top left; icons two-thirds,
+    bottom centre). Picking a leader now swaps places (`9282932`).
   Objects are not tiles in Vol. I: they are spot rectangles whose script
   shows the text on entry and may wait at an ACTION; there are no levers
   or switches in Vol. I's scripts. Details in `CLAUDE.md` (Mouse).
@@ -152,7 +155,8 @@ Everything is under `C:\games\lotr\hd-source` (`/mnt/c/games/lotr/hd-source`):
   (`#include`s gui.c/game.c like `here.c`; needs `menu_bar = party` in
   the scratch `HOME/.lotr/settings.txt`). `ui-mockups/drawer/` has the
   mockups, `tool/compose.c` that made them and `index.html`; round two
-  is `tool/concepts.c` -> `concepts.html` (layouts A-D; D was built).
+  is `tool/concepts.c` -> `concepts.html` (layouts A-D) and
+  `concepts3.html` (E-H; H was built).
 - `demo3d/`: the three.js Bag End demo (`run.sh` serves it on port 8765).
 - `floor/`: the ground painting sources; `floor/indoor/` has the indoor
   map overviews, `compose.py` (cells over the original, for comparisons)

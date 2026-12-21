@@ -130,16 +130,20 @@ at a data folder.
   draws it instead (`party_bar_show()` in gui.c) and `map_display()`
   draws it with every map while `gui_party_bar_shown()` (not in BOOK /
   DIED); the map window keeps its full height in every mode
-  (`gui_set_map_area()`). Layout D of Scott's mockups (after Solasta):
+  (`gui_set_map_area()`). Layout H of Scott's mockups (after Solasta):
   over the map, no frame of its own, two pixmaps with transparent gaps
-  (0xff). Faces in one row centred along the top (y 11): the whole
-  portrait area-averaged to 34x27 (half) or 24x19 when the row won't fit
-  (8+ at 320), a 7-row life bar with the life (green, gold at half, red
-  under 6, grey "dead"/"--"); frames gold leader, light parchment Give
-  target, red combat turn. A parchment strip edged gold along the
-  bottom (`party_bar_area()`, 14 px, ends at y 190, up to 456 wide):
-  Attack Get Talk Journal Map Options; combat Attack Magic Skill Use
-  End turn. Faces share 63 colours at 0xc0-0xfe (median cut over the
+  (0xff). Faces in a row from the top left (11, 11): the whole portrait
+  area-averaged to 24x19 (a third), a 7-row life bar with the life
+  (green, gold at half, red under 6, grey "--"); frames gold leader,
+  light parchment Give target, red combat turn. Icons centred along the
+  bottom in a gold-edged box (`party_bar_area()`, 25 px, ends at y
+  190): the original bar's own pictures (GUI_MENU, 32x26 at x 124+39i,
+  y 6 / 37) shrunk to 21x17 and mapped to the interface colours
+  0x40-0x5f: Attack Get Talk Use Skill Magic Journal (View's scroll)
+  Options (disk); combat Attack Magic Skill Use End turn (Exit's
+  picture). Map stays on Tab. Pointing at an icon shows its word above
+  it.
+  Faces share 63 colours at 0xc0-0xfe (median cut over the
   faces shown; portraits bring their own 32 at 0x60, so only one shows
   truly at a time); `gui_set_palette()` puts them back; the overview's
   marker search stops at 0xbf with the bar on. Clicks: row and strip
