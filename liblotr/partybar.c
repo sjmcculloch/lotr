@@ -319,6 +319,44 @@ make_faces(const PartyBarState *s, int w, int h)
 }
 
 
+/* the Map icon: the original bar has no picture for it, so it is drawn
+   here in the interface colours (nothing taken from the game) */
+static const char *map_art[ICON_H] = {
+    ".....................",
+    "..bb.............bb..",
+    ".bPPpPPPPPPPPPPPPPpb.",
+    ".bPPgggPPPPPPwwwPPpb.",
+    ".bPggGggPPPPwwwwwPpb.",
+    ".bPgggggPPrPPwwwPPpb.",
+    ".bPPgggPPrPPPPPPPPpb.",
+    ".bPPPPPPrPPPPgggPPpb.",
+    ".bPPPPPPPrPPgggggPpb.",
+    ".bPwwPPPPPPPPgGgPPpb.",
+    ".bPwwwPPPPrrPPPPPPpb.",
+    ".bPPwPPPPPPPrPPkPkpb.",
+    ".bPPPPPPPPPPPrPPkPpb.",
+    ".bPPPPPPPPPPPPPkPkpb.",
+    ".bpppppppppppppppppb.",
+    "..bb.............bb..",
+    ".....................",
+};
+
+static int
+map_art_color(char c)
+{
+    switch (c) {
+        case 'P': return C_LPAPER;
+        case 'p': return C_PAPER;
+        case 'b': return 0x4d;  /* brown */
+        case 'g': return 0x43;  /* green */
+        case 'G': return 0x45;  /* dark green */
+        case 'w': return 0x48;  /* water */
+        case 'r': return C_RED;
+        case 'k': return C_BLACK;
+        default: return 0x4b;   /* deep blue, as behind the pictures */
+    }
+}
+
 /* the original bar's ten pictures (Attack View Get Use Skill on top,
    Magic Talk Leader Options Exit below; 32 x 26 each, 39 apart), shrunk
    to ICON_W x ICON_H by area average and mapped back to the nearest of
@@ -338,7 +376,7 @@ make_icons(void)
     for (i = 0; i < 0x20; ++i)
         memcpy(pal[i], menu_palette->colors + 3 * (0x40 + i), 3);
     memcpy(&whole, menu_palette, sizeof(whole));
-    for (k = 0; k < PARTY_BAR_ICONS; ++k) {
+    for (k = 0; k < PARTY_ICON_MAP; ++k) {
         Pixmap *src = pixmap_new(32, 26);
         int x, y, sx = 124 + 39 * (k % 5), sy = k < 5 ? 6 : 37;
         for (y = 0; y < 26; ++y)
@@ -353,6 +391,10 @@ make_icons(void)
         for (i = 0; i < ICON_W * ICON_H; ++i)
             icons[k]->data[i] = (Uint8)(0x40 + nearest(pal, 0x20, rgb + 3 * i));
     }
+    icons[PARTY_ICON_MAP] = pixmap_new(ICON_W, ICON_H);
+    for (i = 0; i < ICON_W * ICON_H; ++i)
+        icons[PARTY_ICON_MAP]->data[i] =
+            (Uint8)map_art_color(map_art[i / ICON_W][i % ICON_W]);
 }
 
 
@@ -493,8 +535,8 @@ slot(const PartyBarState *s, int i, int x, int y, int fw, int fh)
 void
 party_bar_area(PartyBarRect *r)
 {
-    /* the most icons a strip has (the map's eight) */
-    r->w = 8 * ICON_STEP + 4 + 2;
+    /* the most icons a strip has (the map's nine) */
+    r->w = 9 * ICON_STEP + 4 + 2;
     r->h = STRIP_H;
     r->x = (screen_width - r->w) / 2;
     r->y = screen_height - 9 - STRIP_H;
@@ -544,8 +586,16 @@ party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
         int ix = 4 + i * ICON_STEP, k = s->icons[i], j;
         if (k < 0 || k >= PARTY_BAR_ICONS)
             continue;
-        for (j = 0; j < ICON_W * ICON_H; ++j)
-            fill(ix + j % ICON_W, 4 + j / ICON_W, 1, 1, icons[k]->data[j]);
+        for (j = 0; j < ICON_W * ICON_H; ++j) {
+            int v = icons[k]->data[j];
+            if (s->dim & (1 << i)) {
+                /* nothing to do: dark greys */
+                const Uint8 *c = menu_palette->colors + 3 * v;
+                int g = (c[0] * 30 + c[1] * 59 + c[2] * 11) / 100;
+                v = g < 12 ? C_BLACK : g < 28 ? 0x54 : g < 44 ? 0x55 : 0x56;
+            }
+            fill(ix + j % ICON_W, 4 + j / ICON_W, 1, 1, v);
+        }
         l->words[i].x = x + ix - 1;
         l->words[i].y = l->strip.y;
         l->words[i].w = ICON_STEP;

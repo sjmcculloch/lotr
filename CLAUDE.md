@@ -140,9 +140,13 @@ at a data folder.
   190): the original bar's own pictures (GUI_MENU, 32x26 at x 124+39i,
   y 6 / 37) shrunk to 21x17 and mapped to the interface colours
   0x40-0x5f: Attack Get Talk Use Skill Magic Journal (View's scroll)
+  Map (pixel art drawn in partybar.c, `map_art`, interface colours)
   Options (disk); combat Attack Magic Skill Use End turn (Exit's
-  picture). Map stays on Tab. Pointing at an icon shows its word above
-  it.
+  picture). Pointing at an icon shows its word above it. Icons with
+  nothing to do are dark grey and ignore clicks (keys still work), by
+  `party_bar_idle()`: the lists their dialogs would show are empty, for
+  choosed_character else the leader (Attack: nobody near / in bow
+  range; Get: no spot objects; Use: no items; Skill, Magic: none).
   Faces share 63 colours at 0xc0-0xfe (median cut over the
   faces shown; portraits bring their own 32 at 0x60, so only one shows
   truly at a time); `gui_set_palette()` puts them back; the overview's

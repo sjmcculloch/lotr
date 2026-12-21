@@ -24,13 +24,13 @@
 #include "character.h"
 
 #define PARTY_BAR_MEMBERS   10
-#define PARTY_BAR_WORDS      8
-#define PARTY_BAR_ICONS     10  /* the original bar's pictures */
+#define PARTY_BAR_WORDS     10
+#define PARTY_BAR_ICONS     11  /* the original bar's ten pictures, Map */
 
 /* the pictures, as on the original bar */
 enum { PARTY_ICON_ATTACK, PARTY_ICON_VIEW, PARTY_ICON_GET, PARTY_ICON_USE,
     PARTY_ICON_SKILL, PARTY_ICON_MAGIC, PARTY_ICON_TALK, PARTY_ICON_LEADER,
-    PARTY_ICON_OPTIONS, PARTY_ICON_EXIT };
+    PARTY_ICON_OPTIONS, PARTY_ICON_EXIT, PARTY_ICON_MAP };
 
 /* the face palette: colours the faces share (0xff is pixmaps'
    transparent colour, so it stays out) */
@@ -49,6 +49,7 @@ typedef struct {
     int targets;                /* bit i: member i can be chosen (Give) */
     const char *words[PARTY_BAR_WORDS]; /* what each icon does */
     int icons[PARTY_BAR_WORDS];         /* PARTY_ICON_* */
+    int dim;                            /* bit i: icon i has nothing to do */
     int nwords;
 } PartyBarState;
 

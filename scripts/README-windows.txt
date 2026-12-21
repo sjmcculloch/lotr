@@ -148,10 +148,12 @@ keeps its full height.
            it is over), grey "dead" is dead. A knocked-out face is
            dimmed, a dead one grey.
   Icons    sword Attack, hand Get, TALK, Use, Skill, Magic, scroll
-           Journal, disk Options: click one (point at it for its
-           word), or press its key (A G T U S M J O) as before. Map
-           stays on Tab. In a fight: Attack Magic Skill Use, and the
-           Exit picture ends the turn; whose turn it is has a red frame.
+           Journal, map Map, disk Options: click one (point at it for
+           its word), or press its key (A G T U S M J Tab O) as before.
+           An icon is dark grey when there is nothing to do: nobody
+           to attack, nothing to get, no items, skills or spells. In a
+           fight: Attack Magic Skill Use, and the Exit picture ends
+           the turn; whose turn it is has a red frame.
   Items    right click a face (or press I for the leader) for their
            sheet: life, strength, items (* weapon, & armour, ^ shield,
            ! the Ring worn), Skill, Magic. < and > go to the next

@@ -750,6 +750,7 @@ static PartyBarLayout bar_layout;
 static Character *bar_members[PARTY_BAR_MEMBERS];
 static int bar_n = 0;
 static int bar_word_keys[PARTY_BAR_WORDS];
+static int bar_dim = 0;         /* icons with nothing to do */
 static const char *bar_words[PARTY_BAR_WORDS];
 static int bar_targets = 0;     /* faces the Give dialog offers */
 
@@ -764,15 +765,45 @@ gui_party_bar_shown(void)
         && dialog_mode != DIALOG_BOOK && dialog_mode != DIALOG_DIED;
 }
 
+/* 1 if the action of this key has nothing to do now: the same lists
+   its dialog would show (for choosed_character, else the leader, as
+   main_menu_show() picks) are empty */
+static int
+party_bar_idle(int key)
+{
+    int codes[10], buy;
+    CommandSpot *spot;
+    Character *c = choosed_character ? choosed_character : game_get_leader();
+
+    if (c == NULL)
+        return 0;
+    switch (key) {
+        case 'a':
+            return !(combat_get_mode() && combat_in_bow_range(c, codes))
+                && map_npc_stay_near(c, codes, 0) <= 0;
+        case 'g':
+            return !(spot = game_get_actual_spot())
+                || !spot_get_objects(spot, &buy);
+        case 'u':
+            return c->items_num <= 0;
+        case 's':
+            return c->skills_num <= 0;
+        case 'm':
+            return c->spells_num <= 0;
+    }
+    return 0;
+}
+
 static void
 party_bar_show(void)
 {
     static const char *map_words[] = { "Attack", "Get", "Talk", "Use",
-        "Skill", "Magic", "Journal", "Options" };
-    static const int map_keys[] = { 'a', 'g', 't', 'u', 's', 'm', 'j', 'o' };
+        "Skill", "Magic", "Journal", "Map", "Options" };
+    static const int map_keys[] =
+        { 'a', 'g', 't', 'u', 's', 'm', 'j', KEY_TAB, 'o' };
     static const int map_icons[] = { PARTY_ICON_ATTACK, PARTY_ICON_GET,
         PARTY_ICON_TALK, PARTY_ICON_USE, PARTY_ICON_SKILL, PARTY_ICON_MAGIC,
-        PARTY_ICON_VIEW, PARTY_ICON_OPTIONS };
+        PARTY_ICON_VIEW, PARTY_ICON_MAP, PARTY_ICON_OPTIONS };
     static const char *combat_words[] =
         { "Attack", "Magic", "Skill", "Use", "End turn" };
     static const int combat_keys[] = { 'a', 'm', 's', 'u', 'x' };
@@ -792,13 +823,16 @@ party_bar_show(void)
     state.leader = game_get_leader();
     state.turn = combat ? choosed_character : NULL;
     state.targets = dialog_mode == DIALOG_SHEET_GIVE ? bar_targets : 0;
-    state.nwords = combat ? 5 : 8;
+    state.nwords = combat ? 5 : 9;
     for (i = 0; i < state.nwords; ++i) {
         state.words[i] = combat ? combat_words[i] : map_words[i];
         state.icons[i] = combat ? combat_icons[i] : map_icons[i];
         bar_word_keys[i] = combat ? combat_keys[i] : map_keys[i];
         bar_words[i] = state.words[i];
+        if (party_bar_idle(bar_word_keys[i]))
+            state.dim |= 1 << i;
     }
+    bar_dim = state.dim;
 
     gui_set_full_window();
     party_bar_draw(&state, &bar_layout);
@@ -3484,7 +3518,7 @@ gui_party_bar_key(int key)
 
     if (key >= GUI_MOUSE_KEY_WORD) {
         i = key - GUI_MOUSE_KEY_WORD;
-        if (i < PARTY_BAR_WORDS
+        if (i < PARTY_BAR_WORDS && !(bar_dim & (1 << i))
             && (dialog_mode == DIALOG_NONE || dialog_mode == MAIN_MENU))
             return bar_word_keys[i];
         return 0;
@@ -5350,8 +5384,9 @@ party_bar_hover(int x, int y)
                 && y >= bar_layout.words[i].y
                 && y < bar_layout.words[i].y + bar_layout.words[i].h)
                 hand = i;
-        lotr_mouse_pointer(hand >= 0 ? LOTR_POINTER_HAND
-                           : LOTR_POINTER_ARROW);
+        /* a dimmed icon (nothing to do) keeps the arrow */
+        lotr_mouse_pointer(hand >= 0 && !(bar_dim & (1 << hand))
+                           ? LOTR_POINTER_HAND : LOTR_POINTER_ARROW);
         if (hand >= 0 && bar_words[hand]) {
             len = strlen(bar_words[hand]);
             label = hover_label_new(bar_words[hand], len, HOVER_PARTY);
