@@ -1646,6 +1646,7 @@ enum {
     SETTING_HERE_MENU,
     SETTING_TALK_TOPICS,
     SETTING_HOVER_NAMES,
+    SETTING_CURSOR,
     SETTINGS_NUM
 };
 
@@ -1673,7 +1674,7 @@ dialog_settings_draw(void)
         "Music", "Music volume", "Effects volume", "Display", "Fullscreen",
         "Pixel shape", "Widescreen", "HD map", "HD 3D figures",
         "HD props", "Click to talk", "Click leader",
-        "Talk topics", "Names on hover"
+        "Talk topics", "Names on hover", "Mouse pointer"
     };
     static const char *topics_names[3] = { "Off", "Seen", "All (spoilers)" };
     static const char *display_names[LOTR_DISPLAY_FILTERS] = {
@@ -1732,6 +1733,10 @@ dialog_settings_draw(void)
             case SETTING_HOVER_NAMES:
                 snprintf(value, sizeof(value), "%s",
                          gui_hover_names ? "On" : "Off");
+                break;
+            case SETTING_CURSOR:
+                snprintf(value, sizeof(value), "%s",
+                         lotr_cursor_game() ? "Game" : "System");
                 break;
             case SETTING_HD_MODELS:
                 snprintf(value, sizeof(value), "%s",
@@ -1823,6 +1828,9 @@ dialog_settings_key(int key)
                 break;
             case SETTING_HD:
                 lotr_set_hd(!lotr_hd());
+                break;
+            case SETTING_CURSOR:
+                lotr_set_cursor_game(!lotr_cursor_game());
                 break;
             case SETTING_HD_MODELS:
                 lotr_set_hd_models(!lotr_hd_models());

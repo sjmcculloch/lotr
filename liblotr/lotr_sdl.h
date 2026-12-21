@@ -105,6 +105,12 @@ extern int lotr_mouse_position(int *x, int *y);
 #define LOTR_POINTER_HAND  1
 extern void lotr_mouse_pointer(int shape);
 
+/* the game's own pointers (drawn arrow and hand) rather than the
+   system's; on by default, remembered in settings.txt (cursor =
+   game|system); the system's are used if SDL can't make them */
+extern int lotr_cursor_game(void);
+extern void lotr_set_cursor_game(int on);
+
 /* disable keyboard input */
 extern void lotr_input_disable(void);
 

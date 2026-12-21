@@ -130,6 +130,14 @@ static int lotr_pointer_lx, lotr_pointer_ly;
 /* pointer shapes (lotr_mouse_pointer()); NULL if SDL has none */
 static SDL_Cursor *lotr_cursor_arrow = NULL, *lotr_cursor_hand = NULL;
 static int lotr_cursor_shape = LOTR_POINTER_ARROW;
+static SDL_Cursor *lotr_cursor_current = NULL;    /* the one set */
+
+/* the game's own pointers (lotr_mouse_pointer(), setting cursor) */
+static int cursor_game = 1;             /* the setting */
+static int cursor_game_failed = 0;      /* SDL could not make them */
+static SDL_Cursor *cursor_game_made[2] = { NULL, NULL };
+static int cursor_game_scale = 0;
+static void cursor_game_free(void);
 
 
 #ifdef HAVE_LIBSDL_MIXER
@@ -265,6 +273,8 @@ lotr_system_init(void)
             hd3d_set_enabled(SDL_strcasecmp(name, "off") != 0);
         if (lotr_setting_get("hd_props", name, sizeof(name)))
             hdprops_set_enabled(SDL_strcasecmp(name, "off") != 0);
+        if (lotr_setting_get("cursor", name, sizeof(name)))
+            cursor_game = SDL_strcasecmp(name, "system") != 0;
         lotr_update_title();
     }
 
@@ -321,6 +331,8 @@ lotr_system_close(void)
     if (lotr_cursor_arrow)
         SDL_FreeCursor(lotr_cursor_arrow);
     lotr_cursor_hand = lotr_cursor_arrow = NULL;
+    cursor_game_free();
+    lotr_cursor_current = NULL;
     if (filter_texture)
         SDL_DestroyTexture(filter_texture);
     if (scanline_texture)
@@ -569,6 +581,9 @@ lotr_poll_events(void)
                     || event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED
                     || event.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
                     lotr_pointer_valid = 0;
+                /* the game's pointer follows the window's scale */
+                if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
+                    lotr_mouse_pointer(lotr_cursor_shape);
                 break;
 
             /* the renderer lost its textures (Direct3D) */
@@ -717,27 +732,207 @@ lotr_mouse_position(int *x, int *y)
 }
 
 
+/*
+  the game's own pointers (setting cursor = game|system): an arrow and a
+  pointing hand drawn here as pixel art in the menu's gold and browns,
+  given to SDL as colour cursors (so never part of the frame), each art
+  pixel a square of the window's whole-number scale
+*/
+
+#define CURSOR_ART_W 14
+#define CURSOR_ART_H 17
+#define CURSOR_MAX_SCALE 8
+
+static const char *const cursor_art[2][CURSOR_ART_H] = {
+    {                           /* LOTR_POINTER_ARROW */
+     "K.............",
+     "KK............",
+     "KLK...........",
+     "KLGK..........",
+     "KLGGK.........",
+     "KLGGGK........",
+     "KLGGGGK.......",
+     "KLGGGGGK......",
+     "KLGGGGGGK.....",
+     "KLGGGGGGGK....",
+     "KLGGGGKKKKK...",
+     "KLGKGGK.......",
+     "KLK.KGDK......",
+     "KK..KGDK......",
+     "K....KGDK.....",
+     ".....KGDK.....",
+     "......KK......",
+     },
+    {                           /* LOTR_POINTER_HAND */
+     ".....KK.......",
+     "....KLGK......",
+     "....KLGK......",
+     "....KLGK......",
+     "....KLGKKK....",
+     "....KLGKLGKK..",
+     "..KKKLGKLGKLK.",
+     ".KLGKLGKLGKLGK",
+     ".KLGKLGGGGGGGK",
+     ".KLGGGGGGGGGDK",
+     "..KGGGGGGGGGDK",
+     "..KGGGGGGGGGDK",
+     "...KGGGGGGGDK.",
+     "...KDGGGGGDDK.",
+     "....KDDDDDDK..",
+     "....KKKKKKKK..",
+     "..............",
+     },
+};
+
+/* hot spot in half art pixels: the arrow's tip, the finger's tip */
+static const int cursor_hot2[2][2] = { {0, 0}, {11, 1} };
+
+
+static int lotr_view_height(void);
+
+static Uint32
+cursor_colour(char c)
+{
+    switch (c) {
+        case 'K':
+            return 0xff180c00;  /* outline: near black, warm */
+        case 'D':
+            return 0xff602000;  /* dark brown */
+        case 'G':
+            return 0xfff0a000;  /* the menu border's gold */
+        case 'L':
+            return 0xfff8e070;  /* light gold */
+        default:
+            return 0;           /* see-through */
+    }
+}
+
+/* whole-number scale of the window over the picture (game pixels), 1..8 */
+static int
+cursor_window_scale(void)
+{
+    int w, h, s;
+
+    if (main_window == NULL)
+        return 1;
+    SDL_GetWindowSize(main_window, &w, &h);
+    s = w / fb_w;
+    if (h / lotr_view_height() < s)
+        s = h / lotr_view_height();
+    if (s < 1)
+        s = 1;
+    if (s > CURSOR_MAX_SCALE)
+        s = CURSOR_MAX_SCALE;
+    return s;
+}
+
+static void
+cursor_game_free(void)
+{
+    int i;
+
+    for (i = 0; i < 2; ++i) {
+        if (cursor_game_made[i] == lotr_cursor_current)
+            lotr_cursor_current = NULL;
+        if (cursor_game_made[i])
+            SDL_FreeCursor(cursor_game_made[i]);
+        cursor_game_made[i] = NULL;
+    }
+    cursor_game_scale = 0;
+}
+
+/* the game's pointers at the window's scale; 0 if SDL can't make them */
+static int
+cursor_game_ready(void)
+{
+    SDL_Surface *surface;
+    Uint32 *row, colour;
+    int s, i, x, y;
+
+    if (!cursor_game || cursor_game_failed)
+        return 0;
+    s = cursor_window_scale();
+    if (s == cursor_game_scale)
+        return 1;
+    cursor_game_free();
+
+    for (i = 0; i < 2; ++i) {
+        surface = SDL_CreateRGBSurfaceWithFormat(0, CURSOR_ART_W * s,
+                                                 CURSOR_ART_H * s, 32,
+                                                 SDL_PIXELFORMAT_ARGB8888);
+        if (surface == NULL)
+            break;
+        for (y = 0; y < CURSOR_ART_H * s; ++y) {
+            row = (Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
+            for (x = 0; x < CURSOR_ART_W * s; ++x) {
+                colour = cursor_colour(cursor_art[i][y / s][x / s]);
+                row[x] = colour;
+            }
+        }
+        cursor_game_made[i] = SDL_CreateColorCursor(surface,
+                                                    cursor_hot2[i][0] * s / 2,
+                                                    cursor_hot2[i][1] * s / 2);
+        SDL_FreeSurface(surface);
+        if (cursor_game_made[i] == NULL)
+            break;
+    }
+    if (i < 2) {
+        fprintf(stderr, "lotr: game pointer: %s; using the system's\n",
+                SDL_GetError());
+        cursor_game_free();
+        cursor_game_failed = 1;
+        return 0;
+    }
+    cursor_game_scale = s;
+    return 1;
+}
+
+
 void
 lotr_mouse_pointer(int shape)
 {
     SDL_Cursor *cursor;
 
-    if (shape == lotr_cursor_shape)
+    if (shape != LOTR_POINTER_HAND)
+        shape = LOTR_POINTER_ARROW;
+    if (cursor_game_ready()) {
+        cursor = cursor_game_made[shape];
+    } else {
+        if (shape == LOTR_POINTER_HAND && lotr_cursor_hand == NULL)
+            lotr_cursor_hand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
+        if (shape == LOTR_POINTER_ARROW && lotr_cursor_arrow == NULL)
+            lotr_cursor_arrow =
+                SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
+        cursor = shape == LOTR_POINTER_HAND ? lotr_cursor_hand
+            : lotr_cursor_arrow;
+        /* never leave the hand up for want of an arrow; SDL owns the
+           default cursor, so it is not kept in lotr_cursor_arrow */
+        if (cursor == NULL && shape == LOTR_POINTER_ARROW)
+            cursor = SDL_GetDefaultCursor();
+        if (cursor == NULL)
+            return;             /* no such pointer here: keep what is shown */
+    }
+    if (cursor == lotr_cursor_current)
         return;
-    if (shape == LOTR_POINTER_HAND && lotr_cursor_hand == NULL)
-        lotr_cursor_hand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
-    if (shape == LOTR_POINTER_ARROW && lotr_cursor_arrow == NULL)
-        lotr_cursor_arrow = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
-    cursor = shape == LOTR_POINTER_HAND ? lotr_cursor_hand
-        : lotr_cursor_arrow;
-    /* never leave the hand up for want of an arrow; SDL owns the
-       default cursor, so it is not kept in lotr_cursor_arrow */
-    if (cursor == NULL && shape == LOTR_POINTER_ARROW)
-        cursor = SDL_GetDefaultCursor();
-    if (cursor == NULL)
-        return;                 /* no such pointer here: keep what is shown */
     SDL_SetCursor(cursor);
     lotr_cursor_shape = shape;
+    lotr_cursor_current = cursor;
+}
+
+
+int
+lotr_cursor_game(void)
+{
+    return cursor_game;
+}
+
+
+void
+lotr_set_cursor_game(int on)
+{
+    cursor_game = on != 0;
+    lotr_setting_set("cursor", cursor_game ? "game" : "system");
+    lotr_mouse_pointer(lotr_cursor_shape);
 }
 
 
@@ -819,6 +1014,7 @@ lotr_apply_view(void)
     SDL_RenderSetIntegerScale(main_window_renderer,
                               aspect_43 ? SDL_FALSE : SDL_TRUE);
     scanline_scale = 0;
+    lotr_mouse_pointer(lotr_cursor_shape);      /* its scale may change */
     /* the pointer is kept in logical coordinates, which a new logical
        size makes stale: it points at nothing until it moves again */
     lotr_pointer_valid = 0;
