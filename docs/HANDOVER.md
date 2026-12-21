@@ -46,6 +46,7 @@ stand and where the things that are not in the repo live.
     three (`concepts3.html`) put the original menu's pictures in as
     icons; he picked H (faces a third, top left; icons two-thirds,
     bottom centre). Picking a leader now swaps places (`9282932`).
+    Then a drawn Map icon and dark icons with nothing to do (`b65ef7c`).
   Objects are not tiles in Vol. I: they are spot rectangles whose script
   shows the text on entry and may wait at an ACTION; there are no levers
   or switches in Vol. I's scripts. Details in `CLAUDE.md` (Mouse).
@@ -94,8 +95,9 @@ has been played on the real machine:
   and 864; `partybar_on.c`: leader by face, sheet, Give to a face,
   Drop, Eat, I, words, 19 checks, plus screenshots; rerun for the
   top-row layout, all ok at 320 and 864). Not checked at all:
-  the combat strip and red turn frame (`combat_start()` runs the fight
-  itself, so the harness can't stop in it), right click in a fight,
+  a real fight with the bar (`combat_start()` runs the fight itself,
+  so the harness can't stop in it; the combat icons and red frame were
+  only drawn from a made-up state), right click in a fight,
   Give to someone outside the party (trade confirmation), the bar in HD
   and with 4:3 pixels, the hover label on Windows.
 
