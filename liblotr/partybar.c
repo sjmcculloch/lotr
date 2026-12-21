@@ -1,9 +1,10 @@
 /****************************************************************************
 
     partybar.c
-    the party bar: a face per party member, life under each, and a strip
-    of action words; an alternative to the original menu bar (setting
-    menu_bar = party)
+    the party bar: a face per party member along the top of the map, life
+    under each, and a strip of action words along its bottom, both over
+    the map (no frame of their own; the map keeps its full height); an
+    alternative to the original menu bar (setting menu_bar = party)
 
 
     Lord of the Rings game engine
@@ -13,8 +14,9 @@
     License as published by the Free Software Foundation; either
     version 2.1 of the License, or (at your option) any later version.
 
-    The bar has the original's height and chain. The faces are the game's
-    own portraits, cropped 1:1 around the face: no pixel is scaled.
+    The faces are the game's own portraits, each whole, shrunk evenly
+    (area average: half size, or a third when ten don't fit in a row), so
+    every face is framed as its artist framed it; nothing is generated.
     A portrait carries its own 32 colours, loaded into 0x60-0x7f when it
     is drawn, so the screen shows only one portrait truly at a time; the
     faces instead share PARTY_BAR_NCOLORS colours from PARTY_BAR_COLORS on
@@ -45,32 +47,28 @@
 #define C_GREY    0x56
 #define C_RED     0x5e
 
-#define FACE_H     31           /* face rows in a slot */
-#define SLOT_H     43
-#define SLOT_MAX   48           /* widest slot */
-#define CHAIN      8            /* chain border */
-#define STRIP_Y    8            /* the words' parchment, 10 rows */
-#define STRIP_H    10
-#define SLOTS_Y    20
+#define CLEAR 0xff     /* pixmaps' transparent colour */
+#define STRIP_H    14           /* black edge, gold edge, 10 rows of words */
+#define SLOT_GAP    2           /* between two slots */
 
-static Pixmap *menu_pixmap = NULL;
 static Pixmap **menu_font = NULL;
 
-static Pixmap *bar = NULL;      /* the bar is made here, then drawn once */
+static Pixmap *cur = NULL;      /* what fill() and text() draw into */
+static Pixmap *row = NULL;      /* the faces are made here, then drawn */
+static Pixmap *strip = NULL;    /* the words */
 
 /* faces made for these members at this width */
 static int faces_ids[PARTY_BAR_MEMBERS];
 static int faces_portraits[PARTY_BAR_MEMBERS];
 static int faces_n = -1;
-static int faces_w = 0;
+static int faces_w = 0, faces_h = 0;
 static Pixmap *faces[PARTY_BAR_MEMBERS];
 static Palette face_palette;
 
 
 void
-party_bar_init(Pixmap *menu, Pixmap **font)
+party_bar_init(Pixmap **font)
 {
-    menu_pixmap = menu;
     menu_font = font;
 }
 
@@ -93,9 +91,11 @@ void
 party_bar_close(void)
 {
     party_bar_flush();
-    if (bar)
-        pixmap_free(bar);
-    bar = NULL;
+    if (row)
+        pixmap_free(row);
+    if (strip)
+        pixmap_free(strip);
+    row = strip = NULL;
 }
 
 
@@ -125,38 +125,43 @@ party_bar_life_state(const Character *c)
   faces
 */
 
-/* where to crop a portrait: centred on its skin (6 bit colours) */
+/* the whole portrait (cut to w:h's shape, centred) shrunk to w x h, each
+   pixel the area average of the portrait's (6 bit colours) */
 static void
-face_crop(Portrait *p, int w, int h, int *ox, int *oy)
+face_shrink(Portrait *p, int w, int h, Uint8 *out)
 {
-    long sx = 0, sy = 0, n = 0;
-    int x, y, pw = p->pixmap->width, ph = p->pixmap->height;
+    int pw = p->pixmap->width, ph = p->pixmap->height;
+    double sw = pw, sh = ph, ox = 0, oy = 0;
+    int x, y, i, j, k;
 
-    for (y = 0; y < ph; ++y)
-        for (x = 0; x < pw; ++x) {
-            const Uint8 *c = p->palette->colors + 3 * p->pixmap->data[y * pw + x];
-            if (c[0] > 45 && c[1] > 22 && c[2] > 15 && c[0] > c[1] + 7
-                && c[1] > c[2]) {
-                sx += x;
-                sy += y;
-                ++n;
-            }
-        }
-    if (n < 30) {
-        sx = pw / 2;
-        sy = ph / 2;
-        n = 1;
+    if (sw * h > sh * w) {
+        sw = sh * w / h;
+        ox = (pw - sw) / 2;
+    } else {
+        sh = sw * h / w;
+        oy = (ph - sh) / 2;
     }
-    *ox = sx / n - w / 2;
-    *oy = sy / n - h / 2 + 2;
-    if (*ox > pw - w)
-        *ox = pw - w;
-    if (*ox < 0)
-        *ox = 0;
-    if (*oy > ph - h)
-        *oy = ph - h;
-    if (*oy < 0)
-        *oy = 0;
+    for (y = 0; y < h; ++y)
+        for (x = 0; x < w; ++x) {
+            double x0 = ox + sw * x / w, x1 = ox + sw * (x + 1) / w;
+            double y0 = oy + sh * y / h, y1 = oy + sh * (y + 1) / h;
+            double sum[3] = { 0, 0, 0 }, area = 0;
+            for (j = (int)y0; j < y1 && j < ph; ++j)
+                for (i = (int)x0; i < x1 && i < pw; ++i) {
+                    double wx = (i + 1 < x1 ? i + 1 : x1) - (i > x0 ? i : x0);
+                    double wy = (j + 1 < y1 ? j + 1 : y1) - (j > y0 ? j : y0);
+                    const Uint8 *c = p->palette->colors
+                        + 3 * p->pixmap->data[j * pw + i];
+                    if (wx <= 0 || wy <= 0)
+                        continue;
+                    for (k = 0; k < 3; ++k)
+                        sum[k] += wx * wy * c[k];
+                    area += wx * wy;
+                }
+            for (k = 0; k < 3; ++k)
+                out[3 * (y * w + x) + k] =
+                    area > 0 ? (Uint8)(sum[k] / area + 0.5) : 0;
+        }
 }
 
 
@@ -245,17 +250,16 @@ nearest(Uint8 pal[][3], int n, const Uint8 *c)
 }
 
 
-/* the faces for these members at this width, unless they are made */
+/* the faces for these members at this size, unless they are made */
 static void
-make_faces(const PartyBarState *s, int w)
+make_faces(const PartyBarState *s, int w, int h)
 {
     Uint8 pal[PARTY_BAR_NCOLORS][3];
-    Uint8 *colors;
-    int ox[PARTY_BAR_MEMBERS], oy[PARTY_BAR_MEMBERS];
-    Portrait *p[PARTY_BAR_MEMBERS];
-    int i, x, y, n = 0, k;
+    Uint8 *rgb, *colors;
+    Portrait *p;
+    int i, x, k;
 
-    if (faces_n == s->n && faces_w == w) {
+    if (faces_n == s->n && faces_w == w && faces_h == h) {
         for (i = 0; i < s->n; ++i)
             if (faces_ids[i] != s->members[i]->id
                 || faces_portraits[i] != s->members[i]->portrait)
@@ -265,23 +269,18 @@ make_faces(const PartyBarState *s, int w)
     }
 
     party_bar_flush();
-    colors = lotr_malloc(3 * s->n * w * FACE_H);
+    rgb = lotr_malloc(3 * s->n * w * h);
+    memset(rgb, 0, 3 * s->n * w * h);
     for (i = 0; i < s->n; ++i) {
-        p[i] = portrait_get(s->members[i]->portrait);
         faces_ids[i] = s->members[i]->id;
         faces_portraits[i] = s->members[i]->portrait;
-        if (p[i] == NULL || p[i]->pixmap->width < w
-            || p[i]->pixmap->height < FACE_H)
-            continue;
-        face_crop(p[i], w, FACE_H, ox + i, oy + i);
-        for (y = 0; y < FACE_H; ++y)
-            for (x = 0; x < w; ++x) {
-                int v = p[i]->pixmap->data[(oy[i] + y) * p[i]->pixmap->width
-                                           + ox[i] + x];
-                memcpy(colors + 3 * n++, p[i]->palette->colors + 3 * v, 3);
-            }
+        p = portrait_get(s->members[i]->portrait);
+        if (p != NULL && p->pixmap->width > 0 && p->pixmap->height > 0)
+            face_shrink(p, w, h, rgb + 3 * i * w * h);
     }
-    k = median_cut(colors, n, pal, PARTY_BAR_NCOLORS);
+    colors = lotr_malloc(3 * s->n * w * h);
+    memcpy(colors, rgb, 3 * s->n * w * h);
+    k = median_cut(colors, s->n * w * h, pal, PARTY_BAR_NCOLORS);
     free(colors);
 
     memset(&face_palette, 0, sizeof(face_palette));
@@ -289,32 +288,21 @@ make_faces(const PartyBarState *s, int w)
         memcpy(face_palette.colors + 3 * (PARTY_BAR_COLORS + i), pal[i], 3);
 
     for (i = 0; i < s->n; ++i) {
-        int map[256];
-        faces[i] = pixmap_new(w, FACE_H);
-        memset(faces[i]->data, C_BLACK, w * FACE_H);
-        if (p[i] == NULL || p[i]->pixmap->width < w
-            || p[i]->pixmap->height < FACE_H)
-            continue;
-        for (x = 0; x < 256; ++x)
-            map[x] = -1;
-        for (y = 0; y < FACE_H; ++y)
-            for (x = 0; x < w; ++x) {
-                int v = p[i]->pixmap->data[(oy[i] + y) * p[i]->pixmap->width
-                                           + ox[i] + x];
-                if (map[v] < 0)
-                    map[v] = PARTY_BAR_COLORS
-                        + nearest(pal, k, p[i]->palette->colors + 3 * v);
-                faces[i]->data[y * w + x] = (Uint8)map[v];
-            }
+        faces[i] = pixmap_new(w, h);
+        for (x = 0; x < w * h; ++x)
+            faces[i]->data[x] = k > 0 ? (Uint8)(PARTY_BAR_COLORS
+                + nearest(pal, k, rgb + 3 * (i * w * h + x))) : C_BLACK;
     }
+    free(rgb);
     faces_n = s->n;
     faces_w = w;
+    faces_h = h;
     party_bar_set_palette();
 }
 
 
 /*
-  drawing into the bar pixmap
+  drawing into the row and strip pixmaps
 */
 
 static void
@@ -323,10 +311,10 @@ fill(int x, int y, int w, int h, int color)
     int i;
 
     for (; h > 0; --h, ++y)
-        if (y >= 0 && y < bar->height)
+        if (y >= 0 && y < cur->height)
             for (i = x; i < x + w; ++i)
-                if (i >= 0 && i < bar->width)
-                    bar->data[y * bar->width + i] = (Uint8)color;
+                if (i >= 0 && i < cur->width)
+                    cur->data[y * cur->width + i] = (Uint8)color;
 }
 
 
@@ -372,37 +360,28 @@ text(int x, int y, const char *s, int ink, int outline)
 }
 
 
-/* the original bar's chain, along any width */
+/* a transparent pixmap of w x h in *pm (kept while the size is the same) */
 static void
-chain(int w)
+canvas(Pixmap **pm, int w, int h)
 {
-    int x, y, sx, mw = menu_pixmap->width;
-
-    memset(bar->data, C_BLACK, bar->datasize);
-    for (x = 0; x < w; ++x) {
-        if (x < 20)
-            sx = x;
-        else if (x >= w - 20)
-            sx = mw - (w - x);
-        else
-            sx = 20 + (x - 20) % 10;
-        for (y = 0; y < CHAIN; ++y) {
-            bar->data[y * w + x] = menu_pixmap->data[y * mw + sx];
-            bar->data[(PARTY_BAR_HEIGHT - 1 - y) * w + x] =
-                menu_pixmap->data[(PARTY_BAR_HEIGHT - 1 - y) * mw + sx];
-        }
-        if (x < CHAIN || x >= w - CHAIN)
-            for (y = CHAIN; y < PARTY_BAR_HEIGHT - CHAIN; ++y)
-                bar->data[y * w + x] = menu_pixmap->data[y * mw + sx];
+    if (*pm == NULL || (*pm)->width != w || (*pm)->height != h) {
+        if (*pm)
+            pixmap_free(*pm);
+        *pm = pixmap_new(w, h);
+        (*pm)->hasalpha = 1;
+        (*pm)->alpha = CLEAR;
     }
+    memset((*pm)->data, CLEAR, (*pm)->datasize);
+    cur = *pm;
 }
 
 
+/* a slot at x, y of the row: face fw x fh, life under it */
 static void
-slot(const PartyBarState *s, int i, const PartyBarRect *r, int bx, int by)
+slot(const PartyBarState *s, int i, int x, int y, int fw, int fh)
 {
     Character *c = s->members[i];
-    int x = r->x - bx, y = r->y - by, w = r->w, fw = w - 4;
+    int w = fw + 4, h = fh + 12;
     int frame, thick, j, k, fillw, color;
     char num[16];
 
@@ -418,13 +397,13 @@ slot(const PartyBarState *s, int i, const PartyBarRect *r, int bx, int by)
         frame = C_RED;
         thick = 2;
     }
-    fill(x, y, w, SLOT_H, frame);
-    fill(x + thick, y + thick, w - 2 * thick, SLOT_H - 2 * thick, C_BLACK);
+    fill(x, y, w, h, frame);
+    fill(x + thick, y + thick, w - 2 * thick, h - 2 * thick, C_BLACK);
 
     /* the face: dimmed (every other pixel) when knocked out, grey when
        dead */
     if (faces[i])
-        for (k = 0; k < FACE_H; ++k)
+        for (k = 0; k < fh; ++k)
             for (j = 0; j < fw; ++j) {
                 int v = faces[i]->data[k * fw + j];
                 if (c->life <= 0) {
@@ -438,103 +417,108 @@ slot(const PartyBarState *s, int i, const PartyBarRect *r, int bx, int by)
                 fill(x + 2 + j, y + 2 + k, 1, 1, v);
             }
 
-    /* life: a bar as long as their most, the number on it */
+    /* life: a bar as long as their most, their life on it (the most is
+       in the hover label) */
     color = c->life <= 0 ? C_DGREY : c->life < 6 ? C_RED
         : 2 * c->life <= c->end ? C_GOLD : C_GREEN;
-    fill(x + 2, y + 33, fw, 1, C_BLACK);
-    fill(x + 2, y + 34, fw, 7, C_DGREY);
+    fill(x + 2, y + 3 + fh, fw, 7, C_DGREY);
     fillw = c->end > 0 ? fw * (c->life < 0 ? 0 : c->life) / c->end : 0;
     if (fillw > fw)
         fillw = fw;
-    fill(x + 2, y + 34, fillw, 7, color);
+    fill(x + 2, y + 3 + fh, fillw, 7, color);
     if (c->life <= 0)
         snprintf(num, sizeof(num), fw >= 32 ? "dead" : "--");
-    else if (fw >= 40)
-        snprintf(num, sizeof(num), "%d/%d", c->life, c->end);
     else
         snprintf(num, sizeof(num), "%d", c->life);
-    if ((int)strlen(num) * 8 > fw)      /* "100/100" in a narrow slot */
-        snprintf(num, sizeof(num), "%d", c->life);
-    text(x + 2 + (fw - 8 * (int)strlen(num)) / 2, y + 34, num, C_WHITE,
+    text(x + 2 + (fw - 8 * (int)strlen(num)) / 2, y + 3 + fh, num, C_WHITE,
          C_BLACK);
+}
+
+
+/* the strip's width: its words with single gaps at 320, up to four on a
+   wide screen */
+static int
+strip_width(void)
+{
+    int w = screen_width - 24;
+
+    return w > 456 ? 456 : w;
 }
 
 
 void
 party_bar_area(PartyBarRect *r)
 {
-    /* 320, or wider on a wide screen (scrolls open in its SE corner) */
-    r->w = screen_width < PARTY_BAR_WIDE ? screen_width : PARTY_BAR_WIDE;
-    if (r->w < SCREEN_WIDTH)
-        r->w = SCREEN_WIDTH;
+    r->w = strip_width();
+    r->h = STRIP_H;
     r->x = (screen_width - r->w) / 2;
-    r->y = screen_height - PARTY_BAR_HEIGHT;
-    r->h = PARTY_BAR_HEIGHT;
+    r->y = screen_height - 9 - STRIP_H;
 }
 
 
 void
 party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
 {
-    int w, x, y, sw, i, n, chars, gap, len;
-
-    if (menu_pixmap == NULL || menu_pixmap->width < 40
-        || menu_pixmap->height < PARTY_BAR_HEIGHT)
-        return;
+    int w, x, i, n, chars, gap, len, fw, fh, step;
 
     memset(l, 0, sizeof(*l));
-    party_bar_area(&l->bar);
-    w = l->bar.w;
-    x = l->bar.x;
-    y = l->bar.y;
 
-    if (bar == NULL || bar->width != w) {
-        if (bar)
-            pixmap_free(bar);
-        bar = pixmap_new(w, PARTY_BAR_HEIGHT);
+    /* the faces: the whole portrait at half size (34 x 27), or a third
+       (24 x 19) when that row would not fit */
+    fw = 34;
+    fh = 27;
+    if (s->n * (fw + 4 + SLOT_GAP) - SLOT_GAP > screen_width - 16 - 8) {
+        fw = 24;
+        fh = 19;
     }
-    chain(w);
+    step = fw + 4 + SLOT_GAP;
+    if (s->n > 0) {
+        make_faces(s, fw, fh);
+        l->row.w = s->n * step - SLOT_GAP;
+        l->row.h = fh + 12;
+        l->row.x = (screen_width - l->row.w) / 2;
+        l->row.y = 11;
+        canvas(&row, l->row.w, l->row.h);
+        for (i = 0; i < s->n; ++i) {
+            l->slots[i].x = l->row.x + i * step;
+            l->slots[i].y = l->row.y;
+            l->slots[i].w = fw + 4;
+            l->slots[i].h = fh + 12;
+            slot(s, i, i * step, 0, fw, fh);
+        }
+        pixmap_draw(row, l->row.x, l->row.y);
+    }
 
-    /* the words, spaced out as far as they go */
+    /* the words, spaced out as far as they go, on parchment edged gold */
+    party_bar_area(&l->strip);
+    w = l->strip.w;
+    x = l->strip.x;
+    canvas(&strip, w, STRIP_H);
+    fill(0, 0, w, STRIP_H, C_BLACK);
+    fill(1, 1, w - 2, STRIP_H - 2, C_GOLD);
+    fill(2, 2, w - 4, STRIP_H - 4, C_PAPER);
     chars = 0;
     for (i = 0; i < s->nwords; ++i)
         chars += strlen(s->words[i]);
     gap = 1;
     if (s->nwords > 1) {
-        gap = ((w - 2 * CHAIN) / 8 - chars) / (s->nwords - 1);
+        gap = ((w - 12) / 8 - chars) / (s->nwords - 1);
         if (gap > 4)
             gap = 4;
         if (gap < 1)
             gap = 1;
     }
-    fill(CHAIN, STRIP_Y, w - 2 * CHAIN, STRIP_H, C_PAPER);
     len = chars + gap * (s->nwords > 0 ? s->nwords - 1 : 0);
-    n = CHAIN + ((w - 2 * CHAIN) - 8 * len) / 2;
+    n = (w - 8 * len) / 2;
     for (i = 0; i < s->nwords; ++i) {
         int k = strlen(s->words[i]);
-        text(n, STRIP_Y + 1, s->words[i], -1, -1);
+        text(n, 2, s->words[i], -1, -1);
         /* clickable up to half the gap either side */
         l->words[i].x = x + n - 4 * gap;
-        l->words[i].y = y + STRIP_Y;
+        l->words[i].y = l->strip.y;
         l->words[i].w = 8 * (k + gap);
         l->words[i].h = STRIP_H;
         n += 8 * (k + gap);
     }
-
-    /* the slots: up to 48 px, narrower with more than six */
-    n = s->n > 6 ? s->n : 6;
-    sw = (w - 2 * CHAIN) / n;
-    if (sw > SLOT_MAX)
-        sw = SLOT_MAX;
-    if (s->n > 0)
-        make_faces(s, sw - 6);
-    for (i = 0; i < s->n; ++i) {
-        l->slots[i].x = x + CHAIN + 1 + i * sw;
-        l->slots[i].y = y + SLOTS_Y;
-        l->slots[i].w = sw - 2;
-        l->slots[i].h = SLOT_H;
-        slot(s, i, l->slots + i, x, y);
-    }
-
-    pixmap_draw(bar, x, y);
+    pixmap_draw(strip, x, l->strip.y);
 }

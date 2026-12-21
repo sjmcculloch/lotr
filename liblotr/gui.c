@@ -236,7 +236,7 @@ gui_init(void)
                                  i * 8 + 7, j * 8 + 7);
 
 
-    party_bar_init(gui_components[GUI_MENU], gui_font);
+    party_bar_init(gui_font);
 
     gui_life_bar = pixmap_new(10, 100);
 
@@ -606,7 +606,7 @@ draw_scroll(int x, int y, int width, int height, const char *text[])
         width = -width;
         x = screen_width - 8 - size * (2 + width);
         y = screen_height - size * (2 + height);
-        /* the party bar's faces stay clickable: above it if it fits */
+        /* the party bar's words stay in sight: above them if it fits */
         if (gui_party_bar_shown()) {
             PartyBarRect bar;
             int h = size * (2 + height);
@@ -672,7 +672,7 @@ gui_set_map_area(int *width, int *height)
 {
 
 
-    if ((dialog_mode < MAIN_MENU && !gui_party_bar_shown())
+    if (dialog_mode < MAIN_MENU || gui_party_bar_shown()
         || screen_width > 320 /* Draw whole map for large screens */ ) {
 
 #if PIXEL_PRECISE
@@ -737,8 +737,10 @@ gui_set_full_window(void)
 #define MAX_LIFE_BAR 55
 
 /*
-  the party bar (setting menu_bar = party): faces of the party with life
-  under each, the leader framed gold, and a strip of action words. A click
+  the party bar (setting menu_bar = party): faces of the party along the
+  top of the map with life under each, the leader framed gold, and a
+  strip of action words along its bottom; the map keeps its full height.
+  A click
   on a face makes them leader (as SELECT LEADER), a right click opens
   their sheet (items: Equip/Use, Give, Drop); the words are keys.
 */
@@ -792,8 +794,11 @@ party_bar_show(void)
     gui_set_full_window();
     party_bar_draw(&state, &bar_layout);
 
-    gui_clickmap_add(bar_layout.bar.x, bar_layout.bar.y, bar_layout.bar.w,
-                     bar_layout.bar.h, 0);
+    /* clicks there never walk */
+    gui_clickmap_add(bar_layout.row.x, bar_layout.row.y, bar_layout.row.w,
+                     bar_layout.row.h, 0);
+    gui_clickmap_add(bar_layout.strip.x, bar_layout.strip.y,
+                     bar_layout.strip.w, bar_layout.strip.h, 0);
     for (i = 0; i < state.nwords; ++i)
         gui_clickmap_add(bar_layout.words[i].x, bar_layout.words[i].y,
                          bar_layout.words[i].w, bar_layout.words[i].h,
@@ -1077,7 +1082,7 @@ gui_message(const char *text, int small_window)
             formatted_text[lines++] = "";
         draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, 7, formatted_text);
     } else if (gui_party_bar_shown()) {
-        /* above the party bar */
+        /* above the party bar's words */
         PartyBarRect bar;
         party_bar_area(&bar);
         y = bar.y - SCROLL_ELEMENT_SIZE * (lines + 2);
@@ -5310,20 +5315,21 @@ hover_label_new(const char *text, int len, int ink)
     return label;
 }
 
-/* the pointer over the party bar: a face gets its name and life above
-   the bar; returns 0 if x, y is not on the bar */
+/* the pointer over the party bar: a face gets its name and life under
+   it; returns 0 if x, y is not on the faces or the words */
 static int
 party_bar_hover(int x, int y)
 {
     char text[48];
     Character *c;
     Pixmap *label;
-    PartyBarRect *r;
+    PartyBarRect *r = &bar_layout.row, *st = &bar_layout.strip;
     int i, len, w, h, lx, ly;
 
-    r = &bar_layout.bar;
-    if (!gui_party_bar_shown() || x < r->x || x >= r->x + r->w
-        || y < r->y || y >= r->y + r->h)
+    if (!gui_party_bar_shown()
+        || !((x >= r->x && x < r->x + r->w && y >= r->y && y < r->y + r->h)
+             || (x >= st->x && x < st->x + st->w && y >= st->y
+                 && y < st->y + st->h)))
         return 0;
 
     if ((i = party_bar_face_at(x, y)) < 0) {
@@ -5361,7 +5367,7 @@ party_bar_hover(int x, int y)
         lx = screen_width - 8 - w;
     if (lx < 8)
         lx = 8;
-    ly = r->y - HOVER_GAP - h;
+    ly = r->y + r->h + HOVER_GAP;
     if (graphics_overlay_begin(lx, ly, w, h)) {
         gui_set_full_window();
         pixmap_draw(label, lx, ly);

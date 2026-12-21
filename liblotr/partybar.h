@@ -1,8 +1,9 @@
 /****************************************************************************
 
     partybar.h
-    the party bar: a face per party member, life under each, and a strip
-    of action words; an alternative to the original menu bar
+    the party bar: a face per party member along the top of the map, life
+    under each, and a strip of action words along its bottom; an
+    alternative to the original menu bar
 
 
     Lord of the Rings game engine
@@ -21,8 +22,6 @@
 #include "graphics.h"
 #include "character.h"
 
-#define PARTY_BAR_HEIGHT    72  /* as the original bar */
-#define PARTY_BAR_WIDE     496  /* most it grows to on a wide screen */
 #define PARTY_BAR_MEMBERS   10
 #define PARTY_BAR_WORDS      8
 
@@ -46,20 +45,22 @@ typedef struct {
 } PartyBarState;
 
 typedef struct {
-    PartyBarRect bar;
+    PartyBarRect row;           /* the faces, along the top of the map */
+    PartyBarRect strip;         /* the words, along its bottom */
     PartyBarRect slots[PARTY_BAR_MEMBERS];
     PartyBarRect words[PARTY_BAR_WORDS];
 } PartyBarLayout;
 
-/* the original bar (for its chain) and the menu font */
-extern void party_bar_init(Pixmap *menu, Pixmap **font);
+/* the menu font */
+extern void party_bar_init(Pixmap **font);
 
 extern void party_bar_close(void);
 
-/* where the bar is (screen pixels) */
+/* where the strip of words is (screen pixels) */
 extern void party_bar_area(PartyBarRect *r);
 
-/* draws the bar at the bottom of the screen (full window) */
+/* draws the faces along the top of the map and the words along its
+   bottom, over the map (full window) */
 extern void party_bar_draw(const PartyBarState *state,
                            PartyBarLayout *layout);
 
