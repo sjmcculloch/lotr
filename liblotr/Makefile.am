@@ -55,6 +55,8 @@ liblotr_la_SOURCES = \
 	object_names.h \
 	object_names_ttt.h \
 	object_prices.h \
+	partybar.c \
+	partybar.h \
 	pythonhelper.c \
 	pythonhelper.h \
 	shape.c \

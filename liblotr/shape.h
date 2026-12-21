@@ -54,6 +54,9 @@ typedef struct
 
 
 
+/* portrait index, NULL if there is none */
+extern Portrait *portrait_get(int index);
+
 /* init shapes */
 extern void shapes_init(void);
 

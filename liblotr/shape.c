@@ -386,6 +386,20 @@ shape_draw(Shape *shape, int state, int x, int y)
 
 
 /*
+  portrait index, NULL if there is none
+*/
+
+Portrait *
+portrait_get(int index)
+{
+    if (index < 0 || index >= PORTRAITS_NUM)
+        return NULL;
+    return portraits_cache[index];
+}
+
+
+
+/*
   draw portrait
 */
 
