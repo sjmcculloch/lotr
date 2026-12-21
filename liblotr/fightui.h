@@ -1,0 +1,60 @@
+/****************************************************************************
+
+    fightui.h
+    the fight screen: fights by mouse on the whole map (setting
+    fight_screen = new)
+
+
+    Lord of the Rings game engine
+
+    This code is free software; you can redistribute it and/or
+    modify it under the terms of the GNU Lesser General Public
+    License as published by the Free Software Foundation; either
+    version 2.1 of the License, or (at your option) any later version.
+
+*****************************************************************************/
+
+#ifndef _FIGHTUI_H
+#define _FIGHTUI_H
+
+#include "character.h"
+#include "graphics.h"
+
+/* the setting (gui.c reads and keeps it) */
+extern int fight_ui_enabled;
+
+/* the original's pictures (gui.c's components, by its GUI_* numbers) and
+   the menu font */
+extern void fight_ui_init(Pixmap **components, Pixmap **font);
+extern void fight_ui_close(void);
+
+/* is a fight shown this way now? */
+extern int fight_ui_on(void);
+
+/* combat.c: a fight starts; an attack was made (before the fallen are
+   taken away); a line for the log */
+extern void fight_ui_start(Character **enemies, int n);
+extern void fight_ui_attacked(const Character *who, const Character *whom,
+                              int hit, int damage);
+extern void fight_ui_say(const char *text);
+
+/* map.c: marks on the ground, under the characters, where HD does not
+   draw the map; view_x, view_y the map pixel at the window's top left */
+extern void fight_ui_ground(int view_x, int view_y);
+
+/* graphics.c: a frame is about to be shown */
+extern void fight_ui_present(void);
+
+/* gui.c: a click at x, y (screen pixels); returns the menu key it stands
+   for, 0 if none. A key: 1 if it was one of the fight screen's */
+extern int fight_ui_click(int x, int y);
+extern int fight_ui_key(int key);
+
+/* would a click under the pointer do something? */
+extern int fight_ui_hand(void);
+
+/* where picture i (the five styles, Magic, Skill, Use, End turn) is, in
+   screen pixels (tests) */
+extern void fight_ui_icon_area(int i, int *x, int *y, int *w, int *h);
+
+#endif /* _FIGHTUI_H */

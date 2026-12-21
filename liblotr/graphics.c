@@ -31,6 +31,7 @@
 #include "archive.h"
 #include "graphics.h"
 #include "drawlist.h"
+#include "fightui.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -658,6 +659,7 @@ graphics_apply_screen_mode(void)
 void
 graphics_update_screen(void)
 {
+    fight_ui_present();
     if (main_screen != NULL)
         lotr_show_screen(main_screen);
 }

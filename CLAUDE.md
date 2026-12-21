@@ -178,11 +178,37 @@ at a data folder.
   carried charms); damage = 1..weapon (bare hands 4) + weapon bonus +
   (str - 8)/6 - armour (1-5, or a creature's natural hide). Stats run
   0-100. The original has no spider / troll / Balrog specials. Not taken
-  over: its fighting styles (menu when attacking; tables at DS:0x458
-  attack, 0x45e defence, 0x464 damage: dodge +3 defence instead of
-  attacking; -2/+2/-2; -1/-2/+5; +2/-3/+3), so the dodge skill gives its
-  +3 always; its turn and movement points. Nobody left standing = the
+  over: its turn and movement points. Its fighting styles (menu when
+  attacking; tables at DS:0x458 attack, 0x45e defence, 0x464 damage) are
+  only offered by the fight screen: one per weapon and only with its
+  skill (sword 0x41 Block, axe 0x42 Swing, bow 0x45 Aim), Dodge with
+  skill 0x46 instead of attacking. `combat_styles[]` has the numbers:
+  Swing and Aim the original's, Dodge's and Block's guard raised from 3
+  and 2 percent to 30 and 15. The dodge skill also gives its original
+  +3 always. Nobody left standing = the
   fight is lost: the knocked out die, those who escaped live.
+- **Fight screen** (`fightui.c`, setting `fight_screen` = original|new,
+  default original, row "Fight screen"; design "No Panel" picked by
+  Scott): with new, a fight fills the screen, `main_menu_draw()` and the
+  party bar draw nothing, and `fight_ui_present()` (from
+  `graphics_update_screen()`) lists everything anew each frame for
+  `overlay.c`: rectangles and ARGB pictures in game pixels, drawn by the
+  backend at the window's resolution just before presenting (layer TOP)
+  or, HD only, between ground and characters (layer GROUND: lit cells,
+  rings). Without HD the cells are 8-bit dots, `fight_ui_ground()` from
+  `map_display()`. Made of the original's chain, studs, scroll, menu
+  pictures, portraits and menu font (smoothed: scale2x three times, blur,
+  cut); no stock UI look (Scott). Only shown in gui mode MAIN_MENU, so
+  the old lists (Use, Skill, Magic) still open over it. Layout unit is
+  5/8 game pixel. Clicks: `gui_mouse_key()` -> `fight_ui_click()`: style
+  pictures (keys 1-5), Magic / Skill / Use / End turn (their old keys),
+  enemy or their face on the strip (walk up, attack), lit cell (walk).
+  combat.c: `combat_reach()` (BFS, a step costs 15, an attack needs
+  anything left), `combat_plan()` (steps then attack, run by
+  `combat_frame()`), `combat_chance()`, `combat_order()`; results go to
+  the log and pause ~9 ticks instead of waiting for a key. Off is pixel
+  identical to before (harness, HD on and off), except that closing Help
+  no longer ends the turn.
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus
@@ -456,11 +482,11 @@ at a data folder.
   `music` (on/off, also Options M), `music_volume` (overrides music.txt),
   `effects_volume`, `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
   `hover_names` (on|off), `cursor` (game|system), `menu_bar`
-  (original|party), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
+  (original|party), `fight_screen` (original|new), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
   Each is read where it is applied: `lotr_system_init()`
   (display, fullscreen, hd_models, cursor), `sound_init()` (effects), cdmusic `init()` (music),
   `gui_init()` (click_talk, here_menu, talk_topics, hover_names,
-  menu_bar).
+  menu_bar, fight_screen).
   The menu font has no `#`; check glyphs before using new symbols.
 - **Music:** the CD editions used CD audio. `cdmusic.c` plays ripped
   `cd/music/trackNN.(ogg|flac|mp3|wav)` with settings in `music.txt`

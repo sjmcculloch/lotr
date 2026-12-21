@@ -303,6 +303,10 @@ extern int map_terrain_free(int x, int y);
    h: x..x+w, y..y+h, as a character's x, y is tested). NULL if none */
 extern CommandSpot *map_spot_near(int x, int y, int slack, int rect[4]);
 
+/* the box around a character as last displayed, in screen pixels; 0 if
+   it was not (or is not to be seen) */
+extern int map_character_box(int id, int *box);
+
 /* the map window as last displayed, in screen pixels */
 extern void map_view_area(int *x, int *y, int *w, int *h);
 

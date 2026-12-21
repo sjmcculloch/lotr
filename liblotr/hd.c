@@ -73,6 +73,7 @@
 
 #include "lotr.h"
 #include "hd.h"
+#include "overlay.h"
 #include "hd3d.h"
 #include "hdprops.h"
 #include "drawlist.h"
@@ -950,7 +951,7 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
     SDL_Texture *t;
     SDL_Rect map, dst;
     Uint8 mod;
-    int i, ox, oy, clean;
+    int i, ox, oy, clean, ground = 0;
 
     if (list->tileset != tiles_set)
         hd_index_tiles(list->tileset);
@@ -1042,6 +1043,11 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
             SDL_SetTextureColorMod(t, mod, mod, mod);
             SDL_RenderCopy(renderer, t, NULL, &dst);
         } else {
+            /* the fight screen's marks on the ground, under everyone */
+            if (!ground) {
+                overlay_draw(renderer, OVERLAY_GROUND, kx, ky);
+                ground = 1;
+            }
             /* props behind this character first */
             hdprops_draw_until(i);
             if (item->id < 0 || item->id >= HD_SHAPES || item->frame < 0

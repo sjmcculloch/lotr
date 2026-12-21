@@ -30,6 +30,7 @@
 #include "character.h"
 #include "cartoon.h"
 #include "combat.h"
+#include "fightui.h"
 #include "game.h"
 #include "gui.h"
 #include "lotr_sdl.h"
@@ -91,6 +92,41 @@ int combat_leader_y;
 char combat_result_text[1024];
 
 int ring_not_working;
+
+/* the message on screen is about the turn: it ends when it is closed */
+static int combat_turn_message = 0;
+
+/* fight screen (fightui.c): messages go to its log, and the fight waits
+   a moment instead of for a key */
+#define COMBAT_PAUSE_RESULT 9   /* game ticks after an attack */
+#define COMBAT_PAUSE_ENEMY  5   /* before an enemy starts */
+static int combat_pause_result = 0;
+static int combat_pause_enemy = 0;
+
+/* what the mouse asked for: a way to walk, then an attack */
+#define COMBAT_PLAN_MAX 64
+static int plan_path[COMBAT_PLAN_MAX][2];
+static int plan_n = 0, plan_i = 0;
+static int plan_enemy = -1;     /* id, -1 none */
+
+static void
+combat_plan_clear(void)
+{
+    plan_n = plan_i = 0;
+    plan_enemy = -1;
+}
+
+
+/* their turn starts */
+static void
+combat_set_active(Character *character)
+{
+    active_character = character;
+    combat_plan_clear();
+    character->fight_guard = COMBAT_STYLE_ATTACK;
+    combat_pause_enemy = game_in_party(character) ? 0 : COMBAT_PAUSE_ENEMY;
+    gui_set_choosed(character);
+}
 
 
 static inline
@@ -336,7 +372,7 @@ combat_next_turn(void)
 
     if (active_character) {
         fprintf(stderr, "lotr: combat - active character: %s (ap %d)\n", active_character->name, active_character->ap);
-        gui_set_choosed(active_character);
+        combat_set_active(active_character);
     } else {
         combat_done();
     }
@@ -559,6 +595,14 @@ combat_start(void)
 
     }
 
+    for (i = 0; i < combat_party_size; ++i)
+        combat_party[i]->fight_style = combat_party[i]->fight_guard = 0;
+    for (i = 0; i < combat_enemies_num; ++i)
+        combat_enemies[i]->fight_style = combat_enemies[i]->fight_guard = 0;
+    combat_pause_result = 0;
+    combat_turn_message = 0;
+    fight_ui_start(combat_enemies, combat_enemies_num);
+
     combat_next_turn();
 
 }
@@ -700,38 +744,54 @@ combat_check_in_bounds()
  */
 
 
+static void
+combat_player_step(int left, int right, int up, int down)
+{
+    int x = active_character->x / 4, y = active_character->y / 4;
+
+    if (left && map_can_move_to(active_character, x - 1, y))
+        character_move_left(active_character);
+    else if (right && map_can_move_to(active_character, x + 1, y))
+        character_move_right(active_character);
+    else if (up && map_can_move_to(active_character, x, y - 1))
+        character_move_up(active_character);
+    else if (down && map_can_move_to(active_character, x, y + 1))
+        character_move_down(active_character);
+    else
+        return;
+    active_character->ap -= COMBAT_MOVE_COST;
+}
+
+
 void
 combat_player_move()
 {
+    combat_player_step(lotr_key_left(), lotr_key_right(), lotr_key_up(),
+                       lotr_key_down());
+}
 
-    if (lotr_key_left() &&
-        map_can_move_to(active_character, active_character->x / 4 - 1,
-                        active_character->y / 4)) {
-        character_move_left(active_character);
-        active_character->ap -= COMBAT_MOVE_COST;
+
+/* the next step of what the mouse asked for, or its attack */
+static void
+combat_plan_step(void)
+{
+    int x = active_character->x / 4, y = active_character->y / 4;
+    Character *enemy;
+
+    if (plan_i < plan_n) {
+        int nx = plan_path[plan_i][0], ny = plan_path[plan_i][1];
+
+        ++plan_i;
+        combat_player_step(nx < x, nx > x, ny < y, ny > y);
+        if (active_character->action == CHARACTER_STAY)
+            combat_plan_clear();        /* something is in the way */
+        return;
     }
 
-    else if (lotr_key_right() &&
-        map_can_move_to(active_character, active_character->x / 4 + 1,
-                        active_character->y / 4)) {
-        character_move_right(active_character);
-        active_character->ap -= COMBAT_MOVE_COST;
-    }
-
-    else if (lotr_key_up() &&
-        map_can_move_to(active_character, active_character->x / 4,
-                        active_character->y / 4 - 1)) {
-        character_move_up(active_character);
-        active_character->ap -= COMBAT_MOVE_COST;
-    }
-
-    else if (lotr_key_down() &&
-        map_can_move_to(active_character, active_character->x / 4,
-                        active_character->y / 4 + 1)) {
-        character_move_down(active_character);
-        active_character->ap -= COMBAT_MOVE_COST;
-    }
-
+    enemy = combat_get_enemy(plan_enemy);
+    combat_plan_clear();
+    if (enemy != NULL && active_character->ap > 0)
+        combat_attack(active_character, enemy);
 }
 
 
@@ -884,17 +944,29 @@ combat_frame()
 
     else if (gui_mode() == DIALOG_MESSAGE) {
         if (gui_frame() != DIALOG_MESSAGE) {
-            finished = 1;
+            /* (help does not end a turn) */
+            finished = combat_turn_message;
+            combat_turn_message = 0;
         }
     }
 
-    else if (combat_result_text[0]) {
-        gui_message(combat_result_text, 1);
-	combat_result_text[0] = '\0';
+    else if (combat_pause_result > 0) {
+        /* fight screen: time to see what happened */
+        map_display(0, 0);
+        if (--combat_pause_result == 0)
+            finished = 1;
     }
 
-    else if (!combat_check_in_bounds()) {
-        gui_message(combat_result_text, 1);
+    else if (combat_result_text[0] || !combat_check_in_bounds()) {
+        if (fight_ui_on()) {
+            /* attacks are in its log already */
+            if (!combat_character_in_bounds(active_character))
+                fight_ui_say(combat_result_text);
+            combat_pause_result = COMBAT_PAUSE_RESULT;
+        } else {
+            gui_message(combat_result_text, 1);
+            combat_turn_message = 1;
+        }
 	combat_result_text[0] = '\0';
     }
 
@@ -904,12 +976,22 @@ combat_frame()
 
     else {
         if (game_in_party(active_character)) {
-            if (gui_frame() == MAIN_MENU && game_get_moving()) {
-                combat_player_move();
+            if (plan_n > 0 || plan_enemy >= 0) {
+                combat_plan_step();
+            } else if (gui_frame() == MAIN_MENU) {
+                if (plan_n > 0 || plan_enemy >= 0)
+                    combat_plan_step();
+                else if (game_get_moving())
+                    combat_player_move();
             }
+        } else if (fight_ui_on() && combat_pause_enemy > 0) {
+            --combat_pause_enemy;
         } else {
             combat_enemy_move();
         }
+        /* the fight screen marks cells on the map */
+        if (combat_mode && fight_ui_on() && gui_mode() == MAIN_MENU)
+            map_display(0, 0);
     }
 
     map_animate_frame();
@@ -918,6 +1000,222 @@ combat_frame()
         combat_character_finished();
 
     return combat_mode;
+}
+
+
+/*
+  the fight screen's questions
+*/
+
+Character *
+combat_get_active(void)
+{
+    return combat_mode ? active_character : NULL;
+}
+
+
+int
+combat_is_busy(void)
+{
+    return !combat_mode || active_character == NULL
+        || !game_in_party(active_character)
+        || active_character->action != CHARACTER_STAY
+        || active_character->ap <= 0
+        || combat_pause_result > 0 || combat_result_text[0]
+        || plan_n > 0 || plan_enemy >= 0;
+}
+
+
+int
+combat_order(Character **list, int max)
+{
+    Character *all[LOTR_PARTY_SIZE + COMBAT_MAX_ENEMIES], *c;
+    int key[LOTR_PARTY_SIZE + COMBAT_MAX_ENEMIES];
+    int i, j, k, n = 0;
+
+    for (i = 0; i < combat_party_size + combat_enemies_num; ++i) {
+        c = i < combat_party_size ? combat_party[i]
+            : combat_enemies[i - combat_party_size];
+        k = c == active_character ? 10000
+            : c->life < (i < combat_party_size ? 6 : 1) ? -2
+            : c->ap > 0 ? c->ap : 0;
+        /* (the first of equals acts first) */
+        for (j = n++; j > 0 && key[j - 1] < k; --j) {
+            key[j] = key[j - 1];
+            all[j] = all[j - 1];
+        }
+        key[j] = k;
+        all[j] = c;
+    }
+    if (n > max)
+        n = max;
+    memcpy(list, all, n * sizeof(*list));
+    return n;
+}
+
+
+int
+combat_cell_in_area(int x, int y)
+{
+    return COMBAT_IN_AREA(x - combat_x, y - combat_y);
+}
+
+
+int
+combat_can_attack_after(int n)
+{
+    return active_character != NULL
+        && active_character->ap - n * COMBAT_MOVE_COST > 0;
+}
+
+
+int
+combat_reach(CombatReach *reach)
+{
+    static const int dirs[4][2] = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
+    int queue[COMBAT_REACH_SIZE * COMBAT_REACH_SIZE][2];
+    int head = 0, tail = 0, i, dx, dy, n;
+
+    for (dy = 0; dy < COMBAT_REACH_SIZE; ++dy)
+        for (dx = 0; dx < COMBAT_REACH_SIZE; ++dx)
+            reach->steps[dy][dx] = -1;
+    if (active_character == NULL)
+        return 0;
+
+    reach->x = active_character->x / 4;
+    reach->y = active_character->y / 4;
+    reach->steps[COMBAT_REACH][COMBAT_REACH] = 0;
+    queue[tail][0] = queue[tail][1] = COMBAT_REACH;
+    ++tail;
+    while (head < tail) {
+        int cx = queue[head][0], cy = queue[head][1];
+
+        ++head;
+        n = reach->steps[cy][cx];
+        /* a step can be taken while anything is left of the turn; past
+           the area's edge they are gone */
+        if (!combat_can_attack_after(n) || !game_get_moving()
+            || !combat_cell_in_area(reach->x + cx - COMBAT_REACH,
+                                    reach->y + cy - COMBAT_REACH))
+            continue;
+        for (i = 0; i < 4; ++i) {
+            dx = cx + dirs[i][0];
+            dy = cy + dirs[i][1];
+            if (dx < 0 || dy < 0 || dx >= COMBAT_REACH_SIZE
+                || dy >= COMBAT_REACH_SIZE || reach->steps[dy][dx] >= 0
+                || !map_can_move_to(active_character,
+                                    reach->x + dx - COMBAT_REACH,
+                                    reach->y + dy - COMBAT_REACH))
+                continue;
+            reach->steps[dy][dx] = n + 1;
+            queue[tail][0] = dx;
+            queue[tail][1] = dy;
+            ++tail;
+        }
+    }
+    return tail;
+}
+
+
+int
+combat_reach_steps(const CombatReach *reach, int x, int y)
+{
+    x += COMBAT_REACH - reach->x;
+    y += COMBAT_REACH - reach->y;
+    if (x < 0 || y < 0 || x >= COMBAT_REACH_SIZE || y >= COMBAT_REACH_SIZE)
+        return -1;
+    return reach->steps[y][x];
+}
+
+
+int
+combat_attack_cell(const CombatReach *reach, const Character *enemy, int *x,
+                   int *y)
+{
+    int dx, dy, n, best = -1, d, bestd = 0;
+
+    if (active_character == NULL || active_character->ap <= 0)
+        return 0;
+    if (character_using_bow(active_character)) {
+        *x = reach->x;
+        *y = reach->y;
+        return 1;
+    }
+    for (dy = 0; dy < COMBAT_REACH_SIZE; ++dy)
+        for (dx = 0; dx < COMBAT_REACH_SIZE; ++dx) {
+            int cx = reach->x + dx - COMBAT_REACH;
+            int cy = reach->y + dy - COMBAT_REACH;
+
+            n = reach->steps[dy][dx];
+            if (n < 0 || !combat_can_attack_after(n)
+                || !combat_cell_in_area(cx, cy)
+                || abs(4 * cx - enemy->x) >= MAP_NEAR_DISTANCE
+                || abs(4 * cy - enemy->y) >= MAP_NEAR_DISTANCE)
+                continue;
+            /* the fewest steps, then the closest */
+            d = abs(4 * cx - enemy->x) + abs(4 * cy - enemy->y);
+            if (best < 0 || n < best || (n == best && d < bestd)) {
+                best = n;
+                bestd = d;
+                *x = cx;
+                *y = cy;
+            }
+        }
+    return best >= 0;
+}
+
+
+int
+combat_reach_path(const CombatReach *reach, int x, int y, int path[][2],
+                  int max)
+{
+    int n = combat_reach_steps(reach, x, y), i;
+
+    if (n < 0 || n > max)
+        return 0;
+    for (i = n; i > 0; --i) {
+        path[i - 1][0] = x;
+        path[i - 1][1] = y;
+        if (combat_reach_steps(reach, x - 1, y) == i - 1)
+            --x;
+        else if (combat_reach_steps(reach, x + 1, y) == i - 1)
+            ++x;
+        else if (combat_reach_steps(reach, x, y - 1) == i - 1)
+            --y;
+        else
+            ++y;
+    }
+    return n;
+}
+
+
+int
+combat_plan(int x, int y, Character *enemy)
+{
+    CombatReach reach;
+
+    if (combat_is_busy())
+        return 0;
+    combat_reach(&reach);
+    if (enemy != NULL && !combat_attack_cell(&reach, enemy, &x, &y))
+        return 0;
+    plan_i = 0;
+    plan_n = combat_reach_path(&reach, x, y, plan_path, COMBAT_PLAN_MAX);
+    plan_enemy = enemy != NULL ? enemy->id : -1;
+    return plan_n > 0 || enemy != NULL;
+}
+
+
+void
+combat_dodge(void)
+{
+    if (combat_is_busy()
+        || !combat_style_allowed(active_character, COMBAT_STYLE_DODGE))
+        return;
+    active_character->fight_guard = COMBAT_STYLE_DODGE;
+    fprintf(stderr, "lotr: combat - %s dodges\n", active_character->name);
+    active_character->ap = 0;
+    combat_character_finished();
 }
 
 
@@ -950,6 +1248,8 @@ combat_character_finished()
         combat_character_remove(active_character);
 
     active_character = NULL;
+    combat_plan_clear();
+    combat_pause_result = 0;
 
     /* nobody left standing: the fight is lost, as in the original. Those
        knocked out die; those who escaped live on */
@@ -981,7 +1281,7 @@ combat_character_finished()
     lotr_reset_keyboard();
     if (active_character && combat_enemies_num > 0) {
         fprintf(stderr, "lotr: combat - next active character: %s\n", active_character->name);
-        gui_set_choosed(active_character);
+        combat_set_active(active_character);
     } else {
         combat_next_turn();
     }
@@ -995,9 +1295,9 @@ combat_character_finished()
 /*
   The rules of an attack, as in the CD edition's LORD.EXE: the attack
   rating less the defence rating is the chance to hit in percent. Its
-  fighting styles (dodge and three ways to swing) are not offered here, so
-  their bonuses are left out; the dodge skill, which there only unlocks a
-  style, gives that style's defence bonus instead.
+  fighting styles (WHICH COMBAT MOVE?) are offered by the fight screen
+  (fightui.c) only; the dodge skill, which there only unlocks a style, also
+  gives that style's original defence bonus all the time.
 */
 
 #define COMBAT_SKILL_BRAWL 0x40
@@ -1110,18 +1410,105 @@ combat_damage_bonus(const Character *who, const Character *whom, int *roll)
 }
 
 
+/*
+  fighting styles. Who may use which, and Swing and Aim, are the
+  original's; its Dodge (3 percent less to be hit, for the whole attack)
+  and Block (-6 to hit, -2 damage for 2 percent) were not worth using, so
+  their guard is stronger here.
+*/
+
+static const struct {
+    int skill;                  /* 0: none needed */
+    int hit, guard, damage;
+} combat_styles[COMBAT_STYLES] = {
+    {0, 0, 0, 0},               /* Attack */
+    {COMBAT_SKILL_DODGE, 0, 30, 0},     /* Dodge; original guard 3 */
+    {0x41, -6, 15, -2},         /* Block, swords; original guard 2 */
+    {0x42, -3, -2, 5},          /* Swing, axes */
+    {0x45, 6, -3, 3}            /* Aim, bows */
+};
+
+
+void
+combat_style_effect(int style, int *hit, int *guard, int *damage)
+{
+    if (style < 0 || style >= COMBAT_STYLES)
+        style = COMBAT_STYLE_ATTACK;
+    *hit = combat_styles[style].hit;
+    *guard = combat_styles[style].guard;
+    *damage = combat_styles[style].damage;
+}
+
+
+int
+combat_style_allowed(const Character *c, int style)
+{
+    int weapon;
+
+    if (style == COMBAT_STYLE_ATTACK)
+        return 1;
+    if (style < 0 || style >= COMBAT_STYLES
+        || !combat_has_skill(c, combat_styles[style].skill))
+        return 0;
+    if (style == COMBAT_STYLE_DODGE)
+        return 1;
+    weapon = combat_item_used(c, object_is_weapon);
+    return weapon >= 0
+        && object_weapon_skill(weapon) == combat_styles[style].skill;
+}
+
+
+/* the style they attack with now (they may have changed weapons) */
+static int
+combat_style_now(const Character *c)
+{
+    return c->fight_style != COMBAT_STYLE_DODGE
+        && combat_style_allowed(c, c->fight_style)
+        ? c->fight_style : COMBAT_STYLE_ATTACK;
+}
+
+
+/* percent, may be below 0 or above 100 */
+static int
+combat_raw_chance(const Character *who, const Character *whom)
+{
+    int hit, guard, damage, chance;
+
+    chance = combat_attack_rating(who) - combat_defence_rating(whom);
+    combat_style_effect(combat_style_now(who), &hit, &guard, &damage);
+    chance += hit;
+    combat_style_effect(whom->fight_guard, &hit, &guard, &damage);
+    return chance - guard;
+}
+
+
+int
+combat_chance(const Character *who, const Character *whom, int *least,
+              int *most)
+{
+    int hit, guard, damage, roll, bonus;
+    int chance = combat_raw_chance(who, whom);
+
+    combat_style_effect(combat_style_now(who), &hit, &guard, &damage);
+    bonus = combat_damage_bonus(who, whom, &roll) + damage;
+    *least = 1 + bonus > 0 ? 1 + bonus : 0;
+    *most = roll + bonus > 0 ? roll + bonus : 0;
+    return chance < 0 ? 0 : chance > 100 ? 100 : chance;
+}
+
+
 /* one attack: 1 if it hits, and the damage (may be 0) */
 int
 combat_roll(const Character *who, const Character *whom, int *damage)
 {
-    int roll, bonus;
+    int roll, bonus, hit, guard, style_damage;
 
     *damage = 0;
-    if (lotr_rnd(100) > combat_attack_rating(who)
-        - combat_defence_rating(whom))
+    if (lotr_rnd(100) > combat_raw_chance(who, whom))
         return 0;
 
-    bonus = combat_damage_bonus(who, whom, &roll);
+    combat_style_effect(combat_style_now(who), &hit, &guard, &style_damage);
+    bonus = combat_damage_bonus(who, whom, &roll) + style_damage;
     *damage = lotr_rnd(roll) + bonus;
     if (*damage < 0)
         *damage = 0;
@@ -1166,6 +1553,7 @@ combat_attack(Character *who, Character *whom)
     const char *attack_type;
 
     who->ap -= COMBAT_ATTACK_COST;
+    who->fight_guard = combat_style_now(who);
 
     dir = map_toward(who->x, who->y, whom->x, whom->y);
 
@@ -1181,6 +1569,8 @@ combat_attack(Character *who, Character *whom)
         if (whom->life < 0)
             whom->life = 0;
     }
+    /* before the fallen are taken away */
+    fight_ui_attacked(who, whom, hits, damage);
 
 
     if (hits) {

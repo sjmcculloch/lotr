@@ -32,6 +32,7 @@
 #include "cdmusic.h"
 #include "hqx.h"
 #include "hd.h"
+#include "overlay.h"
 #include "hd3d.h"
 #include "hdprops.h"
 #include "utils.h"
@@ -323,6 +324,7 @@ lotr_system_close(void)
 #endif
 
     hd_flush();
+    overlay_close();
     if (hd_texture)
         SDL_DestroyTexture(hd_texture);
     /* SDL puts its default back if the one shown is freed */
@@ -1635,6 +1637,10 @@ lotr_show_screen(Uint8 *newscreen)
             SDL_FreeSurface(frame);
         }
     }
+
+    /* over everything, at the window's resolution */
+    overlay_draw(main_window_renderer, OVERLAY_TOP, 1,
+                 (float)lotr_view_height() / fb_h);
 
     SDL_RenderPresent(main_window_renderer);
 

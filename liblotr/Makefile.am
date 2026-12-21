@@ -25,6 +25,8 @@ liblotr_la_SOURCES = \
 	credit.h \
 	drawlist.c \
 	drawlist.h \
+	fightui.c \
+	fightui.h \
 	game.c \
 	game.h \
 	graphics.c \
@@ -55,6 +57,8 @@ liblotr_la_SOURCES = \
 	object_names.h \
 	object_names_ttt.h \
 	object_prices.h \
+	overlay.c \
+	overlay.h \
 	partybar.c \
 	partybar.h \
 	pythonhelper.c \

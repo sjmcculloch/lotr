@@ -168,6 +168,33 @@ in the bottom right corner sit above the icons where they fit. Every key
 does what it did; the original menu's Use, View, Leader and Choose
 still work from the keyboard.
 
+FIGHT SCREEN
+------------
+"Fight screen" in the settings (O, C, outside a fight) switches between
+the original fight and a new one played by mouse on the whole map.
+  Top      everyone's face in the order they act, whose turn it is first.
+           Dimmed ones are done for this round.
+  Ground   bright squares: walk there and still attack. Dark squares: walk
+           there, no attack left. White squares leave the fight. Click one
+           to walk.
+  Enemies  point at one for the chance to hit, the damage and how many
+           hits will kill. Click to attack; they walk up first if need be.
+           Their face at the top works too.
+  Pictures the first five are ways to fight (keys 1 to 5), then Magic,
+           Skill, Use and the Exit picture, which ends the turn. Dark
+           ones can't be used now; point at one to see why.
+             Attack  a plain blow
+             Dodge   needs the dodge skill: no attack, foes hit 30% less
+                     until their next turn
+             Block   sword and its skill: foes hit 15% less, your blow is
+                     weaker
+             Swing   axe and its skill: 5 more damage, easier to hit
+             Aim     bow and its skill: hits more often and harder,
+                     easier to hit
+The last three blows are written at the right. Arrow keys and the letters
+work as before. Dodge and Block protect better than in 1990, when they
+gave only 3% and 2%.
+
 MAP
 ---
 Tab shows the whole map of the region you are in, shrunk to fit the
@@ -192,7 +219,8 @@ volume, effects volume, display filter, fullscreen, pixel shape,
 widescreen, HD map, HD 3D figures, HD props, Click to talk, Click
 leader, Talk
 topics (see TALKING), Names on hover and Mouse pointer (see MOUSE) and
-Menu bar (Original or Party, see PARTY BAR).
+Menu bar (Original or Party, see PARTY BAR), Fight screen (Original or
+New, see FIGHT SCREEN).
   Pixel shape  "4:3 (original)" shows each pixel 1.2 times taller than
                wide, as the game looked on a 1990 monitor; "Square" is
                the shape this build used before.

@@ -1,0 +1,1743 @@
+/****************************************************************************
+
+    fightui.c
+    the fight screen: fights by mouse on the whole map
+
+
+    Lord of the Rings game engine
+
+    This code is free software; you can redistribute it and/or
+    modify it under the terms of the GNU Lesser General Public
+    License as published by the Free Software Foundation; either
+    version 2.1 of the License, or (at your option) any later version.
+
+*****************************************************************************/
+
+/*
+  Setting fight_screen = new. No panel and no frame: the map fills the
+  screen. Along the top the faces of everyone in the order they act, at the
+  bottom left whose turn it is, beside it the fighting styles and the other
+  actions as pictures, at the right the last few things that happened. The
+  cells whose turn it is can reach are lit: bright ones leave enough of the
+  turn to attack, dark ones do not, white ones leave the fight. A click on
+  an enemy walks up if need be and attacks; one on a lit cell walks there.
+
+  All of it but the marks on the ground (without HD) is shown through
+  overlay.c at the window's resolution and made from the original's own
+  pieces: chain, studs, scroll, menu pictures, portraits, sprites, and the
+  menu's letters, smoothed. The pictures for Dodge, Block, Swing and Aim
+  are put together here, the original has none.
+
+  Layout is in units of 5/8 game pixel (512 x 320 on the 320 wide screen;
+  centred on a wider one).
+*/
+
+#include "lotr.h"
+#include "fightui.h"
+#include "combat.h"
+#include "game.h"
+#include "gui.h"
+#include "lotr_sdl.h"
+#include "map.h"
+#include "object.h"
+#include "overlay.h"
+#include "shape.h"
+#include "utils.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int fight_ui_enabled = 0;
+
+#define UNIT 0.625f             /* game pixels */
+
+/* gui.c's components */
+#define COMP_CHAIN_V    0
+#define COMP_MENU       2
+#define COMP_SCROLL_TOP 3
+#define COMP_CHAIN_H    4
+#define COMP_SCROLL_SW  6
+#define COMP_SCROLL_SE  8
+#define COMP_SCROLL_BOT 10
+#define COMP_SCROLL_NW  12
+#define COMP_SCROLL_NE  14
+
+#define INK_GOLD   0xfff0a000
+#define INK_PARCH  0xfff0a070
+#define INK_WHITE  0xffe0e0e0
+#define INK_GREY   0xffb0b0b0
+#define INK_DARK   0xff301008
+#define INK_FAINT  0xff7a3a14
+#define INK_RED    0xff900808
+#define BLACK      0xff000000
+
+static Pixmap **components = NULL;
+static Pixmap **font = NULL;
+
+enum { ICON_MAGIC = COMBAT_STYLES, ICON_SKILL, ICON_USE, ICON_END, ICONS };
+
+static const char *icon_names[ICONS] = { "Attack", "Dodge", "Block", "Swing",
+    "Aim", "Magic", "Skill", "Use", "End turn" };
+
+/* pictures handed to overlay.c; 0 none yet */
+static int letters_image = 0;   /* ink, then the outline under it */
+static int icon_images[ICONS][2];       /* dark, lit */
+static int ring_image = 0;
+static int order_frame = 0, order_frame_w = 0;
+static int face_frame = 0;
+static struct {
+    int image, w, h;
+} scrolls[2];                   /* the tip, the notice */
+
+#define FACES_MAX 48
+static struct {
+    int image, enemy, id;       /* portrait, or an enemy's type_id */
+    int w, h;
+} faces[FACES_MAX];
+static int faces_n = 0;
+
+/* the log, newest last */
+#define LOG_LINES 3
+#define LOG_SIZE  112
+static char log_lines[LOG_LINES][LOG_SIZE];
+
+/* a word over somebody's head for a moment */
+#define FLOATS     8
+#define FLOAT_LIFE 18           /* game ticks */
+static struct {
+    int x, y;                   /* map pixels */
+    char text[12];
+    Uint32 ink;
+    int age;                    /* FLOAT_LIFE: gone */
+} floats[FLOATS];
+
+/* "Wolf 2": several enemies of one name are numbered for the fight */
+static int enemy_numbers[16];
+
+static char notice[64];         /* why a click did nothing */
+static int notice_time = 0;
+
+
+/*
+  small pictures in ARGB
+*/
+
+typedef struct {
+    int w, h;
+    Uint32 *p;
+} Canvas;
+
+static Canvas
+canvas_new(int w, int h)
+{
+    Canvas c;
+
+    c.w = w;
+    c.h = h;
+    c.p = lotr_malloc(w * h * sizeof(Uint32));
+    memset(c.p, 0, w * h * sizeof(Uint32));
+    return c;
+}
+
+static void
+canvas_dot(Canvas *c, int x, int y, Uint32 argb)
+{
+    if (x >= 0 && y >= 0 && x < c->w && y < c->h)
+        c->p[y * c->w + x] = argb;
+}
+
+static void
+canvas_rect(Canvas *c, int x, int y, int w, int h, Uint32 argb)
+{
+    int i, j;
+
+    for (j = y; j < y + h; ++j)
+        for (i = x; i < x + w; ++i)
+            canvas_dot(c, i, j, argb);
+}
+
+/* a colour of a palette (6 bits a part, as the screen shows it) */
+static Uint32
+colour(const Uint8 *rgb)
+{
+    return BLACK | (Uint32) (rgb[0] * 4) << 16 | (Uint32) (rgb[1] * 4) << 8
+        | (Uint32) (rgb[2] * 4);
+}
+
+/* part of a pixmap to dx, dy */
+static void
+canvas_pixmap(Canvas *c, const Pixmap *m, const Uint8 *palette, int sx,
+              int sy, int w, int h, int dx, int dy)
+{
+    int x, y;
+    Uint8 v;
+
+    for (y = 0; y < h; ++y)
+        for (x = 0; x < w; ++x) {
+            if (sx + x >= m->width || sy + y >= m->height)
+                continue;
+            v = m->data[(sy + y) * m->width + sx + x];
+            if (!m->hasalpha || v != m->alpha)
+                canvas_dot(c, dx + x, dy + y, colour(palette + 3 * v));
+        }
+}
+
+static void
+canvas_over(Canvas *c, const Canvas *s, int dx, int dy)
+{
+    int x, y;
+
+    for (y = 0; y < s->h; ++y)
+        for (x = 0; x < s->w; ++x)
+            if (s->p[y * s->w + x] >> 24)
+                canvas_dot(c, dx + x, dy + y, s->p[y * s->w + x]);
+}
+
+/* hands it over to overlay.c and frees it */
+static int
+canvas_done(Canvas *c, int prescale)
+{
+    int id = overlay_image_new(c->w, c->h, c->p, prescale);
+
+    free(c->p);
+    c->p = NULL;
+    return id;
+}
+
+/* pixel art keeps its edges when shown at any size */
+#define PIXEL_ART 5
+
+extern Uint8 main_palette[0x300];       /* graphics.c; 0x40-0x5f are the
+                                           interface's, 0x80-0xbf the
+                                           shapes' */
+
+static void
+canvas_component(Canvas *c, int comp, int sx, int sy, int w, int h, int dx,
+                 int dy)
+{
+    canvas_pixmap(c, components[comp], main_palette, sx, sy, w, h, dx, dy);
+}
+
+
+/*
+  frame and scroll
+*/
+
+/* the original's chain round w x h at x, y with its studs; bar > 0: a
+   second chain down at x + bar */
+static void
+canvas_frame(Canvas *c, int x, int y, int w, int h, int bar)
+{
+    int i, j, columns[3], n = 0;
+    Canvas stud = canvas_new(9, 9);
+
+    /* the bar's stud without the bits of its surroundings */
+    canvas_component(&stud, COMP_MENU, 117, 31, 9, 9, 0, 0);
+    for (i = 0; i < 81; ++i) {
+        int red = stud.p[i] >> 16 & 0xff, blue = stud.p[i] & 0xff;
+        int dx = i % 9 - 4, dy = i / 9 - 4;
+
+        if (blue > red || red < 40 || dx * dx + dy * dy > 25)
+            stud.p[i] = 0;
+    }
+
+    canvas_rect(c, x - 1, y - 1, w + 2, h + 2, BLACK);
+    for (i = 0; i < w; i += 6) {
+        int part = w - i < 6 ? w - i : 6;
+        canvas_component(c, COMP_CHAIN_H, 0, 0, part, 5, x + i, y);
+        canvas_component(c, COMP_CHAIN_H, 0, 0, part, 5, x + i, y + h - 5);
+    }
+    columns[n++] = x;
+    columns[n++] = x + w - 5;
+    if (bar > 0)
+        columns[n++] = x + bar;
+    for (j = 0; j < n; ++j) {
+        for (i = 0; i < h; i += 6)
+            canvas_component(c, COMP_CHAIN_V, 0, 0, 5, h - i < 6 ? h - i : 6,
+                             columns[j], y + i);
+        canvas_over(c, &stud, columns[j] - 2, y - 2);
+        canvas_over(c, &stud, columns[j] - 2, y + h - 7);
+    }
+    free(stud.p);
+}
+
+/* the original's scroll, the paper w x h; its ends reach 8 further */
+static int
+scroll_image(int w, int h)
+{
+    Canvas c = canvas_new(w + 16, h);
+    int i, j, k;
+
+    canvas_rect(&c, 8, 4, w, h - 8, 0xffc07030);
+    /* faint streaks in the paper */
+    for (i = 0; i < w * h / 26; ++i) {
+        int x = 8 + (int) ((i * 7919L % 997) * (w - 6) / 997);
+        int y = 8 + (int) ((i * 104729L % 991) * (h - 17) / 991);
+        for (k = 0; k < 2 + i % 5; ++k)
+            canvas_dot(&c, x + k, y, 0xffb7682c);
+    }
+    for (i = 0; i < w; i += 8) {
+        j = w - i < 8 ? w - i : 8;
+        canvas_component(&c, COMP_SCROLL_TOP, 0, 0, j, 8, 8 + i, 0);
+        canvas_component(&c, COMP_SCROLL_BOT, 0, 0, j, 8, 8 + i, h - 8);
+    }
+    canvas_component(&c, COMP_SCROLL_NW, 0, 0, 8, 8, 0, 0);
+    canvas_component(&c, COMP_SCROLL_NE, 0, 0, 8, 8, w + 8, 0);
+    canvas_component(&c, COMP_SCROLL_SW, 0, 0, 8, 8, 0, h - 8);
+    canvas_component(&c, COMP_SCROLL_SE, 0, 0, 8, 8, w + 8, h - 8);
+    return canvas_done(&c, PIXEL_ART);
+}
+
+
+/*
+  the pictures: five of the original bar's, four put together here
+*/
+
+#define ICON_W 32
+#define ICON_H 26
+
+static Canvas
+icon_component(int x, int y)
+{
+    Canvas c = canvas_new(ICON_W, ICON_H);
+
+    canvas_rect(&c, 0, 0, ICON_W, ICON_H, BLACK);
+    canvas_component(&c, COMP_MENU, x, y, ICON_W, ICON_H, 0, 0);
+    return c;
+}
+
+/* a blue glow round cx, cy, as behind the original's sword */
+static Canvas
+icon_night(int cx, int cy)
+{
+    Canvas c = canvas_new(ICON_W, ICON_H);
+    int x, y;
+
+    for (y = 0; y < ICON_H; ++y)
+        for (x = 0; x < ICON_W; ++x) {
+            double r = hypot(x - cx, y - cy) + ((x * 5 + y * 3) % 4) * 1.3;
+            canvas_dot(&c, x, y, r < 8 ? 0xff005080 : r < 13 ? 0xff002070
+                       : r < 20 ? 0xff000060 : BLACK);
+        }
+    return c;
+}
+
+#define PART(argb, shift) ((int) (((argb) >> (shift)) & 0xff))
+
+/* the original's sword without what is behind it */
+static Canvas
+icon_sword(void)
+{
+    Canvas c = icon_component(124, 6);
+    int i;
+
+    for (i = 0; i < ICON_W * ICON_H; ++i) {
+        int r = PART(c.p[i], 16), g = PART(c.p[i], 8), b = PART(c.p[i], 0);
+        if (b > r + 15 || r + g + b < 40)
+            c.p[i] = 0;
+    }
+    return c;
+}
+
+static Canvas
+icon_swing(void)
+{
+    Canvas c = icon_night(19, 8), sword = icon_sword();
+    double a;
+    int r;
+
+    for (a = -172; a < -46; a += 0.8)
+        for (r = 19; r <= 25; ++r) {
+            double t = (a + 172) / 126;
+            if (r - 19 < 7 * (1 - t))
+                continue;
+            canvas_dot(&c, (int) floor(6 + r * cos(a * M_PI / 180) + 0.5),
+                       (int) floor(24 + r * sin(a * M_PI / 180) + 0.5),
+                       r > 24 || t > 0.9 ? 0xffe0e0e0 : t > 0.6 ? 0xffb0b0b0
+                       : t > 0.3 ? 0xff008080 : 0xff005080);
+        }
+    canvas_over(&c, &sword, 0, 0);
+    free(sword.p);
+    return c;
+}
+
+static Canvas
+icon_aim(void)
+{
+    Canvas c = icon_night(20, 10), sword = icon_sword();
+    int x, y;
+
+    for (y = 0; y < ICON_H; ++y)
+        for (x = 0; x < ICON_W; ++x) {
+            double r = hypot(x - 21.5, y - 9);
+            int lit = x + y < 27;
+            if (r < 9.4)
+                canvas_dot(&c, x, y, r < 2.2 ? 0xfff0a000
+                           : r < 4.4 ? 0xfff00000
+                           : r < 6.6 ? (lit ? 0xffe0e0e0 : 0xffb0b0b0)
+                           : r < 8.6 ? (lit ? 0xfff00000 : 0xff800000)
+                           : 0xff401000);
+        }
+    /* a little smaller, its point on the target */
+    for (y = 0; y < 23; ++y)
+        for (x = 0; x < 28; ++x) {
+            Uint32 v = sword.p[y * ICON_H / 23 * ICON_W + x * ICON_W / 28];
+            if (v >> 24)
+                canvas_dot(&c, x - 6, y + 4, v);
+        }
+    free(sword.p);
+    return c;
+}
+
+static Canvas
+icon_block(void)
+{
+    static const Uint32 wood[6] = { 0xff401000, 0xff602000, 0xff803010,
+        0xff904010, 0xffa05020, 0xffc07030 };
+    Canvas c = icon_night(16, 13);
+    int x, y;
+
+    for (y = 0; y < ICON_H; ++y)
+        for (x = 0; x < ICON_W; ++x) {
+            double dx = x - 15.5, dy = y - 12.5, r = hypot(dx, dy);
+            double lit = (-dx - dy) / 17;
+            Uint32 v;
+
+            if (r > 12.4)
+                continue;
+            if (r > 11.6)
+                v = BLACK;
+            else if (r > 9.2)
+                v = lit > 0.62 ? 0xffe0e0e0 : lit > 0.05 ? 0xfff0a000
+                    : lit > -0.5 ? 0xffc07030 : 0xff703010;
+            else if (r < 3.6)
+                v = r > 3 ? 0xff401000 : lit > 0.1 ? 0xffe0e0e0
+                    : lit > -0.06 ? 0xfff0a000 : 0xffa05020;
+            else if (fabs(r - 6.6) < 0.5
+                     && (int) floor(atan2(dy, dx) * 4 / M_PI + 0.5) % 2 == 0)
+                v = 0xfff0a000;
+            else {
+                int i = (int) floor(2.6 + lit * 2.6 + (x + y) % 2 * 0.5
+                                    + 0.5);
+                if (x % 5 == 0)
+                    i = 0;
+                v = wood[i < 0 ? 0 : i > 5 ? 5 : i];
+            }
+            canvas_dot(&c, x, y, v);
+        }
+    return c;
+}
+
+/* a hobbit stepping aside, where he was still showing */
+static Canvas
+icon_dodge(void)
+{
+    static const int at[3] = { -5, 1, 8 };
+    Canvas c = canvas_new(ICON_W, ICON_H);
+    Shape *shape = shape_get(CHARACTER_STAY);
+    Pixmap *m = shape != NULL ? shape->pixmaps[CHARACTER_RIGHT] : NULL;
+    int x, y, k;
+
+    for (y = 0; y < ICON_H; ++y)
+        for (x = 0; x < ICON_W; ++x)
+            canvas_dot(&c, x, y, (x * 7 + y * 13) % 11 < 2 ? 0xff308000
+                       : (x * 3 + y * 5) % 7 < 2 ? 0xff105000 : 0xff207000);
+    if (m == NULL)
+        return c;
+    for (k = 2; k >= 0; --k)
+        for (y = 0; y < m->height; ++y)
+            for (x = 0; x < m->width; ++x) {
+                Uint8 p = m->data[y * m->width + x];
+                Uint32 v;
+
+                if ((m->hasalpha && p == m->alpha) || (k && (x + y) % 2)
+                    || (k > 1 && x % 2))
+                    continue;
+                v = colour(main_palette + 3 * p);
+                if (k)
+                    v = BLACK | (Uint32) ((PART(v, 16) + 32) / 2) << 16
+                        | (Uint32) ((PART(v, 8) + 110) / 2) << 8
+                        | (Uint32) (PART(v, 0) / 2);
+                canvas_dot(&c, at[2 - k] + x, 1 + y, v);
+            }
+    return c;
+}
+
+static void
+icons_make(void)
+{
+    int i, j;
+
+    for (i = 0; i < ICONS; ++i) {
+        Canvas c;
+
+        switch (i) {
+            case COMBAT_STYLE_ATTACK:
+                c = icon_component(124, 6);
+                break;
+            case COMBAT_STYLE_DODGE:
+                c = icon_dodge();
+                break;
+            case COMBAT_STYLE_BLOCK:
+                c = icon_block();
+                break;
+            case COMBAT_STYLE_SWING:
+                c = icon_swing();
+                break;
+            case COMBAT_STYLE_AIM:
+                c = icon_aim();
+                break;
+            case ICON_MAGIC:
+                c = icon_component(124, 37);
+                break;
+            case ICON_SKILL:
+                c = icon_component(280, 6);
+                break;
+            case ICON_USE:
+                c = icon_component(241, 6);
+                break;
+            default:
+                c = icon_component(280, 37);
+                break;
+        }
+        icon_images[i][1] = overlay_image_new(c.w, c.h, c.p, PIXEL_ART);
+        for (j = 0; j < c.w * c.h; ++j) {
+            int v = (PART(c.p[j], 16) * 3 + PART(c.p[j], 8) * 6
+                     + PART(c.p[j], 0)) * 42 / 1000 / 16 * 16;
+            c.p[j] = BLACK | (Uint32) (v * 0x10101);
+        }
+        icon_images[i][0] = canvas_done(&c, PIXEL_ART);
+    }
+}
+
+
+/*
+  letters: the menu font's 8x8 ones enlarged eight times with smooth
+  outlines (scale2x three times, blurred, cut), white; a wider shape under
+  each for text straight on the map
+*/
+
+#define LETTER_FIRST 0x20
+#define LETTERS      0x60
+#define LETTER_COLS  16
+#define LETTER_CELL  88         /* the letter's 64 and room for the edge */
+#define LETTER_PAD   12
+#define LETTER_EDGE  5.0f
+#define LETTER_GAP   1.15f      /* between two, in the font's pixels */
+
+static int letter_left[LETTERS], letter_width[LETTERS];
+
+/* 1 where the letter is, n x n to 2n x 2n */
+static void
+letter_scale2x(const Uint8 *a, int n, Uint8 *b)
+{
+    int x, y;
+
+#define AT(xx, yy) \
+    ((xx) < 0 || (yy) < 0 || (xx) >= n || (yy) >= n ? 0 : a[(yy) * n + (xx)])
+    for (y = 0; y < n; ++y)
+        for (x = 0; x < n; ++x) {
+            int p = AT(x, y), u = AT(x, y - 1), d = AT(x, y + 1);
+            int l = AT(x - 1, y), r = AT(x + 1, y);
+            Uint8 *q = b + 2 * y * 2 * n + 2 * x;
+
+            q[0] = q[1] = q[2 * n] = q[2 * n + 1] = (Uint8) p;
+            if (l != r && u != d) {
+                q[0] = (Uint8) (l == u ? l : p);
+                q[1] = (Uint8) (u == r ? r : p);
+                q[2 * n] = (Uint8) (l == d ? l : p);
+                q[2 * n + 1] = (Uint8) (d == r ? r : p);
+            }
+        }
+#undef AT
+}
+
+static void
+letters_make(void)
+{
+    const int rows = LETTERS / LETTER_COLS, size = LETTER_CELL;
+    Canvas c = canvas_new(LETTER_COLS * size, 2 * rows * size);
+    Uint8 a[64 * 64], b[64 * 64];
+    float *s = lotr_malloc(size * size * sizeof(float));
+    float *t = lotr_malloc(size * size * sizeof(float));
+    float kernel[15], sum = 0;
+    int i, x, y, k, n, paper;
+
+    for (k = 0; k < 15; ++k)
+        sum += kernel[k] = expf(-(k - 7) * (k - 7) / (2 * 2.2f * 2.2f));
+    for (k = 0; k < 15; ++k)
+        kernel[k] /= sum;
+    paper = font[' '] != NULL ? font[' ']->data[0] : 0;
+
+    for (i = 0; i < LETTERS; ++i) {
+        const Pixmap *m = font[LETTER_FIRST + i];
+        int cx = i % LETTER_COLS * size, cy = i / LETTER_COLS * size;
+        int left = 8, right = -1;
+
+        memset(a, 0, sizeof(a));
+        if (m != NULL)
+            for (y = 0; y < 8 && y < m->height; ++y)
+                for (x = 0; x < 8 && x < m->width; ++x)
+                    if (m->data[y * m->width + x] != paper) {
+                        a[y * 8 + x] = 1;
+                        if (x < left)
+                            left = x;
+                        if (x > right)
+                            right = x;
+                    }
+        letter_left[i] = right < 0 ? 0 : left;
+        letter_width[i] = right < 0 ? 3 : right - left + 1;
+        if (right < 0)
+            continue;
+        for (n = 8; n < 64; n *= 2) {
+            letter_scale2x(a, n, b);
+            memcpy(a, b, 4 * n * n);
+        }
+
+        /* blur across, then down */
+        for (y = 0; y < size; ++y)
+            for (x = 0; x < size; ++x) {
+                float v = 0;
+                for (k = 0; k < 15; ++k) {
+                    int xx = x + k - 7 - LETTER_PAD, yy = y - LETTER_PAD;
+                    if (xx >= 0 && yy >= 0 && xx < 64 && yy < 64
+                        && a[yy * 64 + xx])
+                        v += kernel[k];
+                }
+                s[y * size + x] = v;
+            }
+        for (y = 0; y < size; ++y)
+            for (x = 0; x < size; ++x) {
+                float v = 0;
+                for (k = 0; k < 15; ++k)
+                    if (y + k - 7 >= 0 && y + k - 7 < size)
+                        v += kernel[k] * s[(y + k - 7) * size + x];
+                v = (v * 255 - 88) * 4 / 255;
+                t[y * size + x] = v < 0 ? 0 : v > 1 ? 1 : v;
+            }
+
+        /* the edge: everything within LETTER_EDGE of the letter */
+        memset(s, 0, size * size * sizeof(float));
+        for (y = 0; y < size; ++y)
+            for (x = 0; x < size; ++x) {
+                int dx, dy, r = (int) LETTER_EDGE + 1;
+                float v = t[y * size + x];
+
+                canvas_dot(&c, cx + x, cy + y,
+                           (Uint32) (v * 255 + 0.5f) << 24 | 0xffffff);
+                if (v <= 0)
+                    continue;
+                for (dy = -r; dy <= r; ++dy)
+                    for (dx = -r; dx <= r; ++dx) {
+                        float w = LETTER_EDGE + 0.5f
+                            - sqrtf((float) (dx * dx + dy * dy));
+                        int xx = x + dx, yy = y + dy;
+
+                        w = (w > 1 ? 1 : w) * v;
+                        if (xx >= 0 && yy >= 0 && xx < size && yy < size
+                            && w > s[yy * size + xx])
+                            s[yy * size + xx] = w;
+                    }
+            }
+        for (y = 0; y < size; ++y)
+            for (x = 0; x < size; ++x)
+                canvas_dot(&c, cx + x, rows * size + cy + y, (Uint32)
+                           (s[y * size + x] * 255 + 0.5f) << 24 | 0xffffff);
+    }
+    free(s);
+    free(t);
+    letters_image = canvas_done(&c, 1);
+}
+
+/* width of a text in units; size: that of the font's 8 pixels, in fifths
+   of a unit */
+static float
+text_width(const char *text, float size)
+{
+    float w = 0;
+
+    for (; *text; ++text) {
+        int i = (Uint8) *text - LETTER_FIRST;
+        if (i >= 0 && i < LETTERS)
+            w += (letter_width[i] + LETTER_GAP) * size / 40;
+    }
+    return w;
+}
+
+/* origin of the units on the screen, game pixels: a wider screen has the
+   original's 320 in its middle */
+static float
+origin_x(void)
+{
+    return (screen_width - SCREEN_WIDTH) / 2.0f;
+}
+
+static void
+unit_picture(int id, float x, float y, float w, float h, Uint32 argb)
+{
+    overlay_picture(OVERLAY_TOP, id, 0, 0, 0, 0, origin_x() + x * UNIT,
+                    y * UNIT, w * UNIT, h * UNIT, argb);
+}
+
+static void
+unit_rect(float x, float y, float w, float h, Uint32 argb)
+{
+    overlay_rect(OVERLAY_TOP, origin_x() + x * UNIT, y * UNIT, w * UNIT,
+                 h * UNIT, argb);
+}
+
+/* align 0 from x, 0.5 round it, 1 up to it; edged: black round it */
+static void
+write_text(const char *text, float x, float y, float size, Uint32 ink,
+           float align, int edged)
+{
+    /* letters keep their shape: units are taller on a 4:3 picture */
+    float sx = size / 5, sy = size / (lotr_aspect_43() ? 6 : 5.4f);
+    float at = x - text_width(text, size) * align;
+    int pass;
+
+    for (pass = edged ? 0 : 1; pass < 2; ++pass) {
+        float xx = at;
+        const char *p;
+
+        for (p = text; *p; ++p) {
+            int i = (Uint8) *p - LETTER_FIRST;
+
+            if (i < 0 || i >= LETTERS)
+                continue;
+            if (*p != ' ')
+                overlay_picture(OVERLAY_TOP, letters_image,
+                    i % LETTER_COLS * LETTER_CELL,
+                    (i / LETTER_COLS + (pass ? 0 : LETTERS / LETTER_COLS))
+                    * LETTER_CELL, LETTER_CELL, LETTER_CELL,
+                    origin_x() + UNIT * (xx - letter_left[i] * sx / 8
+                                         - LETTER_PAD * sx / 64),
+                    UNIT * (y - LETTER_PAD * sy / 64),
+                    UNIT * sx * LETTER_CELL / 64,
+                    UNIT * sy * LETTER_CELL / 64,
+                    pass ? ink : (ink & 0xff000000) | 0x180400);
+            xx += (letter_width[i] + LETTER_GAP) * sx / 8;
+        }
+    }
+}
+
+
+/*
+  faces
+*/
+
+/* a creature's own sprite on grass, facing left */
+static Canvas
+creature_canvas(const Character *c)
+{
+    const int w = 34, h = 29;
+    Canvas out = canvas_new(w, h), all = canvas_new(96, 96);
+    int i, x, y, x0 = 96, y0 = 96, x1 = -1, y1 = -1, sw, sh;
+    float k;
+
+    canvas_rect(&out, 0, 0, w, h, 0xff205800);
+    for (i = 0; i < w * h / 14; ++i)
+        canvas_dot(&out, i * 37 % w, i * 53 % h,
+                   i % 2 ? 0xff287000 : 0xff184800);
+
+    /* big ones come in two halves, one below the other */
+    for (i = 0; i < 2; ++i) {
+        Shape *shape = c->shapes[CHARACTER_STAY + 6 * i];
+        Pixmap *m;
+
+        if (shape == NULL || (i && !c->composite_shape))
+            continue;
+        m = shape->pixmaps[CHARACTER_LEFT] != NULL
+            ? shape->pixmaps[CHARACTER_LEFT] : shape->pixmaps[0];
+        if (m != NULL)
+            canvas_pixmap(&all, m, main_palette, 0, 0, m->width, m->height,
+                          0, i ? m->height : 0);
+    }
+    for (y = 0; y < all.h; ++y)
+        for (x = 0; x < all.w; ++x)
+            if (all.p[y * all.w + x] >> 24) {
+                x0 = x < x0 ? x : x0;
+                y0 = y < y0 ? y : y0;
+                x1 = x > x1 ? x : x1;
+                y1 = y > y1 ? y : y1;
+            }
+    if (x1 >= 0) {
+        sw = x1 - x0 + 1;
+        sh = y1 - y0 + 1;
+        k = 1;
+        if (sw > w || sh > h)
+            k = fmaxf((float) sw / w, (float) sh / h);
+        for (y = 0; y < h; ++y)
+            for (x = 0; x < w; ++x) {
+                int sx = (int) floorf((x + 0.5f - w / 2.0f) * k + sw / 2.0f);
+                int sy = (int) floorf((y + 0.5f - h / 2.0f) * k + sh / 2.0f);
+                Uint32 v;
+
+                if (sx < 0 || sy < 0 || sx >= sw || sy >= sh)
+                    continue;
+                v = all.p[(y0 + sy) * all.w + x0 + sx];
+                if (v >> 24)
+                    canvas_dot(&out, x, y, v);
+            }
+    }
+    free(all.p);
+    return out;
+}
+
+static void
+face_draw(const Character *c, float x, float y, float w, float h, int alpha)
+{
+    int enemy = !game_in_party((Character *) c);
+    int id = enemy ? c->type_id : c->portrait;
+    Portrait *p = enemy ? NULL : portrait_get(id);
+    float sx, sy, sw, sh;
+    int i;
+
+    for (i = 0; i < faces_n; ++i)
+        if (faces[i].enemy == enemy && faces[i].id == id)
+            break;
+    if (i == faces_n) {
+        Canvas canvas;
+
+        if (faces_n == FACES_MAX)
+            return;
+        if (p != NULL && p->pixmap->width > 0 && p->pixmap->height > 0) {
+            canvas = canvas_new(p->pixmap->width, p->pixmap->height);
+            canvas_pixmap(&canvas, p->pixmap, p->palette->colors, 0, 0,
+                          canvas.w, canvas.h, 0, 0);
+        } else
+            canvas = creature_canvas(c);
+        faces[i].w = canvas.w;
+        faces[i].h = canvas.h;
+        faces[i].enemy = enemy;
+        faces[i].id = id;
+        faces[i].image = canvas_done(&canvas, PIXEL_ART);
+        ++faces_n;
+    }
+
+    /* the middle of it, in the shape asked for */
+    sw = faces[i].w;
+    sh = faces[i].h;
+    if (sw * h > sh * w) {
+        sx = (sw - sh * w / h) / 2;
+        sw = sh * w / h;
+        sy = 0;
+    } else {
+        sy = (sh - sw * h / w) / 2;
+        sh = sw * h / w;
+        sx = 0;
+    }
+    overlay_picture(OVERLAY_TOP, faces[i].image, sx, sy, sw, sh,
+                    origin_x() + x * UNIT, y * UNIT, w * UNIT, h * UNIT,
+                    (Uint32) alpha << 24 | 0xffffff);
+}
+
+
+/*
+  names
+*/
+
+static void
+fighter_name(const Character *c, char *buf, size_t size)
+{
+    int len = 0, party = game_in_party((Character *) c), i;
+
+    while (len < (int) sizeof(c->name) && c->name[len]
+           && !(party && len > 0 && c->name[len] == ' '))
+        ++len;
+    while (len > 0 && c->name[len - 1] == ' ')
+        --len;
+    i = c->id - 0x100;
+    if (!party && i >= 0 && i < 16 && enemy_numbers[i])
+        snprintf(buf, size, "%.*s %d", len, c->name, enemy_numbers[i]);
+    else
+        snprintf(buf, size, "%.*s", len, c->name);
+}
+
+
+static Uint32
+life_ink(const Character *c)
+{
+    if (!game_in_party((Character *) c) || c->life < 6)
+        return 0xffd93a24;
+    return 2 * c->life <= c->end ? 0xfff0a000 : 0xff5fae2c;
+}
+
+static float
+life_part(const Character *c)
+{
+    float v = c->end > 0 ? (float) c->life / c->end : 0;
+
+    return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+
+/*
+  what the engine reports
+*/
+
+void
+fight_ui_say(const char *text)
+{
+    int i;
+
+    for (i = 0; i + 1 < LOG_LINES; ++i)
+        memcpy(log_lines[i], log_lines[i + 1], LOG_SIZE);
+    snprintf(log_lines[LOG_LINES - 1], LOG_SIZE, "%s", text);
+}
+
+
+static void
+fight_ui_float(const Character *c, const char *text, Uint32 ink)
+{
+    int i, best = 0;
+
+    for (i = 0; i < FLOATS; ++i)
+        if (floats[i].age > floats[best].age)
+            best = i;
+    floats[best].x = 2 * c->x + 13;
+    floats[best].y = 2 * c->y + 9;
+    snprintf(floats[best].text, sizeof(floats[best].text), "%s", text);
+    floats[best].ink = ink;
+    floats[best].age = 0;
+}
+
+
+void
+fight_ui_attacked(const Character *who, const Character *whom, int hit,
+                  int damage)
+{
+    char a[32], b[32], line[LOG_SIZE], number[12];
+
+    if (!fight_ui_on())
+        return;
+    fighter_name(who, a, sizeof(a));
+    fighter_name(whom, b, sizeof(b));
+    if (!hit) {
+        fight_ui_float(whom, "miss", 0xfff0e0b0);
+        snprintf(line, sizeof(line), "%s misses %s.", a, b);
+    } else if (damage <= 0) {
+        fight_ui_float(whom, "0", 0xfff0e0b0);
+        snprintf(line, sizeof(line), "%s hits %s, no harm done.", a, b);
+    } else {
+        snprintf(number, sizeof(number), "-%d", damage);
+        fight_ui_float(whom, number, 0xfff04020);
+        if (whom->life <= 0)
+            snprintf(line, sizeof(line), "%s hits for %d and kills %s.", a,
+                     damage, b);
+        else if (whom->life < 6 && game_in_party((Character *) whom))
+            snprintf(line, sizeof(line), "%s knocks %s out cold.", a, b);
+        else
+            snprintf(line, sizeof(line), "%s hits %s for %d.", a, b, damage);
+    }
+    fight_ui_say(line);
+}
+
+
+void
+fight_ui_start(Character **enemies, int n)
+{
+    int i, j, same, before;
+
+    memset(log_lines, 0, sizeof(log_lines));
+    memset(enemy_numbers, 0, sizeof(enemy_numbers));
+    for (i = 0; i < FLOATS; ++i)
+        floats[i].age = FLOAT_LIFE;
+    notice_time = 0;
+    for (i = 0; i < n; ++i) {
+        same = before = 0;
+        for (j = 0; j < n; ++j)
+            if (!strncmp(enemies[i]->name, enemies[j]->name,
+                         sizeof(enemies[i]->name))) {
+                ++same;
+                before += j < i;
+            }
+        j = enemies[i]->id - 0x100;
+        if (same > 1 && j >= 0 && j < 16)
+            enemy_numbers[j] = before + 1;
+    }
+}
+
+
+static void
+fight_ui_notice(const char *text)
+{
+    snprintf(notice, sizeof(notice), "%s", text);
+    notice_time = 30;
+}
+
+
+/*
+  the pointer
+*/
+
+/* pictures of the row, units */
+#define ICON_X    124
+#define ICON_Y    286
+#define ICON_STEP 36
+static float
+icon_x(int i)
+{
+    return ICON_X + ICON_STEP * i + (i >= COMBAT_STYLES ? 7 : 0);
+}
+
+void
+fight_ui_icon_area(int i, int *x, int *y, int *w, int *h)
+{
+    *x = (int) ceilf(origin_x() + icon_x(i) * UNIT);
+    *y = (int) ceilf(ICON_Y * UNIT);
+    *w = (int) (ICON_W * UNIT);
+    *h = (int) (ICON_H * UNIT);
+}
+
+static int
+icon_at(int x, int y)
+{
+    float ux = (x + 0.5f - origin_x()) / UNIT, uy = (y + 0.5f) / UNIT;
+    int i;
+
+    if (uy < ICON_Y - 5 || uy >= ICON_Y + ICON_H + 3)
+        return -1;
+    for (i = 0; i < ICONS; ++i)
+        if (ux >= icon_x(i) - 2 && ux < icon_x(i) + ICON_W + 2)
+            return i;
+    return -1;
+}
+
+static int
+icon_usable(int i, const Character *c)
+{
+    switch (i) {
+        case ICON_MAGIC:
+            return c->spells_num > 0;
+        case ICON_SKILL:
+            return c->skills_num > 0;
+        case ICON_USE:
+            return c->items_num > 0;
+        case ICON_END:
+            return 1;
+        default:
+            return combat_style_allowed(c, i);
+    }
+}
+
+#define ORDER_FACE  26
+#define ORDER_STEP  (ORDER_FACE + 7)
+#define ORDER_FIRST 16          /* whose turn it is is this much wider */
+
+/* everyone on the strip; the first face starts at x (units) */
+static int
+order_list(Character **list, int *x, int *width)
+{
+    int max = (int) ((screen_width / UNIT - 28 - 7 - ORDER_FIRST)
+                     / ORDER_STEP);
+    int n = combat_order(list, max > 32 ? 32 : max);
+
+    *width = n * ORDER_STEP + 8
+        + (n && list[0] == combat_get_active() ? ORDER_FIRST : 0);
+    *x = 256 - *width / 2;
+    return n;
+}
+
+/* is the strip at x, y? who: whose face, or NULL */
+static int
+order_at(int x, int y, Character **who)
+{
+    Character *list[32];
+    float ux = (x + 0.5f - origin_x()) / UNIT, uy = (y + 0.5f) / UNIT;
+    int left, width, i, n = order_list(list, &left, &width);
+
+    *who = NULL;
+    if (n == 0 || uy >= 41 || ux < left - 2 || ux >= left + width + 2)
+        return 0;
+    ux -= left + 7 + (list[0] == combat_get_active() ? ORDER_FIRST : 0);
+    i = ux < 0 ? 0 : (int) (ux / ORDER_STEP);
+    if (i < n)
+        *who = list[i];
+    return 1;
+}
+
+/* an enemy under the pointer (or whose face is), else the cell there */
+static Character *
+target_at(int x, int y, int *cx, int *cy)
+{
+    int box[4], id, mx, my;
+    Character *c;
+
+    *cx = *cy = -1;
+    if (order_at(x, y, &c))
+        return c != NULL && !game_in_party(c) && c->life > 0 ? c : NULL;
+    id = map_character_hover(x, y, box);
+    if (id >= 0 && combat_get_enemy(id) != NULL)
+        return combat_get_enemy(id);
+    if (map_screen_to_map(x, y, &mx, &my)) {
+        /* a cell's ground is 13, 9 from the point its character has */
+        mx -= 13 - 4;
+        my -= 9 - 4;
+        if (mx >= 0 && my >= 0) {
+            *cx = mx / 8;
+            *cy = my / 8;
+        }
+    }
+    return NULL;
+}
+
+/* the faces take no clicks for the map below */
+static int
+covered(int x, int y)
+{
+    Character *c;
+
+    if (order_at(x, y, &c))
+        return c == NULL || game_in_party(c) || c->life <= 0;
+    else {
+        float ux = (x + 0.5f - origin_x()) / UNIT, uy = (y + 0.5f) / UNIT;
+
+        return ux >= 8 && ux < 114 && uy >= 250;
+    }
+}
+
+
+static int
+fight_ui_shown(void)
+{
+    return fight_ui_on() && gui_mode() == MAIN_MENU;
+}
+
+
+int
+fight_ui_on(void)
+{
+    return fight_ui_enabled && components != NULL && combat_get_mode();
+}
+
+
+static int
+style_choose(int style)
+{
+    Character *c = combat_get_active();
+
+    if (combat_is_busy() || !combat_style_allowed(c, style))
+        return 0;
+    if (style == COMBAT_STYLE_DODGE) {
+        char name[32], line[LOG_SIZE];
+
+        fighter_name(c, name, sizeof(name));
+        snprintf(line, sizeof(line), "%s dodges.", name);
+        fight_ui_say(line);
+        combat_dodge();
+    } else
+        c->fight_style = style;
+    return 1;
+}
+
+
+int
+fight_ui_key(int key)
+{
+    if (!fight_ui_shown() || key < '1' || key > '0' + COMBAT_STYLES)
+        return 0;
+    style_choose(key - '1');
+    return 1;
+}
+
+
+int
+fight_ui_click(int x, int y)
+{
+    static const int keys[ICONS] = { 0, 0, 0, 0, 0, 'm', 's', 'u', 'x' };
+    Character *enemy;
+    int i, cx, cy;
+
+    if (combat_is_busy())
+        return 0;
+    if ((i = icon_at(x, y)) >= 0) {
+        if (!icon_usable(i, combat_get_active()))
+            return 0;           /* the line above says why */
+        if (i < COMBAT_STYLES)
+            style_choose(i);
+        return keys[i];
+    }
+    if (covered(x, y))
+        return 0;
+    enemy = target_at(x, y, &cx, &cy);
+    if (!combat_plan(cx, cy, enemy)
+        && (enemy != NULL || cx != combat_get_active()->x / 4
+            || cy != combat_get_active()->y / 4))
+        fight_ui_notice(enemy != NULL ? "Too far away this turn."
+                        : "Out of reach this turn.");
+    else
+        notice_time = 0;
+    return 0;
+}
+
+
+int
+fight_ui_hand(void)
+{
+    CombatReach reach;
+    Character *enemy;
+    int x, y, i, cx, cy;
+
+    if (!fight_ui_shown() || combat_is_busy()
+        || !lotr_mouse_position(&x, &y))
+        return 0;
+    if ((i = icon_at(x, y)) >= 0)
+        return icon_usable(i, combat_get_active());
+    if (covered(x, y))
+        return 0;
+    enemy = target_at(x, y, &cx, &cy);
+    combat_reach(&reach);
+    return enemy != NULL ? combat_attack_cell(&reach, enemy, &cx, &cy)
+        : combat_reach_steps(&reach, cx, cy) > 0;
+}
+
+
+/*
+  drawing
+*/
+
+/* a round ring, tinted when shown */
+static void
+ring_make(void)
+{
+    Canvas c = canvas_new(128, 128);
+    int x, y;
+
+    for (y = 0; y < 128; ++y)
+        for (x = 0; x < 128; ++x) {
+            float d = 4.5f - fabsf(hypotf(x - 63.5f, y - 63.5f) - 57);
+            d = d < 0 ? 0 : d > 1 ? 1 : d;
+            canvas_dot(&c, x, y, (Uint32) (d * 255) << 24 | 0xffffff);
+        }
+    ring_image = canvas_done(&c, 1);
+}
+
+static void
+ring_draw(float x, float y, float w, float h, Uint32 argb)
+{
+    overlay_picture(OVERLAY_GROUND, ring_image, 0, 0, 0, 0, x - w / 2,
+                    y - h / 2, w, h, argb);
+}
+
+/* the map pixel at the screen's top left */
+static void
+map_origin(int *x, int *y)
+{
+    int vx, vy, vw, vh;
+
+    map_view_area(&vx, &vy, &vw, &vh);
+    if (!map_screen_to_map(vx, vy, x, y))
+        *x = *y = 0;
+    *x -= vx;
+    *y -= vy;
+}
+
+/* what is lit on the ground at a cell: 0 nothing, 1 can attack from
+   there, 2 can only walk there, 3 leaves the fight */
+static int
+cell_kind(const CombatReach *reach, int cx, int cy)
+{
+    int n = combat_reach_steps(reach, cx, cy);
+
+    if (n <= 0)
+        return 0;
+    if (!combat_cell_in_area(cx, cy))
+        return 3;
+    return combat_can_attack_after(n) ? 1 : 2;
+}
+
+/* what the pointer is on: the enemy or cell it would act on */
+typedef struct {
+    int on;                     /* the pointer is over the fight */
+    int icon;                   /* or -1 */
+    Character *enemy;
+    int can;                    /* it can be attacked this turn */
+    int cx, cy;                 /* the cell; to attack from, if can */
+} Aim;
+
+static Aim
+aim_get(const CombatReach *reach)
+{
+    Aim aim;
+    int x, y;
+
+    memset(&aim, 0, sizeof(aim));
+    aim.icon = -1;
+    if (combat_is_busy() || !lotr_mouse_position(&x, &y))
+        return aim;
+    aim.icon = icon_at(x, y);
+    if (aim.icon >= 0 || covered(x, y))
+        return aim;
+    aim.on = 1;
+    aim.enemy = target_at(x, y, &aim.cx, &aim.cy);
+    if (aim.enemy != NULL)
+        aim.can = combat_attack_cell(reach, aim.enemy, &aim.cx, &aim.cy);
+    return aim;
+}
+
+/* marks under the characters, at the window's resolution */
+static void
+ground_draw(const CombatReach *reach, const Aim *aim, int ox, int oy)
+{
+    static const Uint32 inks[4] =
+        { 0, 0x57ffd66e, 0x42141828, 0x70e8f0ff };
+    Character *c = combat_get_active();
+    int dx, dy, i, n, path[COMBAT_REACH_SIZE][2];
+
+    if (!combat_is_busy())
+        for (dy = -COMBAT_REACH; dy <= COMBAT_REACH; ++dy)
+            for (dx = -COMBAT_REACH; dx <= COMBAT_REACH; ++dx) {
+                int cx = reach->x + dx, cy = reach->y + dy;
+                int kind = cell_kind(reach, cx, cy);
+
+                if (!kind)
+                    continue;
+                overlay_rect(OVERLAY_GROUND, 8 * cx + 9 - ox + 0.25f,
+                             8 * cy + 5 - oy + 0.25f, 7.5f, 7.5f,
+                             aim->on && !aim->enemy && aim->cx == cx
+                             && aim->cy == cy ? 0xbffff0be : inks[kind]);
+            }
+
+    if (c != NULL)
+        ring_draw(2 * c->x + 13 - ox, 2 * c->y + 9.5f - oy, 20, 13,
+                  game_in_party(c) ? 0xffffc23c : 0xffff4a30);
+    if (aim->enemy != NULL) {
+        ring_draw(2 * aim->enemy->x + 13 - ox,
+                  2 * aim->enemy->y + 9.5f - oy, 22, 14.5f,
+                  aim->can ? 0xffff4a30 : 0xff787878);
+        n = aim->can ? combat_reach_path(reach, aim->cx, aim->cy, path,
+                                         COMBAT_REACH_SIZE) : 0;
+        for (i = 0; i < n; ++i)
+            overlay_rect(OVERLAY_GROUND, 8 * path[i][0] + 12 - ox,
+                         8 * path[i][1] + 8 - oy, 2, 2, 0xfffff2cc);
+    }
+}
+
+/* the same in the 8-bit picture: dots of the interface's colours */
+void
+fight_ui_ground(int view_x, int view_y)
+{
+    static const Uint8 inks[4] = { 0, 0x53, 0x40, 0x41 };
+    static Pixmap *dots[4] = { NULL };
+    CombatReach reach;
+    Character *c;
+    Aim aim;
+    int kind, x, y, dx, dy, k;
+
+    if (!fight_ui_shown() || lotr_hd() || (c = combat_get_active()) == NULL)
+        return;
+    for (k = 1; k < 4; ++k)
+        if (dots[k] == NULL) {
+            dots[k] = pixmap_new(8, 8);
+            pixmap_set_alpha(dots[k], 0xff);
+            for (y = 0; y < 8; ++y)
+                for (x = 0; x < 8; ++x)
+                    dots[k]->data[8 * y + x] = x > 0 && y > 0 && x < 7
+                        && y < 7 && (x + 2 * (y % 2)) % 4 == 1
+                        ? inks[k] : 0xff;
+        }
+
+    combat_reach(&reach);
+    aim = aim_get(&reach);
+    if (!combat_is_busy())
+        for (dy = -COMBAT_REACH; dy <= COMBAT_REACH; ++dy)
+            for (dx = -COMBAT_REACH; dx <= COMBAT_REACH; ++dx) {
+                int cx = reach.x + dx, cy = reach.y + dy;
+
+                if ((kind = cell_kind(&reach, cx, cy)) == 0)
+                    continue;
+                x = 8 * cx + 9 - view_x;
+                y = 8 * cy + 5 - view_y;
+                pixmap_draw(dots[kind], x, y);
+                if (aim.on && !aim.enemy && aim.cx == cx && aim.cy == cy)
+                    draw_rectangle(0x42, x, y, x + 7, y + 7);
+            }
+    x = 2 * c->x + 13 - view_x;
+    y = 2 * c->y + 9 - view_y;
+    draw_rectangle(game_in_party(c) ? 0x42 : 0x5e, x - 9, y - 6, x + 9,
+                   y + 6);
+    if (aim.enemy != NULL) {
+        x = 2 * aim.enemy->x + 13 - view_x;
+        y = 2 * aim.enemy->y + 9 - view_y;
+        draw_rectangle(aim.can ? 0x5e : 0x56, x - 10, y - 7, x + 10, y + 7);
+    }
+}
+
+
+/* the middle and top of what is to be seen of somebody (not their shadow),
+   in game pixels from their displayed box */
+static void
+sprite_top(const Character *c, float *middle, int *top)
+{
+    const Shape *shape = c->shapes[CHARACTER_STAY];
+    const Pixmap *m;
+    int x, y, x0 = 999, x1 = -1;
+
+    *middle = 16;
+    *top = 0;
+    if (shape == NULL || c->direction < 0 || c->direction >= 4
+        || (m = shape->pixmaps[c->direction]) == NULL)
+        return;
+    for (y = m->height - 1; y >= 0; --y)
+        for (x = 0; x < m->width; ++x) {
+            Uint8 v = m->data[y * m->width + x];
+            const Uint8 *rgb = main_palette + 3 * v;
+
+            if ((m->hasalpha && v == m->alpha)
+                || rgb[0] + rgb[1] + rgb[2] < 12)
+                continue;
+            *top = y;
+            x0 = x < x0 ? x : x0;
+            x1 = x > x1 ? x : x1;
+        }
+    if (x1 >= 0)
+        *middle = (x0 + x1 + 1) / 2.0f;
+}
+
+
+static void
+bars_draw(void)
+{
+    Character *list[32];
+    int i, n = combat_order(list, 32), box[4];
+
+    for (i = 0; i < n; ++i) {
+        float x, y;
+        int top;
+
+        if (list[i]->life <= 0 || !map_character_box(list[i]->id, box))
+            continue;
+        sprite_top(list[i], &x, &top);
+        x += box[0] - 7;
+        y = box[1] + top - 3;
+        if (y < 1)
+            y = 1;
+        overlay_rect(OVERLAY_TOP, x - 0.5f, y - 0.5f, 15, 2.5f, 0xff120c06);
+        overlay_rect(OVERLAY_TOP, x, y, 14, 1.5f, 0xff4a130b);
+        overlay_rect(OVERLAY_TOP, x, y, 14 * life_part(list[i]), 1.5f,
+                     life_ink(list[i]));
+    }
+}
+
+
+static void
+order_draw(void)
+{
+    Character *list[32], *active = combat_get_active();
+    int n, i, w, wide, x;
+
+    n = order_list(list, &x, &w);
+    if (n == 0)
+        return;
+    wide = list[0] == active;
+    if (order_frame == 0 || order_frame_w != w) {
+        Canvas c = canvas_new(w + 4, 38);
+
+        overlay_image_free(order_frame);
+        canvas_frame(&c, 2, 2, w, 34, 0);
+        order_frame = canvas_done(&c, PIXEL_ART);
+        order_frame_w = w;
+    }
+    unit_picture(order_frame, x - 2, 3, w + 4, 38, 0xffffffff);
+    x += 7;
+    for (i = 0; i < n; ++i) {
+        const Character *c = list[i];
+        int fw = ORDER_FACE + (i == 0 && wide ? ORDER_FIRST : 0);
+        int out = c->life < (game_in_party((Character *) c) ? 6 : 1);
+        float part = 22 * life_part(c);
+
+        if (c == active) {
+            unit_rect(x - 1, 10, fw + 2, 24, INK_GOLD);
+            face_draw(c, x, 11, fw, 22, 255);
+        } else
+            face_draw(c, x, 11, fw, 22, out ? 77 : c->ap > 0 ? 255 : 128);
+        unit_rect(x + fw + 1.6f, 33 - part, 2, part, life_ink(c));
+        x += fw + 7;
+    }
+}
+
+
+/* whose turn it is: face in the chain, life up its side */
+static void
+turn_draw(const Character *c)
+{
+    float part = 44 * life_part(c);
+
+    if (face_frame == 0) {
+        Canvas canvas = canvas_new(106, 66);
+
+        canvas_frame(&canvas, 2, 2, 102, 62, 17);
+        face_frame = canvas_done(&canvas, PIXEL_ART);
+    }
+    unit_picture(face_frame, 8, 250, 106, 66, 0xffffffff);
+    unit_rect(18, 261, 7, 44, 0xff303030);
+    unit_rect(18, 305 - part, 7, part, life_ink(c));
+    face_draw(c, 34, 258, 71, 50, 255);
+}
+
+
+/* what the picture under the pointer does, or the style chosen */
+static void
+line_text(int i, const Character *c, char *buf, size_t size)
+{
+    static const char *needs[COMBAT_STYLES] = { "",
+        "Needs the dodge skill.", "Needs a sword and sword skill.",
+        "Needs an axe and axe skill.", "Needs a bow and bow skill." };
+    int hit, guard, damage;
+
+    if (i >= COMBAT_STYLES) {
+        snprintf(buf, size, "%s.%s", icon_names[i],
+                 i == ICON_END ? " Wait for the next round."
+                 : icon_usable(i, c) ? ""
+                 : i == ICON_MAGIC ? " Knows no spells."
+                 : i == ICON_SKILL ? " Has no skills."
+                 : " Carries nothing.");
+        return;
+    }
+    combat_style_effect(i, &hit, &guard, &damage);
+    if (!combat_style_allowed(c, i))
+        snprintf(buf, size, "%s. %s", icon_names[i], needs[i]);
+    else if (i == COMBAT_STYLE_ATTACK)
+        snprintf(buf, size, "Attack. A plain blow.");
+    else if (i == COMBAT_STYLE_DODGE)
+        snprintf(buf, size, "Dodge. No attack, but foes hit %d%% less.",
+                 guard);
+    else if (guard > 0)
+        snprintf(buf, size, "%s. Foes hit %d%% less, you do %d less damage.",
+                 icon_names[i], guard, -damage);
+    else
+        snprintf(buf, size, "%s. %d more damage, hits %d%% %s.",
+                 icon_names[i], damage, abs(hit), hit < 0 ? "less" : "more");
+}
+
+
+static void
+icons_draw(const Character *c, const Aim *aim, const CombatReach *reach)
+{
+    int i, busy = combat_is_busy();
+    char line[80];
+
+    if (!game_in_party((Character *) c))
+        busy = 1;
+    for (i = 0; i < ICONS; ++i) {
+        int lit = !busy && icon_usable(i, c);
+        int chosen = !busy && i < COMBAT_STYLES && i == c->fight_style
+            && lit;
+        float x = icon_x(i);
+        float y = ICON_Y - (chosen || (lit && aim->icon == i) ? 3 : 0);
+
+        unit_rect(x - 1.4f, y - 1.2f, 34.8f, 28.4f, BLACK);
+        if (chosen)
+            unit_rect(x - 1.1f, y - 1, 34.2f, 28, INK_GOLD);
+        unit_picture(icon_images[i][lit], x, y, ICON_W, ICON_H, 0xffffffff);
+    }
+    if (busy)
+        return;
+    if (aim->on && !aim->enemy && cell_kind(reach, aim->cx, aim->cy) == 3)
+        snprintf(line, sizeof(line), "Leave the fight here.");
+    else {
+        i = aim->icon >= 0 ? aim->icon : c->fight_style;
+        if (i < COMBAT_STYLES && aim->icon < 0 && !combat_style_allowed(c, i))
+            i = COMBAT_STYLE_ATTACK;
+        line_text(i, c, line, sizeof(line));
+    }
+    write_text(line, icon_x(0), 271, 46, INK_PARCH, 0, 1);
+}
+
+
+static void
+log_draw(void)
+{
+    int i;
+
+    for (i = 0; i < LOG_LINES; ++i)
+        write_text(log_lines[i], 502, 232 + 10 * i, 46,
+                   i == LOG_LINES - 1 ? INK_WHITE : INK_GREY, 1, 1);
+}
+
+
+/* the scroll `which` with its paper w x h at x, y */
+static void
+scroll_draw(int which, float x, float y, int w, int h)
+{
+    if (scrolls[which].image == 0 || scrolls[which].w != w
+        || scrolls[which].h != h) {
+        overlay_image_free(scrolls[which].image);
+        scrolls[which].image = scroll_image(w, h);
+        scrolls[which].w = w;
+        scrolls[which].h = h;
+    }
+    unit_picture(scrolls[which].image, x - 8, y, w + 16, h, 0xffffffff);
+}
+
+
+/* the odds, over the enemy pointed at */
+static void
+tip_draw(const Aim *aim, int ox, int oy)
+{
+    const Character *e = aim->enemy;
+    char name[32], a[64], b[48], c[40];
+    int least, most, chance, few, many, w, h;
+    float x, y, left, right, away;
+
+    fighter_name(e, name, sizeof(name));
+    snprintf(a, sizeof(a), "%s  %d of %d", name, e->life, e->end);
+    c[0] = 0;
+    if (!aim->can)
+        snprintf(b, sizeof(b), "Too far this turn");
+    else {
+        chance = combat_chance(combat_get_active(), e, &least, &most);
+        if (least == most)
+            snprintf(b, sizeof(b), "%d%% to hit for %d", chance, most);
+        else
+            snprintf(b, sizeof(b), "%d%% to hit for %d-%d", chance, least,
+                     most);
+        few = most > 0 ? (e->life + most - 1) / most : 0;
+        many = least > 0 ? (e->life + least - 1) / least : 0;
+        if (few == 0)
+            snprintf(c, sizeof(c), "Cannot be hurt like this");
+        else if (few == many)
+            snprintf(c, sizeof(c), few == 1 ? "One hit kills"
+                     : "%d hits to kill", few);
+        else if (many)
+            snprintf(c, sizeof(c), "%d to %d hits to kill", few, many);
+        else
+            snprintf(c, sizeof(c), "%d hits or more to kill", few);
+    }
+    w = (int) (fmaxf(fmaxf(text_width(a, 50), text_width(b, 62)),
+                     text_width(c, 46)) + 14.5f);
+    h = c[0] ? 48 : 38;
+
+    x = (2 * e->x - ox + 13 - origin_x()) / UNIT - w / 2.0f;
+    y = (2 * e->y - oy - 13) / UNIT - h;
+    left = 14 - origin_x() / UNIT;
+    right = 498 + origin_x() / UNIT - w;
+    if (y < 44) {
+        /* no room above: beside them, away from whose turn it is */
+        y = 44;
+        away = e->x >= combat_get_active()->x ? 1 : -1;
+        x += away * (w / 2.0f + 32);
+        if (x > right || x < left)
+            x -= 2 * away * (w / 2.0f + 32);
+    }
+    x = x > right ? right : x;
+    x = x < left ? left : x;
+    if (y > 248 - h)
+        y = 248 - h;
+    scroll_draw(0, x, y, w, h);
+    write_text(a, x + 7, y + 10, 50, INK_RED, 0, 0);
+    write_text(b, x + 7, y + 20, 62, INK_DARK, 0, 0);
+    if (c[0])
+        write_text(c, x + 7, y + 31, 46, INK_FAINT, 0, 0);
+}
+
+
+static void
+floats_draw(int ox, int oy)
+{
+    int i;
+
+    for (i = 0; i < FLOATS; ++i) {
+        float t, alpha;
+
+        if (floats[i].age >= FLOAT_LIFE)
+            continue;
+        t = (float) floats[i].age++ / FLOAT_LIFE;
+        alpha = 2 - 2 * t > 1 ? 1 : 2 - 2 * t;
+        write_text(floats[i].text, (floats[i].x - ox - origin_x()) / UNIT,
+                   (floats[i].y - oy - 22 - 10 * t) / UNIT - 8, 104,
+                   (floats[i].ink & 0xffffff)
+                   | (Uint32) (alpha * 255) << 24, 0.5f, 1);
+    }
+}
+
+
+static void
+images_free(void)
+{
+    int i;
+
+    overlay_clear();
+    overlay_image_free(letters_image);
+    overlay_image_free(ring_image);
+    overlay_image_free(order_frame);
+    overlay_image_free(face_frame);
+    letters_image = ring_image = order_frame = face_frame = 0;
+    for (i = 0; i < ICONS; ++i) {
+        overlay_image_free(icon_images[i][0]);
+        overlay_image_free(icon_images[i][1]);
+        icon_images[i][0] = icon_images[i][1] = 0;
+    }
+    for (i = 0; i < 2; ++i) {
+        overlay_image_free(scrolls[i].image);
+        scrolls[i].image = 0;
+    }
+    for (i = 0; i < faces_n; ++i)
+        overlay_image_free(faces[i].image);
+    faces_n = 0;
+}
+
+
+void
+fight_ui_present(void)
+{
+    CombatReach reach;
+    Character *c;
+    Aim aim;
+    int ox, oy;
+
+    overlay_clear();
+    if (!fight_ui_on()) {
+        if (letters_image)
+            images_free();
+        return;
+    }
+    if (!fight_ui_shown() || (c = combat_get_active()) == NULL)
+        return;
+    if (letters_image == 0) {
+        letters_make();
+        icons_make();
+        ring_make();
+    }
+
+    map_origin(&ox, &oy);
+    combat_reach(&reach);
+    aim = aim_get(&reach);
+
+    if (lotr_hd())
+        ground_draw(&reach, &aim, ox, oy);
+    bars_draw();
+    order_draw();
+    turn_draw(c);
+    icons_draw(c, &aim, &reach);
+    log_draw();
+    if (aim.enemy != NULL)
+        tip_draw(&aim, ox, oy);
+    floats_draw(ox, oy);
+    if (notice_time > 0) {
+        int w = (int) text_width(notice, 64) + 20;
+
+        --notice_time;
+        scroll_draw(1, 256 - w / 2.0f, 48, w, 29);
+        write_text(notice, 256, 58, 64, INK_DARK, 0.5f, 0);
+    }
+}
+
+
+void
+fight_ui_init(Pixmap **gui_components, Pixmap **gui_font)
+{
+    components = gui_components;
+    font = gui_font;
+}
+
+
+void
+fight_ui_close(void)
+{
+    images_free();
+    components = NULL;
+    font = NULL;
+}

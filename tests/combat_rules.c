@@ -128,5 +128,41 @@ main(void)
     check("never hits", combat_roll(&a, &d, &roll), 0);
     check("never hits, damage", roll, 0);
 
+    /* fighting styles: who may use them, and what they do */
+    fighter(&a, 60, 40, 10);
+    fighter(&d, 30, 15, 30);
+    give(&a, 0x71, 1);          /* a sword */
+    check("block without the skill",
+          combat_style_allowed(&a, COMBAT_STYLE_BLOCK), 0);
+    {
+        int chance, least, most, least2, most2;
+
+        chance = combat_chance(&a, &d, &least, &most);
+        a.fight_style = COMBAT_STYLE_BLOCK;
+        check("a style not allowed changes nothing",
+              combat_chance(&a, &d, &least2, &most2), chance);
+        a.skills[a.skills_num++] = 0x41;
+        check("block with sword and skill",
+              combat_style_allowed(&a, COMBAT_STYLE_BLOCK), 1);
+        check("swing needs an axe",
+              combat_style_allowed(&a, COMBAT_STYLE_SWING), 0);
+        check("aim needs a bow",
+              combat_style_allowed(&a, COMBAT_STYLE_AIM), 0);
+        a.str = a.dex = 20;
+        d.dex = d.luck = 0;
+        a.fight_style = COMBAT_STYLE_ATTACK;
+        chance = combat_chance(&a, &d, &least, &most);
+        a.fight_style = COMBAT_STYLE_BLOCK;
+        check("block, percent", combat_chance(&a, &d, &least2, &most2),
+              chance - 6);
+        check("block, most damage", most2, most - 2);
+        d.fight_guard = COMBAT_STYLE_DODGE;
+        check("against dodge, percent",
+              combat_chance(&a, &d, &least2, &most2), chance - 6 - 30);
+        d.skills[d.skills_num++] = 0x46;
+        check("dodge with the skill",
+              combat_style_allowed(&d, COMBAT_STYLE_DODGE), 1);
+    }
+
     return failed;
 }

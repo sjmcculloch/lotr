@@ -31,6 +31,7 @@
 #include "cartoon.h"
 #include "character.h"
 #include "combat.h"
+#include "fightui.h"
 #include "gui.h"
 #include "graphics.h"
 #include "journal.h"
@@ -187,6 +188,8 @@ gui_init(void)
             gui_hover_names = strcmp(v, "off") != 0;
         if (lotr_setting_get("menu_bar", v, sizeof(v)))
             gui_party_bar = !strcmp(v, "party");
+        if (lotr_setting_get("fight_screen", v, sizeof(v)))
+            fight_ui_enabled = !strcmp(v, "new");
         if (lotr_setting_get("talk_topics", v, sizeof(v)))
             gui_talk_topics = !strcmp(v, "all") ? TALK_TOPICS_ALL
                 : !strcmp(v, "seen") ? TALK_TOPICS_SEEN : TALK_TOPICS_OFF;
@@ -237,6 +240,7 @@ gui_init(void)
 
 
     party_bar_init(gui_components[GUI_MENU], gui_palette, gui_font);
+    fight_ui_init(gui_components, gui_font);
 
     gui_life_bar = pixmap_new(10, 100);
 
@@ -297,6 +301,7 @@ gui_close(void)
     int i;
 
     party_bar_close();
+    fight_ui_close();
 
     for (i = 0; i < GUI_COMP_NUM; ++i)
         if (gui_components[i])
@@ -671,6 +676,13 @@ void
 gui_set_map_area(int *width, int *height)
 {
 
+    /* the fight screen has no frame */
+    if (fight_ui_on()) {
+        *width = screen_width;
+        *height = screen_height;
+        graphics_set_window(0, 0, screen_width - 1, screen_height - 1);
+        return;
+    }
 
     if (dialog_mode < MAIN_MENU || gui_party_bar_shown()
         || screen_width > 320 /* Draw whole map for large screens */ ) {
@@ -761,7 +773,7 @@ static void gui_sheet_show(void);
 int
 gui_party_bar_shown(void)
 {
-    return gui_party_bar && game_get_leader() != NULL
+    return gui_party_bar && !fight_ui_on() && game_get_leader() != NULL
         && dialog_mode != DIALOG_BOOK && dialog_mode != DIALOG_DIED;
 }
 
@@ -871,6 +883,10 @@ void
 main_menu_draw(void)
 {
     int life;
+
+    /* the fight screen shows its own (fight_ui_present()) */
+    if (fight_ui_on())
+        return;
 
     if (gui_party_bar) {
         party_bar_show();
@@ -1822,6 +1838,7 @@ enum {
     SETTING_HOVER_NAMES,
     SETTING_CURSOR,
     SETTING_MENU_BAR,
+    SETTING_FIGHT_SCREEN,
     SETTINGS_NUM
 };
 
@@ -1849,7 +1866,8 @@ dialog_settings_draw(void)
         "Music", "Music volume", "Effects volume", "Display", "Fullscreen",
         "Pixel shape", "Widescreen", "HD map", "HD 3D figures",
         "HD props", "Click to talk", "Click leader",
-        "Talk topics", "Names on hover", "Mouse pointer", "Menu bar"
+        "Talk topics", "Names on hover", "Mouse pointer", "Menu bar",
+        "Fight screen"
     };
     static const char *topics_names[3] = { "Off", "Seen", "All (spoilers)" };
     static const char *display_names[LOTR_DISPLAY_FILTERS] = {
@@ -1916,6 +1934,10 @@ dialog_settings_draw(void)
             case SETTING_MENU_BAR:
                 snprintf(value, sizeof(value), "%s",
                          gui_party_bar ? "Party" : "Original");
+                break;
+            case SETTING_FIGHT_SCREEN:
+                snprintf(value, sizeof(value), "%s",
+                         fight_ui_enabled ? "New" : "Original");
                 break;
             case SETTING_HD_MODELS:
                 snprintf(value, sizeof(value), "%s",
@@ -2045,6 +2067,11 @@ dialog_settings_key(int key)
                 party_bar_flush();
                 dialog_settings_show();
                 return;
+            case SETTING_FIGHT_SCREEN:
+                fight_ui_enabled = !fight_ui_enabled;
+                lotr_setting_set("fight_screen",
+                                 fight_ui_enabled ? "new" : "original");
+                break;
             case SETTING_ASPECT:
             case SETTING_WIDESCREEN:
                 /* both change the picture's shape; widescreen's width
@@ -5109,6 +5136,8 @@ void
 main_menu_key(int key)
 {
 
+    if (fight_ui_key(key))
+        return;
 
     switch (key) {
         case 'x':
@@ -5233,6 +5262,8 @@ gui_mouse_key(void)
 
     switch (lotr_get_mouse(&x, &y)) {
         case LOTR_MOUSE_LEFT:
+            if (dialog_mode == MAIN_MENU && fight_ui_on())
+                return fight_ui_click(x, y);
             hit = gui_clickmap_hit(x, y);
             if (hit > 0)
                 return hit;
@@ -5452,6 +5483,11 @@ gui_hover_begin(int map_shown)
     Pixmap *label;
 
     hover_drawn = 0;
+    if (dialog_mode == MAIN_MENU && fight_ui_on()) {
+        lotr_mouse_pointer(fight_ui_hand() ? LOTR_POINTER_HAND
+                           : LOTR_POINTER_ARROW);
+        return;
+    }
     if (!map_shown || dialog_mode != DIALOG_NONE || combat_get_mode()
         || !lotr_mouse_position(&x, &y)) {
         lotr_mouse_pointer(LOTR_POINTER_ARROW);
@@ -5588,7 +5624,8 @@ gui_frame(void)
     int key;
 
     /* the hand pointer is for the map only */
-    if (dialog_mode != DIALOG_NONE)
+    if (dialog_mode != DIALOG_NONE
+        && !(dialog_mode == MAIN_MENU && fight_ui_on()))
         lotr_mouse_pointer(LOTR_POINTER_ARROW);
 
     if (dialog_mode == DIALOG_QUESTION) {

@@ -71,6 +71,9 @@ typedef struct
     int weapon_shape_id;
     int portrait;
     int dex, end, life, str, luck, will, ap;
+    int fight_style;            /* COMBAT_STYLE_*: how they attack */
+    int fight_guard;            /* the style in force against attacks on
+                                   them, until their next turn */
     int silver;
     int last_eat;
     int items[10];

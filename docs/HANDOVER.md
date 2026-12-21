@@ -1,11 +1,18 @@
 # Handover
 
-State of the work at the end of the session of 2026-12-21. `CLAUDE.md` has
+State of the work at the end of the session of 2026-12-22. `CLAUDE.md` has
 the engine facts and `ROADMAP.md` the plan; this file says where things
 stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- New fight screen (2026-12-22, `fightui.c`, `overlay.c`; setting
+  `fight_screen = new`, default original): the "No Panel" mockup built
+  into the game, with the original's fighting styles. Fights played to
+  the end by a fake mouse on the game data, 4:3 / square / widescreen, HD
+  on and off, some under the sanitizers. Not tested: on Windows, by hand,
+  with a real renderer, magic from it, the smooth filter, two-part
+  creatures (balrog), balance of Dodge 30 / Block 15.
 - Branch `play`, pushed to `origin`. The engine side of roadmap item 11 is
   done up to live attacks: in-between walking frames, live 3D figures, idle
   actions, live attacks with the model's own weapon, props with fading over
@@ -78,9 +85,8 @@ stand and where the things that are not in the repo live.
   edition's own, read from LORD.EXE; a party knocked out to the last one
   now loses instead of being revived when the enemies wander off. Checked
   by `make check` and by scripted fights on the game data under the
-  sanitizers, not played. Not built: the original's fighting styles
-  (dodge and three swings), see `CLAUDE.md`. A redesigned fight screen
-  (click to attack and move, reach, life bars, log) is proposed.
+  sanitizers, not played. The original's fighting styles
+  came with the fight screen (above).
 
 ## Not tested on Windows
 

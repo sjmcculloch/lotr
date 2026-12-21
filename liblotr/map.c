@@ -30,6 +30,7 @@
 #include "archive.h"
 #include "character.h"
 #include "combat.h"
+#include "fightui.h"
 #include "game.h"
 #include "map.h"
 #include "spot.h"
@@ -819,7 +820,8 @@ map_character_hover(int sx, int sy, int *box_out)
     const int *box;
     Character *character;
 
-    if (combat_get_mode() || !map_screen_to_map(sx, sy, &mx, &my))
+    if ((combat_get_mode() && !fight_ui_on())
+        || !map_screen_to_map(sx, sy, &mx, &my))
         return -1;
     x = sx - map_view_left;
     y = sy - map_view_top;
@@ -846,6 +848,24 @@ map_character_hover(int sx, int sy, int *box_out)
         }
 
     return -1;
+}
+
+
+int
+map_character_box(int id, int *box)
+{
+    int i;
+
+    for (i = map_num_disp_char - 1; i >= 0; --i)
+        if (map_displayed_characters[5 * i + 2] == id) {
+            if (map_displayed_boxes[4 * i + 2] <= 0)
+                return 0;
+            memcpy(box, map_displayed_boxes + 4 * i, 4 * sizeof(int));
+            box[0] += map_view_left;
+            box[1] += map_view_top;
+            return 1;
+        }
+    return 0;
 }
 
 
@@ -1152,6 +1172,10 @@ map_display(int x, int y)
 
 
     if (combat_get_mode()) {
+        /* the fight screen's map is higher than the one the fight began
+           on: not past the map's edge */
+        if (fight_ui_on())
+            map_display_center(&map_last_x, &map_last_y);
         x = map_last_x;
         y = map_last_y;
     } else {
@@ -1242,6 +1266,7 @@ map_display(int x, int y)
         graphics_set_screen(map_mode_param);
 
     drawlist_base();
+    fight_ui_ground(x - (map_width + 1) / 2, y - (map_height + 1) / 2);
 
     /*
        draw spots
