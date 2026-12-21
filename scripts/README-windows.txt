@@ -60,7 +60,8 @@ MOUSE
   Pointer on someone       shows their name; the pointer turns into a
                            hand over someone a click would talk to,
                            or a party member a click would make leader,
-                           or the leader when something can be done here
+                           or the leader when something can be done here,
+                           or a sign, shelf or chest a click would use
 The keyboard works as before. A key, or a dialog opening, stops a walk.
 The pointer hides after a few seconds without moving.
 Names show on the map only, for your party too (gold for others, pale
@@ -105,8 +106,12 @@ and Get or Buy when there is something to take. Each does exactly what
 choosing it from the Skill, Use, Magic or Get menu does (a spell still
 costs life). It is a hint as well: it only lists what would work, and if nobody
 in your party can do what the place waits for, you are told so.
-"Click leader" in the settings turns the list off; "Click to talk" off
-also stops clicks from walking into places.
+The pointer also turns into a hand over such a thing (a sign, a shelf,
+a chest) when a click there would show its text or let your party do
+something; never over places that start a fight or lead elsewhere, so
+doors keep the arrow. "Click leader" in the settings turns the list and
+these hands off; "Click to talk" off also stops clicks from walking into
+places.
 
 "Talk topics" in the settings (off by default) lists topics under
 ABOUT WHAT? as 1.NEWS, 2.KID, ...: click one or press its number to ask

@@ -19,7 +19,8 @@ stand and where the things that are not in the repo live.
     party can do (Skill, Use item, Cast spell, Get/Buy), setting
     `here_menu`, settings row "Click leader" (`615a6ff`); since the
     library-shelf report, HERE also opens by itself when a click on an
-    object ends in (or starts in) its spot.
+    object ends in (or starts in) its spot; the pointer is a hand over
+    such objects (not over doors, exits or ambushes).
   Objects are not tiles in Vol. I: they are spot rectangles whose script
   shows the text on entry and may wait at an ACTION; there are no levers
   or switches in Vol. I's scripts. Details in `CLAUDE.md` (Mouse).
@@ -53,7 +54,9 @@ has been played on the real machine:
   HERE menu, the hand pointer over the leader). Harness-checked on the
   game data only: Bag End's door (open, locked, the key via HERE) and
   Bilbo's chest (Picklock, then Get), Bag End's library shelf (spot
-  0x7d: Read, paragraph 117, Gandalf's letter). No sign was tried.
+  0x7d: Read, paragraph 117, Gandalf's letter). No sign was tried. The
+  object hand pointer was checked only as tinted harness screenshots
+  (library shelf, Bag End door: none).
 
 Ask Scott to play, then read `C:\games\lotr\lotr.log`.
 
@@ -72,6 +75,8 @@ Ask Scott to play, then read `C:\games\lotr\lotr.log`.
 - Object clicks: a click is only aimed at a spot when the clicked cell
   is blocked and a spot lies within 2 cells; the smallest such spot
   wins, which may be a trap or teleport rather than the object meant.
+  The hand also shows over blocked ground inside big room spots with
+  text (a dark corner of a room), since a click there does walk in.
   Spot scripts that wait only for wildcard or Move/Talk/Trade actions
   get no HERE rows. HERE is a hint by design (it lists only what works).
 - One behaviour test in the live-figure harness ("attack falls back to
@@ -96,7 +101,8 @@ Everything is under `C:\games\lotr\hd-source` (`/mnt/c/games/lotr/hd-source`):
   rectangle and script; `spots.txt` is its output, game text, so never
   in the repo) and `here.c` (the object-click / HERE harness; `lib.c` helpers with a
   screenshot that tints a spot, `lib2.c` the click-to-spot map, `lib3.c`
-  the library shelf; it
+  the library shelf; `ptr.c` tints where the hand pointer shows,
+  `census.c` counts spots by kind; it
   `#include`s `gui.c` and `game.c` to reach their statics, so link it
   against a copy of `liblotr.a` with `liblotr_la-gui.o` and
   `liblotr_la-game.o` removed by `ar d`). Run both with

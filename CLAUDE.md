@@ -91,7 +91,8 @@ at a data folder.
   spots: rectangles (`map_is_in_spot()`) whose script runs when the
   leader steps in, then may wait at an ACTION (Use item, Skill, Magic,
   Get, Move...). Vol. I has no levers. With click_talk, `game_walk_to(x,
-  y, spots)` aims a click on a cell the party can't stand on at the
+  y, spots)` aims a click on a cell whose ground the party can't stand on
+  (`map_terrain_free()`: characters in the way don't count) at the
   smallest enabled spot within 8 (2 cells) of it (`map_spot_near()`,
   `walk_spot`): the search's distance is to that rectangle, and a script
   message (or the script running) on the way pauses the walk instead of
@@ -103,6 +104,16 @@ at a data folder.
   the script waits for a skill/item/spell nobody has. Already standing
   in it, the click opens HERE at once (Bag End's library shelf, spot
   0x7d of map 1: Read gives paragraph 117 and Gandalf's letter, once).
+  Hand pointer over objects (`gui_object_pointer()` from
+  `gui_hover_begin()` when no character is under the pointer; needs
+  here_menu and click_talk, not hover_names): the spot
+  `game_click_spot()` gives (the click's own rule) is the one the party
+  stands in and HERE has rows, or else its script (`spot_scan()`, cached
+  for the last spot) shows text or has an ACTION entry the party could
+  do, and has no COMBAT and no TELEPORT before its first ACTION (doors
+  and exits get no hand; a hole climbed down by choice does). Vol. I:
+  325 spots excluded, 262 with text, 6 with actions only, 169 empty.
+  ~0.02 us per test.
   HERE (setting `here_menu`, default on, settings row "Click leader"):
   a click on the leader while the current spot waits at an ACTION
   (`spot_waiting_actions()`) lists only what the party can do: Skill
