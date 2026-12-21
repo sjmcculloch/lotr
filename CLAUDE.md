@@ -443,7 +443,8 @@ at a data folder.
   world-rotation offsets calibrated on the shared Idle clip, ~1 deg).
   Strider (164) has a model too: the json's walk_shapes/stand_shape/
   attack_shape name the Human sprite's shapes (24-27, 29, 28), anchors
-  fitted to it; a sword (234), Act1-3 as the hobbits.
+  fitted to it; a sword (234), Act1-3 as the hobbits. Nazgul (149, copy
+  as 200 Witch-king): shapes 210-213, 215, 214; cloak weighted to the hips.
   Setting `hd_models` (on|off,
   settings row "HD 3D figures"); loaded lazily, freed by `hd_flush()`;
   a bad file is logged once and the pack is used. ~0.8 ms per figure

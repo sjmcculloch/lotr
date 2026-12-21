@@ -36,6 +36,11 @@ stand and where the things that are not in the repo live.
   No engine change: the json points the model at the Human sprite
   (walk 24-27, attack 28, stand 29; `fit_human.py`). Gandalf, Gimli,
   Legolas, Boromir are not started: ask Scott before spending.
+- Nazgul (149; the Witch-king, 200, is a copy) is a live 3D figure
+  (2026-12-22, Meshy 42 credits of a 100 cap): walks, stands, looks round,
+  attacks with a sword. Sources, bake and README in `hd-source/3d/nazgul/`;
+  `bake_char2.py` got "cloak" and "head_square" settings for it. Other
+  enemies are still sprites; ask Scott before spending.
 - Mouse UI (Scott's list of UI requests, 2026-12-21), engine side done:
   - click a party member (not the leader): "Make leader" (`ca0b192`);
     no Talk row, the original never lets you talk to your own party;
@@ -211,8 +216,8 @@ Blender 4.5.3 runs headless from `~/tools/blender-4.5.3-linux-x64/blender`.
 ## Services
 
 - Meshy: key in `~/.config/lotr/meshy_key`, read only by the client
-  script, never printed or committed. Balance 664 credits (after the
-  Strider trial). Every spend
+  script, never printed or committed. Balance 622 credits (after the
+  Nazgul). Every spend
   needs Scott's OK with a stated cap; check the balance before and after.
   Rough costs: a character about 42 credits, a prop model about 34, an
   animation clip 3.
