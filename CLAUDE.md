@@ -80,6 +80,13 @@ at a data folder.
   clicks search the old area first (bounding box of party and goal plus
   12 cells), then the square for a way round; a goal reached in neither
   gets the cell of the old area nearest it (no long detours).
+  With click_talk on, a click first asks `map_character_hover()` (exact
+  box for the party): a party member other than the leader opens
+  `gui_party_choice()` (DIALOG_TALK_CHOICE with one row, code 3, "Make
+  leader" -> `game_set_leader()` exactly as DIALOG_LEADER, then the map;
+  cancels any walk). No Talk row: the original never talks to the party
+  (TALK TO WHO is `map_npc_stay_near(.., 0)`, which leaves it out). The
+  leader's own sprite still walks there.
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus
@@ -95,7 +102,7 @@ at a data folder.
   `graphics_overlay_begin/end()`, which keep and put back the pixels
   and the HD mask under it: the label exists only while that frame is
   presented (never in saves, dialogs' backgrounds or the draw list).
-  Hand pointer over a non-party character when click_talk is on;
+  Hand pointer over anyone but the leader when click_talk is on;
   `gui_frame()` with a dialog open, cartoons and films set the arrow.
 - `liblotr/lotr_sdl.c` is the **dead SDL1 backend**. Don't edit or copy from it.
 - **Keys / dialogs:** `gui_frame()` in `gui.c` dispatches on literal chars

@@ -42,6 +42,8 @@ MOUSE
                            button to keep following the pointer
   Left click on someone    walk up to them and talk, or recruit them
                            (see TALKING)
+  Left click on one of     make them the leader (see TALKING)
+  your party
   Right click on the map   main menu
   Left click in a menu     the line or button clicked, e.g. a slot,
                            "eXit", "(Y/N)", the < > arrows
@@ -52,7 +54,8 @@ MOUSE
                            bottom: Magic, Talk, Leader, Options, Exit;
                            the portrait chooses a character
   Pointer on someone       shows their name; the pointer turns into a
-                           hand over someone a click would talk to
+                           hand over someone a click would talk to,
+                           or a party member a click would make leader
 The keyboard works as before. A key, or a dialog opening, stops a walk.
 The pointer hides after a few seconds without moving.
 Names show on the map only, for your party too (gold for others, pale
@@ -75,6 +78,10 @@ the conversation, 2. Recruit takes them into the party exactly as T,
 Recruit would; click the line or press its number, eXit, Esc or a right
 click goes back to the map. So a click also shows who is willing to
 join. A scripted event for talking to them still comes first.
+Click on one of your party (not the leader) and a choice titled with
+their name opens: 1. Make leader does what L, Leader in the main menu
+does; eXit, Esc or a right click goes back to the map. There is no Talk
+for your own party: the original game never lets you talk to them.
 T works exactly as before. "Click to talk" in the settings turns this
 off (a click on someone then only walks there).
 
@@ -280,6 +287,7 @@ Changes in this build:
   - map of the explored area (Tab), kept in each saved game
   - mouse: menus, dialogs and the main menu; click on the map to walk
   - click on someone to walk up and talk to them (or recruit them);
+    click on a party member to make them the leader;
     optional topics to click when asking questions (Seen / All)
   - the name of whoever is under the mouse pointer
   - CD music cues, fight and victory music as in the original CD

@@ -3246,6 +3246,42 @@ gui_talk_script_waits(int id)
 }
 
 
+/* a party member clicked on the map: Make leader (the original has no
+   way to talk to the party: TALK TO WHO leaves it out). 0 if id is not a
+   party member, or is the leader (then the click walks as before) */
+static int
+gui_party_choice(int id)
+{
+    Character *character;
+    Character *tmpcharacter = choosed_character;
+
+    if (combat_get_mode() || !character_exists(id))
+        return 0;
+    character = character_get(id);
+    if (!game_in_party(character) || character == game_get_leader())
+        return 0;
+
+    game_walk_cancel();
+    talk_choice_id = id;
+
+    /* their portrait, as in the Talk / Recruit choice */
+    choosed_character = character;
+    main_menu_show();
+    choosed_character = tmpcharacter;
+    dialog_mode = DIALOG_TALK_CHOICE;
+
+    dialog_list_num = 1;
+    dialog_list_codes[0] = 3;
+    dialog_list_names[0] = "Make leader";
+
+    dialog_list_name = character->name;
+    dialog_list_offset = 0;
+
+    dialog_list_draw(FALSE);
+    return 1;
+}
+
+
 void
 gui_talk_to(int id)
 {
@@ -4159,6 +4195,11 @@ dialog_list_key(int key)
                 game_recruit(character_get(talk_choice_id), 0);
                 quit_menu();
             }
+            if (code == 3) {
+                /* what DIALOG_LEADER does (L in the menu), then the map */
+                game_set_leader(character_get(talk_choice_id));
+                quit_menu();
+            }
             break;
 
         case DIALOG_RECRUIT:
@@ -4332,8 +4373,14 @@ gui_mouse_key(void)
                 return hit;
             if (dialog_mode == DIALOG_NONE) {
                 if (hit < 0) {
-                    int slot = -1;
-                    int id = gui_click_talk
+                    int slot = -1, box[4];
+                    int id;
+
+                    /* a party member (not the leader): Make leader */
+                    if (gui_click_talk
+                        && gui_party_choice(map_character_hover(x, y, box)))
+                        return 0;
+                    id = gui_click_talk
                         ? map_character_slot_at(x, y, &slot) : -1;
 
                     /* not on the map after all: walk there */
@@ -4418,7 +4465,7 @@ gui_hover_begin(int map_shown)
 
     character = character_get(id);
     ink = game_in_party(character) ? HOVER_PARTY : HOVER_OTHER;
-    lotr_mouse_pointer(gui_click_talk && !game_in_party(character)
+    lotr_mouse_pointer(gui_click_talk && character != game_get_leader()
                        ? LOTR_POINTER_HAND : LOTR_POINTER_ARROW);
 
     /* the name, without trailing blanks */
