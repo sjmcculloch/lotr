@@ -129,17 +129,21 @@ at a data folder.
   default original, row "Menu bar"): with party, `main_menu_draw()`
   draws it instead (`party_bar_show()` in gui.c) and `map_display()`
   draws it with every map while `gui_party_bar_shown()` (not in BOOK /
-  DIED), so at 320 the map window keeps the menu's height in
-  DIALOG_NONE too (`gui_set_map_area()`). 72 px, the original's chain,
-  320 wide or up to 496 centred on a wide screen. A parchment strip of
-  words (Attack Get Talk Journal Map Options; combat Attack Magic Skill
-  Use End turn) and up to ten slots (48 px up to six, 30 for ten): a
-  portrait cropped 1:1 around its skin pixels and a life bar (green,
-  gold at half, red under 6, grey "dead"; "7/15" or "7"). Faces share
-  63 colours at 0xc0-0xfe (median cut over the faces shown; portraits
-  bring their own 32 at 0x60, so only one shows truly at a time);
-  `gui_set_palette()` puts them back; the overview's marker search stops
-  at 0xbf with the bar on. Clicks: GUI_MOUSE_KEY_FACE / SHEET (right
+  DIED); the map window keeps its full height in every mode
+  (`gui_set_map_area()`). Layout D of Scott's mockups (after Solasta):
+  over the map, no frame of its own, two pixmaps with transparent gaps
+  (0xff). Faces in one row centred along the top (y 11): the whole
+  portrait area-averaged to 34x27 (half) or 24x19 when the row won't fit
+  (8+ at 320), a 7-row life bar with the life (green, gold at half, red
+  under 6, grey "dead"/"--"); frames gold leader, light parchment Give
+  target, red combat turn. A parchment strip edged gold along the
+  bottom (`party_bar_area()`, 14 px, ends at y 190, up to 456 wide):
+  Attack Get Talk Journal Map Options; combat Attack Magic Skill Use
+  End turn. Faces share 63 colours at 0xc0-0xfe (median cut over the
+  faces shown; portraits bring their own 32 at 0x60, so only one shows
+  truly at a time); `gui_set_palette()` puts them back; the overview's
+  marker search stops at 0xbf with the bar on. Clicks: row and strip
+  are clickmap blocks (never walk); GUI_MOUSE_KEY_FACE / SHEET (right
   click) / WORD keys, turned by `gui_party_bar_key()` (faces: leader
   via `game_set_leader()`, only in DIALOG_NONE / MAIN_MENU, not combat;
   words only there). Right click on the map does nothing with the bar.
@@ -148,10 +152,10 @@ at a data folder.
   path, Give, Drop; Ring never dropped, given only by the dead) ->
   DIALOG_SHEET_GIVE (TRADE TO?'s list; `bar_targets` lights faces).
   `sheet_active` sends the trade / discard confirmations back to the
-  sheet. Bottom-right scrolls and full-width messages sit above the bar
-  when it is shown and they fit. Hover over a face: name, life, state
-  above the bar (`party_bar_hover()`, same label as hover names).
-  Off is pixel identical (harness: every screen but Settings' new row).
+  sheet. Bottom-right scrolls and full-width messages sit above the
+  strip when they overlap it and fit. Hover over a face: name,
+  life/most, state under the row (`party_bar_hover()`, same label as
+  hover names). Off is pixel identical (harness: all 14 screens).
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus

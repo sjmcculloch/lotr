@@ -135,12 +135,13 @@ PARTY BAR
 ---------
 "Menu bar" in the settings switches the bottom bar from the original
 (pictures, one portrait) to the party bar: a face for everyone in the
-party, with their life under it, and a strip of words.
+party along the top of the map, with their life under it, and a strip
+of words along the bottom. The map keeps its full height.
   Faces    the leader has a gold frame. Click another face to make them
            leader. Point at a face for their name and life, e.g.
            "Sam Gamgee  7/15 hurt".
-  Life     a bar as long as their most, with the number on it ("7/15",
-           or just "7" when ten faces make the slots narrow). Green is
+  Life     a bar as long as their most, with their life on it (the
+           most shows when you point at the face). Green is
            well, gold is half or less, red is knocked out (under 6:
            they can't act, and in a fight they lose 1 every round until
            it is over), grey "dead" is dead. A knocked-out face is
@@ -156,9 +157,9 @@ party, with their life under it, and a strip of words.
            one, or pick a number (people nearby are listed too). Drop
            asks first. The Ring can't be dropped, and only the dead
            can give it, as in the original Trade.
-The bar stays on screen while you walk, so at the original size the map
-shows the same area as with the menu open. Messages and lists open
-above the bar where they fit, so the faces stay clickable. Every key
+The faces are the game's own portraits shrunk to half size (a third
+with eight or more at the original size). Lists that open in the
+bottom right corner sit above the words where they fit. Every key
 does what it did; the original menu's Use, View, Leader and Choose
 still work from the keyboard.
 

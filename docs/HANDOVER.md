@@ -38,12 +38,17 @@ stand and where the things that are not in the repo live.
     "Menu bar"; faces from the portraits with life under each, action
     words, a member sheet with Equip/Give/Drop (`5eb39d8`, `4ed41ae`).
     Mockups and the plan: `hd-source\ui-mockups\drawer\index.html`.
+    Scott then found the 72 px bar too big and picked layout D of a
+    second round (`concepts.html` there, after Solasta): faces in a row
+    along the top of the map (whole portraits shrunk evenly; same-size
+    crops zoomed in differently per face), words in a strip along the
+    bottom, map full height (`57eff3f`).
   Objects are not tiles in Vol. I: they are spot rectangles whose script
   shows the text on entry and may wait at an ACTION; there are no levers
   or switches in Vol. I's scripts. Details in `CLAUDE.md` (Mouse).
-- Scott's install (`C:\games\lotr`) runs the Windows build of `4ed41ae`
-  (the party bar; later commits are docs only). Its settings.txt has no
-  `menu_bar` line, so the original bar shows until he picks Party.
+- Scott's install (`C:\games\lotr`) runs the Windows build of the party
+  bar's top-row layout (later commits are docs only). Its settings.txt
+  has `menu_bar = party`.
 - Installed art, all outside the repo:
   - `hd\models\160-163.glb/.json`: the four hobbits with walk, idle, three
     idle actions, attack, and thick dagger / sword / club.
@@ -84,7 +89,8 @@ has been played on the real machine:
 - the party bar: harness-checked only (`ui-harness/partybar_off.c`:
   with the setting off every screen hashes as the build before, 320
   and 864; `partybar_on.c`: leader by face, sheet, Give to a face,
-  Drop, Eat, I, words, 20 checks, plus screenshots). Not checked at all:
+  Drop, Eat, I, words, 19 checks, plus screenshots; rerun for the
+  top-row layout, all ok at 320 and 864). Not checked at all:
   the combat strip and red turn frame (`combat_start()` runs the fight
   itself, so the harness can't stop in it), right click in a fight,
   Give to someone outside the party (trade confirmation), the bar in HD
@@ -145,7 +151,8 @@ Everything is under `C:\games\lotr\hd-source` (`/mnt/c/games/lotr/hd-source`):
   of the old commit too and diff the hashes) and `partybar_on.c`
   (`#include`s gui.c/game.c like `here.c`; needs `menu_bar = party` in
   the scratch `HOME/.lotr/settings.txt`). `ui-mockups/drawer/` has the
-  mockups, `tool/compose.c` that made them and `index.html`.
+  mockups, `tool/compose.c` that made them and `index.html`; round two
+  is `tool/concepts.c` -> `concepts.html` (layouts A-D; D was built).
 - `demo3d/`: the three.js Bag End demo (`run.sh` serves it on port 8765).
 - `floor/`: the ground painting sources; `floor/indoor/` has the indoor
   map overviews, `compose.py` (cells over the original, for comparisons)
