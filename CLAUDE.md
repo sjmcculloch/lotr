@@ -155,7 +155,11 @@ at a data folder.
   sheet. Bottom-right scrolls and full-width messages sit above the
   strip when they overlap it and fit. Hover over a face: name,
   life/most, state under the row (`party_bar_hover()`, same label as
-  hover names). Off is pixel identical (harness: all 14 screens).
+  hover names). Off is pixel identical (harness: all 14 screens) but
+  for `game_set_leader()`: when both stand, the new and old leader swap
+  places (upstream put the new one on the old one's spot, where the old
+  one stayed, stacked: it is already "at the leader"); mid-step it does
+  as before. The original Leader menu gets this too.
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus

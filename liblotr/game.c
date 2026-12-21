@@ -2111,9 +2111,24 @@ game_set_leader(Character *character)
     if (i == game_party_size)
         return 0;
 
-    character->x = leader->x;
-    character->y = leader->y;
-    character->direction = leader->direction;
+    /* both standing: they swap places, so the old leader does not stand
+       on the new one (it would not move off: it is already at the
+       leader); otherwise the new leader takes the old one's place */
+    if (character != leader && character->action == CHARACTER_STAY
+        && leader->action == CHARACTER_STAY) {
+        int x = character->x, y = character->y, d = character->direction;
+        character->x = leader->x;
+        character->y = leader->y;
+        character->direction = leader->direction;
+        leader->x = x;
+        leader->y = y;
+        leader->direction = d;
+        map_character_update(leader);
+    } else {
+        character->x = leader->x;
+        character->y = leader->y;
+        character->direction = leader->direction;
+    }
 
     map_character_update(character);
 
