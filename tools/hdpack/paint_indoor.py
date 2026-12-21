@@ -89,7 +89,7 @@ SOLID_NEAR = 3          # colour is an object (plinth); kept with this rim
 FLOOR_CORE = 9          # planks grow from where a (2*9+1)^2 square is
 FLOOR_DENSE = 0.95      # this much floor colour or black (crates, 16x16 px
                         # each, never get there), and out by FLOOR_GROW
-FLOOR_GROW = 14
+FLOOR_GROW = 20
 BLUR_CAVE = 3
 # Map 7's icy area: raised ice (tile 459: the light three) and the
 # walkable floor between (454, edged by 453/461: the low three). Its

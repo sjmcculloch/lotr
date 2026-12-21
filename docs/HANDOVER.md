@@ -105,7 +105,7 @@ Everything is under `C:\games\lotr\hd-source` (`/mnt/c/games/lotr/hd-source`):
 - `demo3d/`: the three.js Bag End demo (`run.sh` serves it on port 8765).
 - `floor/`: the ground painting sources; `floor/indoor/` has the indoor
   map overviews, `compose.py` (cells over the original, for comparisons)
-  and `out3/` (the painted indoor maps as installed).
+  and `out4/` (the painted indoor maps as installed).
 
 The scratch folders under `/tmp` used during the session are disposable;
 what matters was copied to the places above.
