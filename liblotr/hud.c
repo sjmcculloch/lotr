@@ -768,7 +768,7 @@ static void
 big_who_draw(float tall)
 {
     int k, best = -1, mx, my, len = 0;
-    float x, y, w, away, near = 4.5f;
+    float x, y, w, away, least = 4.5f;
     const Character *c;
     char text[24];
 
@@ -778,8 +778,8 @@ big_who_draw(float tall)
         x = BIG_EDGE + (people[k][0] - big_x) / big_scale;
         y = BIG_EDGE + (people[k][1] - big_y) / big_scale;
         away = hypotf(x - mx - 0.5f, y - (my + 0.5f) * tall);
-        if (away < near) {
-            near = away;
+        if (away < least) {
+            least = away;
             best = k;
         }
     }
