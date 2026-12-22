@@ -6,11 +6,28 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- Ruins, stone circles, Buckland gate, spider (2026-12-22, no credits; NOT
+  installed yet, waiting for Scott): made in code. `hd-source/3d/ruins/`
+  (`models.py` walls, boulders, stones, gate; `jobs.py`; rendered with the
+  props' `render_props.py`; `assemble.py MAP` adds them to the installed
+  props.txt of maps 0, 2, 4 and writes the `_clean` cells; workspace
+  `~/.cache/lotr-fighttest/ruins`, result in `new/`). 13 ruins, 4 circles, 2
+  gates. `hd-source/3d/spider/` (`spider.py`: mesh, rig, IK walk, bite, Act1-3;
+  `bake/146.glb` + `.json`, shapes 12-17), seen walking and biting in the
+  harness, not in a whole fight. Houses and the mill left as they are:
+  roofless plans whose walls are already drawn standing, low, in the same slant;
+  higher ones would hide whoever is inside.
+- Fight balance (2026-12-22), harness `balmk.sh`, `bal.sh TRIALS GEAR
+  SPOT#n...` (`film/bal.c`, a simple bot, full life, the usual party; results
+  `balout/`). Nothing changed. Hopeless by design and to run from: Black
+  Riders before Rivendell, wights in number. Two ruffians 16-41 % with bare
+  hands, 70-95 % with daggers. Moria and Dol Guldur (64 fights): all won, 5 %
+  of the life lost on average, so too easy; the Witch-king 12-17 %.
 - Barrow-wight, troll, ghost and Ghostking as 3D figures (2026-12-22, Meshy
   84 credits of a 100 cap; the ghosts are the man of Bree recoloured).
   `hd-source/3d/creatures-set/`, how in `3d/wight/README.txt`; seen in real
-  fights in the harness. Installed the same day. Left in 2D: spiders, tentacles,
-  Balrog, eagle.
+  fights in the harness. Installed the same day. Left in 2D: tentacles, Balrog,
+  eagle.
 - Story run-through, Bag End to the end (2026-12-22), in the harness
   `~/.cache/lotr-fighttest`: `story/all.txt` all scripts, `story/need.py`
   what they ask for against where it can be had (nothing is missing),
