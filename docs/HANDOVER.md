@@ -6,8 +6,9 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
-- Rivers, stones, Fellowship, Moria (2026-12-22, last), all checked in the
-  harness, not on Windows:
+- Rivers, stones, Fellowship, Moria (2026-12-22, last), installed the same
+  day, all checked in the harness, not yet played on Windows. What it
+  replaced: `lotr.exe.pre-rivers`, `hd-source/floor/before-wilds/`:
   - `paint_wilds.py`: rivers with moving water, banks, boulders and ruins of
     maps 0, 2, 4 (output `~/.cache/lotr-fighttest/forest/t1`). Bridges and
     house walls keep the original's pixels.
