@@ -771,6 +771,12 @@ static int sheet_active = 0;
 static void gui_sheet_show(void);
 
 int
+gui_party_bar_setting(void)
+{
+    return gui_party_bar;
+}
+
+int
 gui_party_bar_shown(void)
 {
     return gui_party_bar && !fight_ui_on() && game_get_leader() != NULL

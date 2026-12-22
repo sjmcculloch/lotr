@@ -138,6 +138,9 @@ extern void main_menu_draw();
    draws it again with every map */
 extern int gui_party_bar_shown(void);
 
+/* is it chosen (setting menu_bar), shown now or not? */
+extern int gui_party_bar_setting(void);
+
 /* shows a message */
 extern void gui_message(const char *text, int small_window);
 

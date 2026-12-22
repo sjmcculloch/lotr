@@ -46,6 +46,9 @@ stand and where the things that are not in the repo live.
   script in `hd-source/3d/wolf/` (four legs; needs the exe from the same
   day for the pounce). Other enemies
   are still sprites; ask Scott before spending.
+- Fight screen, 2026-12-22 (Scott's request, before the video): no gold
+  chain round the turn order and the portrait; both are party bar tiles
+  now, top left, and the party bar's faces slide into the turn order.
 - F7 flips the whole look (1990 / the player's own), added 2026-12-22 for a
   video Scott wants later that switches between old and new UI; not yet
   tried on Windows.

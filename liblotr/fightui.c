@@ -15,8 +15,10 @@
 
 /*
   Setting fight_screen = new. No panel and no frame: the map fills the
-  screen. Along the top the faces of everyone in the order they act, at the
-  bottom left whose turn it is, beside it the fighting styles and the other
+  screen. Along the top, from the left, everyone in the order they act, on
+  the party bar's kind of tile (thin edge, face, life): the party's row of
+  faces turns into it as a fight starts, the enemies slide in. At the
+  bottom left a bigger tile of whose turn it is, beside it the fighting styles and the other
   actions as pictures, at the right the last few things that happened. The
   cells whose turn it is can reach are lit: bright ones leave enough of the
   turn to attack, dark ones do not, white ones leave the fight. A click on
@@ -24,7 +26,7 @@
 
   All of it but the marks on the ground (without HD) is shown through
   overlay.c at the window's resolution and made from the original's own
-  pieces: chain, studs, scroll, menu pictures, portraits, sprites, and the
+  pieces: scroll, menu pictures, portraits, sprites, and the
   menu's letters, smoothed. The pictures for Dodge, Block, Swing and Aim
   are put together here, the original has none.
 
@@ -54,10 +56,8 @@ int fight_ui_enabled = 0;
 #define UNIT 0.625f             /* game pixels */
 
 /* gui.c's components */
-#define COMP_CHAIN_V    0
 #define COMP_MENU       2
 #define COMP_SCROLL_TOP 3
-#define COMP_CHAIN_H    4
 #define COMP_SCROLL_SW  6
 #define COMP_SCROLL_SE  8
 #define COMP_SCROLL_BOT 10
@@ -72,6 +72,12 @@ int fight_ui_enabled = 0;
 #define INK_FAINT  0xff7a3a14
 #define INK_RED    0xff900808
 #define BLACK      0xff000000
+#define EDGE_FOE   0xff902818
+
+/* interface colours of the party bar's slots */
+#define COLOUR_GOLD  0x42
+#define COLOUR_DGREY 0x54
+#define COLOUR_GREY  0x56
 
 static Pixmap **components = NULL;
 static Pixmap **font = NULL;
@@ -85,8 +91,6 @@ static const char *icon_names[ICONS] = { "Attack", "Dodge", "Block", "Swing",
 static int letters_image = 0;   /* ink, then the outline under it */
 static int icon_images[ICONS][2];       /* dark, lit */
 static int ring_image = 0;
-static int order_frame = 0, order_frame_w = 0;
-static int face_frame = 0;
 static struct {
     int image, w, h;
 } scrolls[3];                   /* the tip, the notice, the list */
@@ -99,6 +103,8 @@ static struct {
     int w, h;
 } faces[FACES_MAX];
 static int faces_n = 0;
+
+static void tiles_start(Character **enemies, int n);
 
 /* the log, newest last */
 #define LOG_LINES 3
@@ -241,44 +247,6 @@ canvas_component(Canvas *c, int comp, int sx, int sy, int w, int h, int dx,
 /*
   frame and scroll
 */
-
-/* the original's chain round w x h at x, y with its studs; bar > 0: a
-   second chain down at x + bar */
-static void
-canvas_frame(Canvas *c, int x, int y, int w, int h, int bar)
-{
-    int i, j, columns[3], n = 0;
-    Canvas stud = canvas_new(9, 9);
-
-    /* the bar's stud without the bits of its surroundings */
-    canvas_component(&stud, COMP_MENU, 117, 31, 9, 9, 0, 0);
-    for (i = 0; i < 81; ++i) {
-        int red = stud.p[i] >> 16 & 0xff, blue = stud.p[i] & 0xff;
-        int dx = i % 9 - 4, dy = i / 9 - 4;
-
-        if (blue > red || red < 40 || dx * dx + dy * dy > 25)
-            stud.p[i] = 0;
-    }
-
-    canvas_rect(c, x - 1, y - 1, w + 2, h + 2, BLACK);
-    for (i = 0; i < w; i += 6) {
-        int part = w - i < 6 ? w - i : 6;
-        canvas_component(c, COMP_CHAIN_H, 0, 0, part, 5, x + i, y);
-        canvas_component(c, COMP_CHAIN_H, 0, 0, part, 5, x + i, y + h - 5);
-    }
-    columns[n++] = x;
-    columns[n++] = x + w - 5;
-    if (bar > 0)
-        columns[n++] = x + bar;
-    for (j = 0; j < n; ++j) {
-        for (i = 0; i < h; i += 6)
-            canvas_component(c, COMP_CHAIN_V, 0, 0, 5, h - i < 6 ? h - i : 6,
-                             columns[j], y + i);
-        canvas_over(c, &stud, columns[j] - 2, y - 2);
-        canvas_over(c, &stud, columns[j] - 2, y + h - 7);
-    }
-    free(stud.p);
-}
 
 /* the original's scroll, the paper w x h; its ends reach 8 further */
 static int
@@ -1016,6 +984,7 @@ fight_ui_start(Character **enemies, int n)
         floats[i].age = FLOAT_LIFE;
     notice_time = 0;
     list_close();
+    tiles_start(enemies, n);
     for (i = 0; i < n; ++i) {
         same = before = 0;
         for (j = 0; j < n; ++j)
@@ -1043,8 +1012,14 @@ fight_ui_notice(const char *text)
   the pointer
 */
 
+/* the tile of whose turn it is: left and bottom in units, width in game
+   pixels */
+#define TURN_X      6
+#define TURN_BOTTOM 313
+#define TURN_W      46.0f
+
 /* pictures of the row, units */
-#define ICON_X    124
+#define ICON_X    92             /* the row is centred */
 #define ICON_Y    286
 #define ICON_STEP 36
 static float
@@ -1093,39 +1068,70 @@ icon_usable(int i, const Character *c)
     }
 }
 
-#define ORDER_FACE  26
-#define ORDER_STEP  (ORDER_FACE + 7)
-#define ORDER_FIRST 16          /* whose turn it is is this much wider */
+/* tiles: the party bar's slots (partybar.c), game pixels; others are made
+   bigger or smaller as a whole */
+#define TILE_W     28.0f
+#define TILE_H     31.0f
+#define TILE_GAP   2.0f
+#define TILE_FACE_W 24
+#define TILE_FACE_H 19
+#define ORDER_X    4.0f
+#define ORDER_Y    4.0f
+#define ORDER_BOTTOM ((ORDER_Y + TILE_H) / UNIT)        /* units */
 
-/* everyone on the strip; the first face starts at x (units) */
+/* where the party bar has its first slot */
+#define PARTY_ROW  11.0f
+
+#define ORDER_MAX  32
+#define ORDER_LEAST 14.0f       /* a tile's least width */
+
+/* everyone in the row along the top, from its left; step: from tile to
+   tile, game pixels (closer and smaller when there are many) */
 static int
-order_list(Character **list, int *x, int *width)
+order_list(Character **list, float *step)
 {
-    int max = (int) ((screen_width / UNIT - 28 - 7 - ORDER_FIRST)
-                     / ORDER_STEP);
-    int n = combat_order(list, max > 32 ? 32 : max);
+    float room = screen_width - 2 * ORDER_X + TILE_GAP;
+    int max = (int) (room / (ORDER_LEAST + TILE_GAP));
+    int n = combat_order(list, max > ORDER_MAX ? ORDER_MAX : max);
 
-    *width = n * ORDER_STEP + 8
-        + (n && list[0] == combat_get_active() ? ORDER_FIRST : 0);
-    *x = 256 - *width / 2;
+    *step = TILE_W + TILE_GAP;
+    if (n * *step > room)
+        *step = room / n;
     return n;
 }
 
-/* is the strip at x, y? who: whose face, or NULL */
+/* is the row at x, y? who: whose tile, or NULL */
 static int
 order_at(int x, int y, Character **who)
 {
-    Character *list[32];
-    float ux = (x + 0.5f - origin_x()) / UNIT, uy = (y + 0.5f) / UNIT;
-    int left, width, i, n = order_list(list, &left, &width);
+    Character *list[ORDER_MAX];
+    float step, h;
+    int i, n = order_list(list, &step);
 
     *who = NULL;
-    if (n == 0 || uy >= 41 || ux < left - 2 || ux >= left + width + 2)
+    h = TILE_H * (step - TILE_GAP) / TILE_W;
+    if (n == 0 || y + 0.5f >= ORDER_Y + h + 1
+        || x + 0.5f >= ORDER_X + n * step)
         return 0;
-    ux -= left + 7 + (list[0] == combat_get_active() ? ORDER_FIRST : 0);
-    i = ux < 0 ? 0 : (int) (ux / ORDER_STEP);
+    i = x + 0.5f < ORDER_X ? 0 : (int) ((x + 0.5f - ORDER_X) / step);
     if (i < n)
         *who = list[i];
+    return 1;
+}
+
+/* the i-th tile of the row, in screen pixels: 0 if there is none (tests) */
+int
+fight_ui_order_area(int i, int *x, int *y, int *w, int *h)
+{
+    Character *list[ORDER_MAX];
+    float step;
+
+    if (i < 0 || i >= order_list(list, &step))
+        return 0;
+    *x = (int) ceilf(ORDER_X + i * step);
+    *y = (int) ORDER_Y;
+    *w = (int) (step - TILE_GAP);
+    *h = (int) (TILE_H * (step - TILE_GAP) / TILE_W);
     return 1;
 }
 
@@ -1165,7 +1171,8 @@ covered(int x, int y)
     else {
         float ux = (x + 0.5f - origin_x()) / UNIT, uy = (y + 0.5f) / UNIT;
 
-        return ux >= 8 && ux < 114 && uy >= 250;
+        return ux >= TURN_X - 2 && ux < TURN_X + TURN_W / UNIT + 2
+            && uy >= TURN_BOTTOM - TURN_W * TILE_H / TILE_W / UNIT - 2;
     }
 }
 
@@ -1190,7 +1197,7 @@ fight_ui_on(void)
 */
 
 #define ROWS_MAX   11
-#define LIST_X     132          /* the paper */
+#define LIST_X     100          /* the paper */
 #define LIST_W     362
 #define LIST_BOTTOM 281
 #define ROW_H      18
@@ -1809,59 +1816,119 @@ bars_draw(void)
 }
 
 
+/* somebody's tile, w game pixels wide, at x, y (game pixels): the party
+   bar's slot at the window's resolution; most: with their most life */
+static void
+tile_draw(const Character *c, float x, float y, float w, Uint32 edge,
+          float thick, int alpha, int most)
+{
+    float k = w / TILE_W, h = TILE_H * k, fw = TILE_FACE_W * k;
+    float fh = TILE_FACE_H * k, ly = y + (3 + TILE_FACE_H) * k;
+    char number[32];
+
+    overlay_rect(OVERLAY_TOP, x, y, w, h, edge);
+    overlay_rect(OVERLAY_TOP, x + thick, y + thick, w - 2 * thick,
+                 h - 2 * thick, BLACK);
+    face_draw(c, (x + 2 * k - origin_x()) / UNIT, (y + 2 * k) / UNIT,
+              fw / UNIT, fh / UNIT, alpha);
+    overlay_rect(OVERLAY_TOP, x + 2 * k, ly, fw, 7 * k,
+                 colour(main_palette + 3 * COLOUR_DGREY));
+    overlay_rect(OVERLAY_TOP, x + 2 * k, ly, fw * life_part(c), 7 * k,
+                 life_ink(c));
+    if (most)
+        snprintf(number, sizeof(number), "%d of %d",
+                 c->life > 0 ? c->life : 0, c->end);
+    else
+        snprintf(number, sizeof(number), "%d", c->life > 0 ? c->life : 0);
+    write_text(number, (x + w / 2 - origin_x()) / UNIT,
+               (ly + (most ? 1.3f : -0.3f) * k) / UNIT, (most ? 33 : 60) * k,
+               INK_WHITE, 0.5f, 1);
+}
+
+
+/* where each tile of the row is now: they slide to their places */
+static struct {
+    int id;
+    float x, y, w;
+} tiles[ORDER_MAX];
+static int tiles_n = 0;
+
+static void
+tile_at(int id, float x, float y, float w)
+{
+    if (tiles_n == ORDER_MAX)
+        return;
+    tiles[tiles_n].id = id;
+    tiles[tiles_n].x = x;
+    tiles[tiles_n].y = y;
+    tiles[tiles_n++].w = w;
+}
+
+/* a fight starts: the party's tiles are where the party bar had them (if
+   it was there), the enemies' come in from the right */
+static void
+tiles_start(Character **enemies, int n)
+{
+    int codes[10], i, party = game_get_party(codes);
+
+    tiles_n = 0;
+    if (gui_party_bar_setting())
+        for (i = 0; i < party; ++i)
+            tile_at(codes[i], PARTY_ROW + i * (TILE_W + TILE_GAP), PARTY_ROW,
+                    TILE_W);
+    for (i = 0; i < n; ++i)
+        tile_at(enemies[i]->id, screen_width + i * (TILE_W + TILE_GAP),
+                ORDER_Y, TILE_W);
+}
+
+static float
+glide(float from, float to)
+{
+    return fabsf(to - from) < 0.4f ? to : from + (to - from) * 0.4f;
+}
+
+
 static void
 order_draw(void)
 {
-    Character *list[32], *active = combat_get_active();
-    int n, i, w, wide, x;
+    Character *list[ORDER_MAX], *active = combat_get_active();
+    float step, w;
+    int n, i, j;
 
-    n = order_list(list, &x, &w);
-    if (n == 0)
-        return;
-    wide = list[0] == active;
-    if (order_frame == 0 || order_frame_w != w) {
-        Canvas c = canvas_new(w + 4, 38);
-
-        overlay_image_free(order_frame);
-        canvas_frame(&c, 2, 2, w, 34, 0);
-        order_frame = canvas_done(&c, PIXEL_ART);
-        order_frame_w = w;
-    }
-    unit_picture(order_frame, x - 2, 3, w + 4, 38, 0xffffffff);
-    x += 7;
-    for (i = 0; i < n; ++i) {
+    n = order_list(list, &step);
+    w = step - TILE_GAP;
+    /* (the first on top of those sliding past) */
+    for (i = n - 1; i >= 0; --i) {
         const Character *c = list[i];
-        int fw = ORDER_FACE + (i == 0 && wide ? ORDER_FIRST : 0);
-        int out = c->life < (game_in_party((Character *) c) ? 6 : 1);
-        float part = 22 * life_part(c);
+        int party = game_in_party((Character *) c);
+        int out = c->life < (party ? 6 : 1);
 
-        if (c == active) {
-            unit_rect(x - 1, 10, fw + 2, 24, INK_GOLD);
-            face_draw(c, x, 11, fw, 22, 255);
-        } else
-            face_draw(c, x, 11, fw, 22, out ? 77 : c->ap > 0 ? 255 : 150);
-        unit_rect(x + fw + 1.6f, 33 - part, 2, part, life_ink(c));
-        x += fw + 7;
+        for (j = 0; j < tiles_n; ++j)
+            if (tiles[j].id == c->id)
+                break;
+        if (j == tiles_n)
+            tile_at(c->id, ORDER_X + i * step, ORDER_Y, w);
+        if (j == tiles_n)
+            continue;
+        tiles[j].x = glide(tiles[j].x, ORDER_X + i * step);
+        tiles[j].y = glide(tiles[j].y, ORDER_Y);
+        tiles[j].w = glide(tiles[j].w, w);
+        tile_draw(c, tiles[j].x, tiles[j].y, tiles[j].w,
+                  c == active ? colour(main_palette + 3 * COLOUR_GOLD)
+                  : party ? colour(main_palette + 3 * COLOUR_GREY)
+                  : EDGE_FOE, c == active ? 1.5f : 1,
+                  out ? 77 : c->ap > 0 || c == active ? 255 : 150, 0);
     }
 }
 
 
-/* whose turn it is: face in the chain, life up its side */
+/* whose turn it is: a bigger tile */
 static void
 turn_draw(const Character *c)
 {
-    float part = 44 * life_part(c);
-
-    if (face_frame == 0) {
-        Canvas canvas = canvas_new(106, 66);
-
-        canvas_frame(&canvas, 2, 2, 102, 62, 17);
-        face_frame = canvas_done(&canvas, PIXEL_ART);
-    }
-    unit_picture(face_frame, 8, 250, 106, 66, 0xffffffff);
-    unit_rect(18, 261, 7, 44, 0xff303030);
-    unit_rect(18, 305 - part, 7, part, life_ink(c));
-    face_draw(c, 34, 258, 71, 50, 255);
+    tile_draw(c, origin_x() + TURN_X * UNIT,
+              TURN_BOTTOM * UNIT - TURN_W * TILE_H / TILE_W, TURN_W,
+              colour(main_palette + 3 * COLOUR_GREY), 1, 255, 1);
 }
 
 
@@ -2019,9 +2086,9 @@ tip_draw(const Aim *aim, int ox, int oy)
     y = (2 * e->y - oy - 13) / UNIT - h;
     left = 14 - origin_x() / UNIT;
     right = 498 + origin_x() / UNIT - w;
-    if (y < 44) {
+    if (y < ORDER_BOTTOM + 3) {
         /* no room above: beside them, away from whose turn it is */
-        y = 44;
+        y = ORDER_BOTTOM + 3;
         away = e->x >= combat_get_active()->x ? 1 : -1;
         x += away * (w / 2.0f + 32);
         if (x > right || x < left)
@@ -2102,9 +2169,7 @@ images_free(void)
     overlay_clear();
     overlay_image_free(letters_image);
     overlay_image_free(ring_image);
-    overlay_image_free(order_frame);
-    overlay_image_free(face_frame);
-    letters_image = ring_image = order_frame = face_frame = 0;
+    letters_image = ring_image = 0;
     for (i = 0; i < ICONS; ++i) {
         overlay_image_free(icon_images[i][0]);
         overlay_image_free(icon_images[i][1]);
@@ -2162,8 +2227,8 @@ fight_ui_present(void)
         int w = (int) text_width(notice, 64) + 20;
 
         --notice_time;
-        scroll_draw(1, 256 - w / 2.0f, 48, w, 29);
-        write_text(notice, 256, 58, 64, INK_DARK, 0.5f, 0);
+        scroll_draw(1, 256 - w / 2.0f, 62, w, 29);
+        write_text(notice, 256, 72, 64, INK_DARK, 0.5f, 0);
     }
 }
 

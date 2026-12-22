@@ -57,6 +57,10 @@ extern void fight_ui_back(void);
 /* would a click under the pointer do something? */
 extern int fight_ui_hand(void);
 
+/* the i-th tile of the row along the top, in screen pixels: 0 if there is
+   none (tests) */
+extern int fight_ui_order_area(int i, int *x, int *y, int *w, int *h);
+
 /* row i of the open scroll, in screen pixels: 0 if there is none (tests) */
 extern int fight_ui_row_area(int i, int *x, int *y, int *w, int *h);
 

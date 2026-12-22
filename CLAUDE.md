@@ -204,7 +204,11 @@ at a data folder.
   backend at the window's resolution just before presenting (layer TOP)
   or, HD only, between ground and characters (layer GROUND: lit cells,
   rings). Without HD the cells are 8-bit dots, `fight_ui_ground()` from
-  `map_display()`. Made of the original's chain, studs, scroll, menu
+  `map_display()`. The turn order
+  along the top and whose turn it is (bottom left) are tiles like the party
+  bar's slots (`tile_draw()`; thin edges, Scott had the chain frames taken
+  out); they glide to their places (`tiles[]`), at the start from the party
+  bar's slots, enemies from the right. Made of the original's scroll, menu
   pictures, portraits and menu font (smoothed: scale2x three times, blur,
   cut); no stock UI look (Scott). Faces, enemies' too, are the original's
   portraits (`character->portrait`; every creature has one, number 45

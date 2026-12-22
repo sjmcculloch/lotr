@@ -172,8 +172,10 @@ FIGHT SCREEN
 ------------
 "Fight screen" in the settings (O, C, outside a fight) switches between
 the original fight and a new one played by mouse on the whole map.
-  Top      everyone's face in the order they act, whose turn it is first.
-           Dimmed ones are done for this round.
+  Top      everyone in the order they act, whose turn it is first (gold
+           edge), life under each face. Dimmed ones are done for this
+           round. With the party bar its faces slide into this row as the
+           fight starts and the enemies (red edge) join them.
   Ground   bright squares: walk there and still attack. Dark squares: walk
            there, no attack left. White squares leave the fight. Click one
            to walk.
