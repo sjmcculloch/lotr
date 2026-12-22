@@ -608,6 +608,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   Hobbit townsfolk (34 ids: 129, 136-138, 169-176, 180, 181, 203-206...):
   two models, recoloured per id; shapes 0-5, 90-95 women, 96-101 the young,
   102-107 the old.
+  Men (8, 133, 141, 144, 156, 179, 184, 211, 225, 238; women 183, 202, 226):
+  two models likewise; shapes 150-155, 24-29, women 192-197.
   Gandalf 165, Gimli 166, Legolas 167, Boromir 168 (22 December): shapes
   78, 30, 18, 24 + 0-3 walk, 4 attack, 5 stand; banks 228, 234, 240, 246
   axe, 270 bow. A mesh node `weapon_-1` shows whenever no weapon does:
