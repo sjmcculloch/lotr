@@ -293,7 +293,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   presented (never in saves, dialogs' backgrounds or the draw list).
   Hand pointer over anyone but the leader when click_talk is on, over
   the leader when HERE would open;
-  `gui_frame()` with a dialog open, cartoons and films set the arrow.
+  With a dialog open `gui_dialog_pointer()` decides: a hand over a click
+  map hotspot whose key the dialog knows (none in messages, where a click
+  anywhere goes on). Cartoons and films set the arrow.
 - `liblotr/lotr_sdl.c` is the **dead SDL1 backend**. Don't edit or copy from it.
 - **Keys / dialogs:** `gui_frame()` in `gui.c` dispatches on literal chars
   (space, a c g h l m o q s t u v; i with the party bar). Options menu: s save, l load, m music,

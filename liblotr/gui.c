@@ -387,6 +387,14 @@ static void gui_clickmap_add(int x, int y, int w, int h, int key);
 #define GUI_MOUSE_KEY_SHEET 0x20300
 #define GUI_MOUSE_KEY_WORD  0x20400
 
+/* one of the party bar's? (the arrow keys' codes are higher still) */
+static int
+gui_party_bar_owns(int key)
+{
+    return key >= GUI_MOUSE_KEY_FACE
+        && key < GUI_MOUSE_KEY_WORD + PARTY_BAR_WORDS;
+}
+
 /* registers line `line` of the last scroll drawn as a whole */
 static void
 gui_clickmap_add_scroll_line(int line, int key)
@@ -449,6 +457,33 @@ gui_clickmap_hit(int x, int y)
             && y >= clickmap[i].y && y < clickmap[i].y + clickmap[i].h)
             return clickmap[i].key;
     return -1;
+}
+
+
+/* a sheet of parchment at x, y takes the place of the last one if it lies
+   on it: what is left of that one is gone, so its hotspots are too */
+static void
+gui_clickmap_new_sheet(int x, int y, int w, int h)
+{
+    static ClickRegion old;
+    int i, n;
+
+    /* (after gui_clear() there is nothing of it here) */
+    if (old.x < x + w && x < old.x + old.w && old.y < y + h
+        && y < old.y + old.h) {
+        for (i = n = 0; i < clickmap_num; ++i)
+            if (clickmap[i].x < old.x || clickmap[i].y < old.y
+                || clickmap[i].x + clickmap[i].w > old.x + old.w
+                || clickmap[i].y + clickmap[i].h > old.y + old.h
+                || gui_party_bar_owns(clickmap[i].key))
+                clickmap[n++] = clickmap[i];
+        clickmap_num = n;
+    }
+    old.x = x;
+    old.y = y;
+    old.w = w;
+    old.h = h;
+    gui_clickmap_add(x, y, w, h, 0);
 }
 
 
@@ -642,7 +677,7 @@ draw_scroll(int x, int y, int width, int height, const char *text[])
 
         scroll_last_sheet = 1;
         parchment_area(&sx, &sy, &sw, &sh);
-        gui_clickmap_add(sx, sy, sw, sh, 0);
+        gui_clickmap_new_sheet(sx, sy, sw, sh);
         for (j = 0; j < height; ++j) {
             parchment_letters(j, xs);
             parchment_row(j, &sx, &sy, &sw, &sh);
@@ -5416,6 +5451,51 @@ gui_menu_hidden(void)
 }
 
 
+/* the pointer with a dialog open: a hand over what a click does something
+   to. Words of a story can look like hotspots ("I."), so where there is
+   text only the keys the dialog knows count */
+static void
+gui_dialog_pointer(void)
+{
+    int x, y, key = 0;
+
+    if (lotr_mouse_position(&x, &y))
+        key = gui_clickmap_hit(x, y);
+
+    switch (dialog_mode) {
+        case DIALOG_MESSAGE:
+        case DIALOG_PARAGRAPH:
+        case DIALOG_BOOK:
+        case DIALOG_DIED:
+        case DIALOG_SPOT_PRINT:
+            key = 0;            /* a click anywhere goes on */
+            break;
+        case DIALOG_MESSAGE_YN:
+            if (key != 'y' && key != 'n')
+                key = 0;
+            break;
+        case DIALOG_TALK:
+            if (key != 'q' && key != 'x')
+                key = 0;
+            break;
+        default:
+            break;
+    }
+
+    /* the party bar rests, but for a face something is given to */
+    if (gui_party_bar_owns(key) && dialog_mode != MAIN_MENU
+        && !(dialog_mode == DIALOG_SHEET_GIVE
+             && key < GUI_MOUSE_KEY_FACE + PARTY_BAR_MEMBERS
+             && (bar_targets & (1 << (key - GUI_MOUSE_KEY_FACE)))))
+        key = 0;
+    if (gui_party_bar_owns(key) && key >= GUI_MOUSE_KEY_WORD
+        && (bar_dim & (1 << (key - GUI_MOUSE_KEY_WORD))))
+        key = 0;
+
+    lotr_mouse_pointer(key > 0 ? LOTR_POINTER_HAND : LOTR_POINTER_ARROW);
+}
+
+
 static int
 gui_mouse_key(void)
 {
@@ -5652,8 +5732,11 @@ gui_hover_begin(int map_shown)
                            : LOTR_POINTER_ARROW);
         return;
     }
-    if (!map_shown || dialog_mode != DIALOG_NONE || combat_get_mode()
-        || !lotr_mouse_position(&x, &y)) {
+    if (dialog_mode != DIALOG_NONE) {
+        gui_dialog_pointer();
+        return;
+    }
+    if (!map_shown || combat_get_mode() || !lotr_mouse_position(&x, &y)) {
         lotr_mouse_pointer(LOTR_POINTER_ARROW);
         return;
     }
@@ -5894,10 +5977,9 @@ gui_frame(void)
 
     int key;
 
-    /* the hand pointer is for the map only */
     if (dialog_mode != DIALOG_NONE
         && !(dialog_mode == MAIN_MENU && fight_ui_on()))
-        lotr_mouse_pointer(LOTR_POINTER_ARROW);
+        gui_dialog_pointer();
 
     if (dialog_mode == DIALOG_QUESTION) {
         dialog_question_text[dialog_question_len] =
@@ -5922,8 +6004,7 @@ gui_frame(void)
     key = lotr_get_key();
     if (key == 0)
         key = gui_mouse_key();
-    if (key >= GUI_MOUSE_KEY_FACE
-        && key < GUI_MOUSE_KEY_WORD + PARTY_BAR_WORDS)
+    if (gui_party_bar_owns(key))
         key = gui_party_bar_key(key);
 
     if (key == 0 && !lotr_key_esc())

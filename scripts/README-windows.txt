@@ -111,6 +111,7 @@ and Get or Buy when there is something to take. Each does exactly what
 choosing it from the Skill, Use, Magic or Get menu does (a spell still
 costs life). It is a hint as well: it only lists what would work, and if nobody
 in your party can do what the place waits for, you are told so.
+In menus the pointer is a hand over every line and word you can click.
 The pointer also turns into a hand over such a thing (a sign, a shelf,
 a chest) when a click there would show its text or let your party do
 something; never over places that start a fight or lead elsewhere, so
