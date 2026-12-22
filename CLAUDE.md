@@ -155,6 +155,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   puts the fight screen's tiles (`tile_draw()`) over every slot of which
   each pixel is still as the bar drew it (`party_bar_slot_shown()`), so
   scrolls and films are never drawn over; a covered slot shows as before.
+  The icons likewise (`party_bar_icon_shown()`): the original pictures at
+  full size, dark as in fights; the map picture is `map_picture` there.
   Faces share 63 colours at 0xc0-0xfe (median cut over the
   faces shown; portraits bring their own 32 at 0x60, so only one shows
   truly at a time); `gui_set_palette()` puts them back; the overview's

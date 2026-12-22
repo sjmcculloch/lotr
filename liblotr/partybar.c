@@ -49,8 +49,8 @@
 #define C_RED     0x5e
 
 #define CLEAR 0xff     /* pixmaps' transparent colour */
-#define ICON_W     21           /* the menu's pictures at two thirds */
-#define ICON_H     17
+#define ICON_W     PARTY_BAR_ICON_W
+#define ICON_H     PARTY_BAR_ICON_H
 #define ICON_STEP  (ICON_W + 2)
 #define STRIP_H    (ICON_H + 2) /* icons, black round them */
 #define FACE_W     24           /* the portraits at a third */
@@ -80,6 +80,8 @@ static Palette face_palette;
 /* the row as last drawn, for party_bar_slot_shown() */
 static PartyBarSlot shown[PARTY_BAR_MEMBERS];
 static int shown_n = 0;
+static PartyBarIcon shown_icons[PARTY_BAR_WORDS];       /* and the strip */
+static int shown_icons_n = 0;
 
 
 void
@@ -121,7 +123,7 @@ party_bar_close(void)
     if (strip)
         pixmap_free(strip);
     row = strip = NULL;
-    shown_n = 0;
+    shown_n = shown_icons_n = 0;
 }
 
 
@@ -562,6 +564,28 @@ party_bar_slot_shown(int i, PartyBarSlot *out)
 }
 
 
+int
+party_bar_icon_shown(int i, PartyBarIcon *out)
+{
+    const PartyBarRect *r;
+    int j;
+
+    if (i < 0 || i >= shown_icons_n || shown_icons[i].icon < 0
+        || strip == NULL || main_screen == NULL)
+        return 0;
+    r = &shown_icons[i].cell;
+    if (r->x < 0 || r->x + r->w > screen_width
+        || (i + 1) * ICON_STEP > strip->width)
+        return 0;
+    for (j = 0; j < r->h; ++j)
+        if (memcmp(main_screen + (r->y + j) * screen_width + r->x,
+                   strip->data + j * strip->width + i * ICON_STEP, r->w))
+            return 0;
+    *out = shown_icons[i];
+    return 1;
+}
+
+
 void
 party_bar_area(PartyBarRect *r)
 {
@@ -581,7 +605,7 @@ party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
     memset(l, 0, sizeof(*l));
 
     /* the faces, in a row from the top left of the map */
-    shown_n = 0;
+    shown_n = shown_icons_n = 0;
     if (s->n > 0) {
         make_faces(s, fw, fh);
         l->row.w = s->n * step - SLOT_GAP;
@@ -620,6 +644,7 @@ party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
     fill(0, 0, w, STRIP_H, C_BLACK);
     for (i = 0; i < s->nwords; ++i) {
         int ix = 1 + i * ICON_STEP, k = s->icons[i], j;
+        shown_icons[i].icon = -1;
         if (k < 0 || k >= PARTY_BAR_ICONS)
             continue;
         for (j = 0; j < ICON_W * ICON_H; ++j) {
@@ -636,6 +661,10 @@ party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
         l->words[i].y = l->strip.y;
         l->words[i].w = ICON_STEP;
         l->words[i].h = STRIP_H;
+        shown_icons[i].cell = l->words[i];
+        shown_icons[i].icon = k;
+        shown_icons[i].dim = s->dim >> i & 1;
     }
+    shown_icons_n = s->nwords;
     pixmap_draw(strip, x, l->strip.y);
 }

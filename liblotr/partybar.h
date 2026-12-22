@@ -27,6 +27,8 @@
 #define PARTY_BAR_EDGE      4   /* faces and icons from the screen's edges;
                                    the fight screen's are there too */
 #define PARTY_BAR_WORDS     10
+#define PARTY_BAR_ICON_W    21  /* on the 320x200 screen */
+#define PARTY_BAR_ICON_H    17
 #define PARTY_BAR_ICONS     11  /* the original bar's ten pictures, Map */
 
 /* the pictures, as on the original bar */
@@ -85,6 +87,16 @@ typedef struct {
 } PartyBarSlot;
 
 extern int party_bar_slot_shown(int i, PartyBarSlot *slot);
+
+/* the same for picture i of the strip: its cell (the picture is at x + 1,
+   y + 1, PARTY_BAR_ICON_W x PARTY_BAR_ICON_H) */
+typedef struct {
+    PartyBarRect cell;
+    int icon;                   /* PARTY_ICON_* */
+    int dim;                    /* nothing to do */
+} PartyBarIcon;
+
+extern int party_bar_icon_shown(int i, PartyBarIcon *icon);
 
 /* sets the faces' colours again (after something replaced the palette) */
 extern void party_bar_set_palette(void);

@@ -93,6 +93,7 @@ static const char *icon_names[ICONS] = { "Attack", "Dodge", "Block", "Swing",
 /* pictures handed to overlay.c; 0 none yet */
 static int letters_image = 0;   /* ink, then the outline under it */
 static int icon_images[ICONS][2];       /* dark, lit */
+static int bar_images[PARTY_BAR_ICONS][2];      /* the party bar's */
 static int ring_image = 0;
 static struct {
     int image, w, h;
@@ -490,10 +491,72 @@ icon_dodge(void)
     return c;
 }
 
+/* the picture lit, and dark for nothing to do */
+static void
+icon_pair(Canvas *c, int image[2])
+{
+    int j;
+
+    image[1] = overlay_image_new(c->w, c->h, c->p, PIXEL_ART);
+    for (j = 0; j < c->w * c->h; ++j) {
+        int v = (PART(c->p[j], 16) * 3 + PART(c->p[j], 8) * 6
+                 + PART(c->p[j], 0)) * 58 / 1000 / 16 * 16;
+        c->p[j] = BLACK | (Uint32) (v * 0x10101);
+    }
+    image[0] = canvas_done(c, PIXEL_ART);
+}
+
+/* the party bar's map, which the original bar has no picture for */
+static const char *map_picture[ICON_H] = {
+    "................................",
+    "................................",
+    ".bbbbb....................bbbbb.",
+    "..bbbbbbbbbbbbbbbbbbbbbbbbbbbb..",
+    "..bLLLLLLLLLLLLLLLLLLLLacLLpb...",
+    "..bPPPPPPPPPPPPPPPPPPPPaaPPPpb..",
+    "..bPPPPPwPPPPPwPPPPPPPPaaPPPpb..",
+    "..bPPPPwwwPPPwwwPPPPPPPaaPPPpb..",
+    "..bPPPmmmnnPmmmnnPPPPPacPPPPpb..",
+    "..bPPmmmmnnmmmmnnnPPPPaaPPPPpb..",
+    "...bmmmmmnmmmmmnnnnPPaaPPPPpb...",
+    "..bmmmmmmnnnnnPPPPPPaaPPPPPPpb..",
+    "..bPPPPPPPPPPPPPPPPPacPPPPPPpb..",
+    "..bPPPPPgPPPPPPPPPPaaPPPPPPPpb..",
+    "..bPPPPggGPPPPPPPPPaaPPrPPPrpb..",
+    "..bPPPPgGGPPPPPPrrPaaPPPrPrPpb..",
+    "..bPPPgPbPPPPrrPPPPacPPPPrPpb...",
+    "...bPggGPPPgPPPPPPPaaPPPrPrPpb..",
+    "..bPPgGGPPggGPPPPPPPaaPrPPPrpb..",
+    "..bPPPbPPPgGGPPPPPPPaaPPPPPPpb..",
+    "..bPPPPPPPPbPPPPPPPPPacPPPPPpb..",
+    "..bpppppppppppppppppppaapppppb..",
+    "..bbbbbbbbbbbbbbbbbbbbbbbbbbbb..",
+    ".bbbbb....................bbbbb.",
+    "................................",
+    "................................"
+};
+
+static Canvas
+icon_map(void)
+{
+    static const char keys[] = ".PLpbmnwacgGrk";
+    static const Uint32 inks[] = { 0xff000060, 0xfff0a070, 0xfff8c090,
+        0xffc07040, 0xff602808, 0xffa09080, 0xff605040, 0xffe0e0e0,
+        0xff2060b0, 0xff60a0e0, 0xff30a030, 0xff106018, 0xffd01010, BLACK };
+    Canvas c = canvas_new(ICON_W, ICON_H);
+    int x, y;
+
+    for (y = 0; y < ICON_H; ++y)
+        for (x = 0; x < ICON_W; ++x)
+            canvas_dot(&c, x, y,
+                       inks[strchr(keys, map_picture[y][x]) - keys]);
+    return c;
+}
+
 static void
 icons_make(void)
 {
-    int i, j;
+    int i;
 
     for (i = 0; i < ICONS; ++i) {
         Canvas c;
@@ -527,13 +590,7 @@ icons_make(void)
                 c = icon_component(280, 37);
                 break;
         }
-        icon_images[i][1] = overlay_image_new(c.w, c.h, c.p, PIXEL_ART);
-        for (j = 0; j < c.w * c.h; ++j) {
-            int v = (PART(c.p[j], 16) * 3 + PART(c.p[j], 8) * 6
-                     + PART(c.p[j], 0)) * 58 / 1000 / 16 * 16;
-            c.p[j] = BLACK | (Uint32) (v * 0x10101);
-        }
-        icon_images[i][0] = canvas_done(&c, PIXEL_ART);
+        icon_pair(&c, icon_images[i]);
     }
 }
 
@@ -1888,6 +1945,7 @@ static void
 party_draw(void)
 {
     PartyBarSlot slot;
+    PartyBarIcon icon;
     int i;
 
     for (i = 0; i < PARTY_BAR_MEMBERS; ++i) {
@@ -1903,6 +1961,24 @@ party_draw(void)
                       : slot.leader ? COLOUR_GOLD : COLOUR_GREY)),
                   slot.turn || slot.leader ? 1.5f : 1,
                   slot.who.life < 6 ? 77 : 255, 0);
+    }
+
+    for (i = 0; i < PARTY_BAR_WORDS; ++i) {
+        int k;
+
+        if (!party_bar_icon_shown(i, &icon))
+            continue;
+        k = icon.icon;
+        if (bar_images[k][1] == 0) {
+            Canvas c = k == PARTY_ICON_MAP ? icon_map()
+                : icon_component(124 + 39 * (k % 5), k < 5 ? 6 : 37);
+            icon_pair(&c, bar_images[k]);
+        }
+        overlay_rect(OVERLAY_TOP, icon.cell.x, icon.cell.y, icon.cell.w,
+                     icon.cell.h, BLACK);
+        overlay_picture(OVERLAY_TOP, bar_images[k][!icon.dim], 0, 0, 0, 0,
+                        icon.cell.x + 1, icon.cell.y + 1, PARTY_BAR_ICON_W,
+                        PARTY_BAR_ICON_H, 0xffffffff);
     }
 }
 
@@ -2201,6 +2277,11 @@ images_free(void)
         overlay_image_free(icon_images[i][1]);
         icon_images[i][0] = icon_images[i][1] = 0;
     }
+    for (i = 0; i < PARTY_BAR_ICONS; ++i) {
+        overlay_image_free(bar_images[i][0]);
+        overlay_image_free(bar_images[i][1]);
+        bar_images[i][0] = bar_images[i][1] = 0;
+    }
     for (i = 0; i < 3; ++i) {
         overlay_image_free(scrolls[i].image);
         scrolls[i].image = 0;
@@ -2222,7 +2303,7 @@ fight_ui_present(void)
     overlay_clear();
     if (!fight_ui_on()) {
         if (!gui_party_bar_setting()) {
-            if (letters_image)
+            if (letters_image || bar_images[PARTY_ICON_OPTIONS][1])
                 images_free();
             return;
         }
