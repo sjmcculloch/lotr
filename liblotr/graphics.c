@@ -668,6 +668,7 @@ graphics_update_screen(void)
 void
 graphics_update_screen_between(int t)
 {
+    fight_ui_present_between(t);
     if (main_screen != NULL)
         lotr_show_screen_between(main_screen, t);
 }

@@ -100,6 +100,8 @@ static int combat_turn_message = 0;
    a moment instead of for a key */
 #define COMBAT_PAUSE_RESULT 9   /* game ticks after an attack */
 #define COMBAT_PAUSE_ENEMY  5   /* before an enemy starts */
+#define COMBAT_STRIKE       4   /* fight screen: an attack's tick when it
+                                   lands (the 3D figures' blades are out) */
 static int combat_pause_result = 0;
 static int combat_pause_enemy = 0;
 
@@ -108,6 +110,12 @@ static int combat_pause_enemy = 0;
 static int plan_path[COMBAT_PLAN_MAX][2];
 static int plan_n = 0, plan_i = 0;
 static int plan_enemy = -1;     /* id, -1 none */
+
+/* fight screen: the attack under way, not landed yet */
+static Character *strike_who = NULL, *strike_whom = NULL;
+static int strike_ticks = 0;
+
+static void combat_strike(Character *who, Character *whom);
 
 static void
 combat_plan_clear(void)
@@ -600,7 +608,10 @@ combat_start(void)
         combat_enemies[i]->fight_style = combat_enemies[i]->fight_guard = 0;
     combat_pause_result = 0;
     combat_turn_message = 0;
+    strike_who = strike_whom = NULL;
     fight_ui_start(combat_enemies, combat_enemies_num);
+    if (combat_enemies_num > 0)
+        sound_creature(combat_enemies[0]->type_id, CREATURE_COMES);
 
     combat_next_turn();
 
@@ -924,6 +935,25 @@ combat_enemy_move()
 }
 
 
+/* fight screen: a step has just ended; the next one starts in the same
+   tick, so that nobody halts at every cell */
+static void
+combat_walk_on(void)
+{
+    if (!fight_ui_on() || gui_mode() != MAIN_MENU
+        || active_character->action != CHARACTER_STAY
+        || active_character->ap <= 0 || combat_result_text[0]
+        || !combat_character_in_bounds(active_character))
+        return;
+    if (!game_in_party(active_character))
+        combat_enemy_move();
+    else if (plan_n > 0 || plan_enemy >= 0)
+        combat_plan_step();
+    else if (game_get_moving())
+        combat_player_move();
+}
+
+
 /*
   combat mode frame
 */
@@ -937,7 +967,19 @@ combat_frame()
         return 0;
 
     if (active_character->action != CHARACTER_STAY) {
+        int walking = active_character->action != CHARACTER_ATTACK;
+
         character_frame(active_character);
+        if (strike_who != NULL
+            && (++strike_ticks >= COMBAT_STRIKE
+                || active_character->action == CHARACTER_STAY)) {
+            Character *who = strike_who;
+
+            strike_who = NULL;
+            combat_strike(who, strike_whom);
+        }
+        if (walking)
+            combat_walk_on();
         map_display(0, 0);
     }
 
@@ -1711,8 +1753,7 @@ void
 combat_attack(Character *who, Character *whom)
 {
 
-    int dir, hits, damage;
-    const char *attack_type;
+    int dir;
 
     who->ap -= COMBAT_ATTACK_COST;
     who->fight_guard = combat_style_now(who);
@@ -1720,8 +1761,25 @@ combat_attack(Character *who, Character *whom)
     dir = map_toward(who->x, who->y, whom->x, whom->y);
 
     character_attack(who, dir);
+    if (!game_in_party(who))
+        sound_creature(who->type_id, CREATURE_ATTACKS);
+
+    if (fight_ui_on()) {
+        /* it lands when the blow is seen to: combat_frame() */
+        strike_who = who;
+        strike_whom = whom;
+        strike_ticks = 0;
+    } else
+        combat_strike(who, whom);
+}
 
 
+/* what comes of an attack */
+static void
+combat_strike(Character *who, Character *whom)
+{
+    int hits, damage;
+    const char *attack_type;
 
     attack_type = character_using_bow(who) ? "fires" : "swings";
 
@@ -1738,6 +1796,8 @@ combat_attack(Character *who, Character *whom)
     if (hits) {
         if (damage > 0) {
             if (whom->life == 0) {
+                if (!game_in_party(whom))
+                    sound_creature(whom->type_id, CREATURE_DIES);
                 snprintf(combat_result_text, sizeof(combat_result_text), "%s kills %s.", who->name,
                          whom->name);
                 whom->ap = 0;

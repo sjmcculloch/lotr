@@ -2048,6 +2048,7 @@ enum {
     SETTING_MENU_BAR,
     SETTING_FIGHT_SCREEN,
     SETTING_SCROLLS,
+    SETTING_CREATURES,
     SETTINGS_NUM
 };
 
@@ -2076,7 +2077,7 @@ dialog_settings_draw(void)
         "Pixel shape", "Widescreen", "HD map", "HD 3D figures",
         "HD props", "Click to talk", "Click leader",
         "Talk topics", "Names on hover", "Mouse pointer", "Menu bar",
-        "Fight screen", "Scrolls"
+        "Fight screen", "Scrolls", "Creature sounds"
     };
     static const char *topics_names[3] = { "Off", "Seen", "All (spoilers)" };
     static const char *display_names[LOTR_DISPLAY_FILTERS] = {
@@ -2153,6 +2154,10 @@ dialog_settings_draw(void)
             case SETTING_SCROLLS:
                 snprintf(value, sizeof(value), "%s",
                          parchment_enabled ? "Parchment" : "Original");
+                break;
+            case SETTING_CREATURES:
+                snprintf(value, sizeof(value), "%s",
+                         creature_sounds ? "On" : "Off");
                 break;
             case SETTING_HD_MODELS:
                 snprintf(value, sizeof(value), "%s",
@@ -2248,6 +2253,13 @@ dialog_settings_key(int key)
                 break;
             case SETTING_CURSOR:
                 lotr_set_cursor_game(!lotr_cursor_game());
+                break;
+            case SETTING_CREATURES:
+                creature_sounds = !creature_sounds;
+                lotr_setting_set("creature_sounds",
+                                 creature_sounds ? "on" : "off");
+                if (creature_sounds)
+                    sound_creature(145, CREATURE_ATTACKS);
                 break;
             case SETTING_HD_MODELS:
                 lotr_set_hd_models(!lotr_hd_models());

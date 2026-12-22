@@ -413,41 +413,75 @@ play_pcm(Uint8 *pcm, int size, const void *source, int owned)
 #endif
 
 
+#ifdef HAVE_LIBSDL_MIXER
+/* some files still have their .voc header: find the sound in them */
+static void
+sample_find(Uint8 **data, int *size)
+{
+    Uint8 *d = *data;
+    int pos;
+
+    if (*size <= 26 || memcmp(d, "Creative Voice File\x1a", 20))
+        return;
+    pos = d[20] | d[21] << 8;
+    while (pos + 6 < *size && d[pos] != 0) {
+        int len = d[pos + 1] | d[pos + 2] << 8 | d[pos + 3] << 16;
+
+        if (d[pos] == 1 && len > 2) {
+            *size = SDL_min(len - 2, *size - pos - 6);
+            *data = d + pos + 6;
+            return;
+        }
+        pos += 4 + len;
+    }
+}
+#endif
+
+
 /*
-  play sound sample: 8 bit unsigned, 22 kHz, or a Creative voice file of that
+  play part of a sound sample (8 bit unsigned, 22 kHz, or a Creative voice
+  file of that): ms milliseconds from from_ms on, percent of its loudness;
+  a part that ends before the sound does is faded out
 */
 void
-play_sample(Uint8 *data, int size)
+play_sample_part(Uint8 *data, int size, int from_ms, int ms, int percent)
 {
 #ifdef HAVE_LIBSDL_MIXER
     const Uint8 *source = data;
     Uint8 *pcm;
+    Sint16 *s;
+    int from, n, i, fade;
 
     /* Do not play non-existent or too short samples */
     if (data == NULL || size <= 0)
         return;
+    sample_find(&data, &size);
 
-    /* some files still have their .voc header: find the sound in them */
-    if (size > 26 && !memcmp(data, "Creative Voice File\x1a", 20)) {
-        int pos = data[20] | data[21] << 8;
-
-        while (pos + 6 < size && data[pos] != 0) {
-            int len = data[pos + 1] | data[pos + 2] << 8
-                | data[pos + 3] << 16;
-            if (data[pos] == 1 && len > 2) {
-                size = SDL_min(len - 2, size - pos - 6);
-                data += pos + 6;
-                break;
-            }
-            pos += 4 + len;
-        }
-    }
-
-    if ((pcm = SDL_malloc((size_t) size * SAMPLE_GROWTH)) == NULL)
+    from = from_ms * 22 + from_ms / 20;         /* 22050 a second */
+    if (from >= size)
         return;
-    sample_convert(pcm, data, size, 0, size, 0);
-    play_pcm(pcm, size * SAMPLE_GROWTH, source, 1);
+    n = ms > 0 ? SDL_min(ms * 22 + ms / 20, size - from) : size - from;
+    if (n <= 0 || (pcm = SDL_malloc((size_t) n * SAMPLE_GROWTH)) == NULL)
+        return;
+    sample_convert(pcm, data + from, n, 0, n, 0);
+
+    s = (Sint16 *) (void *)pcm;
+    fade = from + n < size ? SDL_min(n, 22 * 80) : 0;
+    if (percent != 100 || fade)
+        for (i = 0; i < 4 * n; ++i) {
+            int v = s[i] * percent / 100, left = n - 1 - i / 4;
+
+            s[i] = (Sint16) (left < fade ? v * left / fade : v);
+        }
+    play_pcm(pcm, n * SAMPLE_GROWTH, source, 1);
 #endif
+}
+
+
+void
+play_sample(Uint8 *data, int size)
+{
+    play_sample_part(data, size, 0, 0, 100);
 }
 
 

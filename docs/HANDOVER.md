@@ -262,15 +262,27 @@ Blender 4.5.3 runs headless from `~/tools/blender-4.5.3-linux-x64/blender`.
 - Never upload the film still, other third-party images or original game
   art to any service.
 
+## Props on maps 2 and 4 (Old Forest, Bree)
+
+Built with the Shire's trees (no credits): workspace
+`~/.cache/lotr-fighttest/forest/`, scripts copied to `hd-source/3d/forest/`.
+`make.sh <map>` places, renders and checks; then `paint_rooms.py` over the
+new `_clean` cells, then `walk_trees.py`. The result, only additions to the
+installed pack, is `forest/new/` (props/2, props/4, `_clean` cells of maps 2
+and 4; 1.1 GB). Models with the new upward swing: `swing/m/*.glb` there
+(made from the installed ones by `tools/hdpack/swing_up.py`; run it once
+only on a model). Ruins, standing stones, boulder walls and rivers are
+still painted or the original's.
+
 ## What could come next
 
 None of this has been asked for yet:
 
 1. A play test on Windows of the list above.
 2. Models for the still-painted Shire objects.
-3. Better attacks: up direction, wind-up, timing, more weapons (axe 246).
+3. More weapons for the 3D figures (axe 246).
 4. Other characters as 3D models.
-5. Props for the other outdoor maps, then indoor and underground maps
+5. Stones and ruins on the outdoor maps, then indoor and underground maps
    (the indoor floors are painted; maps 9 and 13, tile set 314, are not).
 6. Moving the art tools into `tools/hdpack`.
 7. More of Scott's UI list, if he sends it (the requests so far were

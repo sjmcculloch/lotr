@@ -269,6 +269,8 @@ leader, Talk
 topics (see TALKING), Names on hover and Mouse pointer (see MOUSE) and
 Menu bar (Original, Party or Simple, see PARTY BAR and SIMPLE BAR), Fight screen (Original or
 New, see FIGHT SCREEN),
+Creature sounds (Off or On: wolves, orcs, trolls, Nazgul and others are
+heard in fights, with the CD's own sounds; Off as in the original),
 Scrolls (Original, or Parchment: messages and menus on a sheet with fine
 lettering; it goes with the menu bar until you choose).
   Pixel shape  "4:3 (original)" shows each pixel 1.2 times taller than

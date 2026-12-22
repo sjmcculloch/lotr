@@ -22,6 +22,7 @@ PIL, no ffmpeg), except `paint_indoor.py`, which needs numpy
 | `paint_map.py`          | paint a map's ground as seamless map-cell art (Shire rules) |
 | `paint_rooms.py`        | then the insides of the houses on it: plank floors, the original's walls and furniture |
 | `whole_map.py`          | shrink a map's painted cells to `maps/<map>/whole.png` for the simple bar's round map (run it last) |
+| `swing_up.py`           | turn the sword arm of a model's `Attack_0` out, so a blade swung upwards shows beside the body (needs numpy) |
 | `walk_trees.py`         | which ground under the crowns of the HD trees can be walked (`props/<map>/walk.txt`) |
 | `paint_indoor.py`       | paint the indoor maps (set 10): planks, flagstones, cave earth, stones, snow and ice (numpy) |
 | `pixellab.py`           | minimal client for PixelLab's MCP server (module + CLI) |

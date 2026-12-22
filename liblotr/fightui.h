@@ -45,6 +45,8 @@ extern void fight_ui_ground(int view_x, int view_y);
 
 /* graphics.c: a frame is about to be shown */
 extern void fight_ui_present(void);
+/* the fight screen t / 256 of the way to the next tick (HD) */
+extern void fight_ui_present_between(int t);
 
 /* gui.c: a click at x, y (screen pixels); returns the menu key it stands
    for, 0 if none. A key: 1 if it was one of the fight screen's */

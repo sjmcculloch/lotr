@@ -30,6 +30,7 @@
 #include "character.h"
 #include "cartoon.h"
 #include "combat.h"
+#include "fightui.h"
 #include "game.h"
 #include "graphics.h"
 #include "gui.h"
@@ -1948,8 +1949,14 @@ game_next_frame(void)
     if (combat_get_mode())
         game_talk_cancel();
 
-    if (combat_frame())
+    predict_next = combat_get_mode();
+    if (combat_frame()) {
+        predict_next = 0;
+        /* the fight screen moves as smoothly as the map */
+        map_shown = fight_ui_on() && gui_mode() == MAIN_MENU;
         goto end_next_frame;
+    }
+    predict_next = 0;
 
     if (gui_frame()) {
         /* a dialog stops a walk; one to talk to someone only pauses */
@@ -2105,6 +2112,13 @@ game_next_move(Character *character, int *dx, int *dy)
     *dx = *dy = 0;
     if (!predict_next || character == NULL || leader == NULL)
         return 0;
+    if (combat_get_mode()) {
+        /* in a fight only whose turn it is moves, a step to its end */
+        if (character != combat_get_active())
+            return 0;
+        character_next_move(character, dx, dy);
+        return 1;
+    }
     /* the leader takes its step in every game frame, the party follows
        it (game_follow_leader()) */
     if (character != leader

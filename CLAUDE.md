@@ -273,7 +273,12 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   combat.c: `combat_reach()` (BFS, a step costs 15, an attack needs
   anything left), `combat_plan()` (steps then attack, run by
   `combat_frame()`), `combat_chance()`, `combat_order()`; results go to
-  the log and pause ~9 ticks instead of waiting for a key. Off is pixel
+  the log and pause ~9 ticks instead of waiting for a key. Smooth: a step
+  starts in the tick the last one ended (`combat_walk_on()`), whose turn it
+  is moves between ticks as on the map (`game_next_move()`; the overlay is
+  listed again for each present by `fight_ui_present_between()`, which must
+  not advance per-tick counters), and an attack lands on its 4th tick
+  (`combat_strike()`). Off is pixel
   identical to before (harness, HD on and off), except that closing Help
   no longer ends the turn.
 - **Parchment** (`parchment.c`, setting `scrolls` = original|parchment,
@@ -505,7 +510,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `hd_attack_overlay()` leaves out the original weapon overlay (the item
   next to the attack frame, same character and anchor) when
   `hd3d_attack_weapon()` says the model covers that bank (222 bare
-  hands always; else it needs the node). The hobbits' bake (outside the
+  hands always; else it needs the node). The clip goes on to its end after
+  the game's shorter attack, unless they move or turn (`bite`). Facing up
+  the arm is turned out by `tools/hdpack/swing_up.py`. The hobbits' bake (outside the
   repo, bake_char2.py) poses Attack by IK (stand, wind-up, thrust, hold,
   stand over 0.4 s) and carries 228 dagger, 234 sword, 240 club.
   Clips `Walking_<d>`/`Idle_<d>` (d 0 up 1 right 2 down 3 left; else
@@ -593,7 +600,7 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `effects_volume`, `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
   `hover_names` (on|off), `cursor` (game|system), `menu_bar`
   (original|party|simple), `fight_screen` (original|new),
-  `scrolls` (original|parchment), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
+  `scrolls` (original|parchment), `creature_sounds` (on|off), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
   Each is read where it is applied: `lotr_system_init()`
   (display, fullscreen, hd_models, cursor), `sound_init()` (effects), cdmusic `init()` (music),
   `gui_init()` (click_talk, here_menu, talk_topics, hover_names,
@@ -608,6 +615,11 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   track i+2, combat 6, victory 9, playlist 2-5. `sound_play()`: 0-10 cue,
   11+ effect. Position is tracked with our own clock because SDL_mixer's
   position ignores seeks.
+- **Creature sounds** (setting `creature_sounds` = on|off, default off, row
+  "Creature sounds"): `sound_creature()` in sound.c plays parts of the CD's
+  effects when a fight starts, when an enemy attacks (two times in three)
+  and when one dies; the table there says who has which. Its random numbers
+  are its own, so the rules' stay the same.
 - **Sound output:** the mixer runs at 44.1 kHz, 16 bit, stereo
   (`lotr_system_init()`). The effect files (`*.adl`) are unsigned 8 bit,
   22 kHz, mono; MOAN, QMISS and CRY still have a Creative .voc header.

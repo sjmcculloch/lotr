@@ -1680,6 +1680,21 @@ ring_draw(float x, float y, float w, float h, Uint32 argb)
 }
 
 /* the map pixel at the screen's top left */
+/* how far on to the next tick the frame is that is shown (0: at a tick) */
+static float between = 0;
+
+/* whose turn it is moves on between ticks, as the figures do: how far */
+static void
+between_shift(const Character *c, float *x, float *y)
+{
+    int dx = 0, dy = 0;
+
+    if (between > 0 && c == combat_get_active())
+        character_next_move((Character *) c, &dx, &dy);
+    *x = dx * between;
+    *y = dy * between;
+}
+
 static void
 map_origin(int *x, int *y)
 {
@@ -1776,9 +1791,13 @@ ground_draw(const CombatReach *reach, const Aim *aim, int ox, int oy)
                              && aim->cy == cy ? 0xbffff0be : inks[kind]);
             }
 
-    if (c != NULL)
-        ring_draw(2 * c->x + 13 - ox, 2 * c->y + 9.5f - oy, 20, 13,
+    if (c != NULL) {
+        float sx, sy;
+
+        between_shift(c, &sx, &sy);
+        ring_draw(2 * c->x + 13 - ox + sx, 2 * c->y + 9.5f - oy + sy, 20, 13,
                   game_in_party(c) ? 0xffffc23c : 0xffff4a30);
+    }
     if (aim->enemy != NULL) {
         ring_draw(2 * aim->enemy->x + 13 - ox,
                   2 * aim->enemy->y + 9.5f - oy, 22, 14.5f,
@@ -1880,14 +1899,15 @@ bars_draw(void)
     int i, n = combat_order(list, 32), box[4];
 
     for (i = 0; i < n; ++i) {
-        float x, y;
+        float x, y, sx, sy;
         int top;
 
         if (list[i]->life <= 0 || !map_character_box(list[i]->id, box))
             continue;
         sprite_top(list[i], &x, &top);
-        x += box[0] - 7;
-        y = box[1] + top - 3;
+        between_shift(list[i], &sx, &sy);
+        x += box[0] - 7 + sx;
+        y = box[1] + top - 3 + sy;
         if (y < 1)
             y = 1;
         overlay_rect(OVERLAY_TOP, x - 0.5f, y - 0.5f, 15, 2.5f, 0xff120c06);
@@ -2038,6 +2058,7 @@ order_draw(void)
         const Character *c = list[i];
         int party = game_in_party((Character *) c);
         int out = c->life < (party ? 6 : 1);
+        float x, y, tw;
 
         for (j = 0; j < tiles_n; ++j)
             if (tiles[j].id == c->id)
@@ -2046,10 +2067,20 @@ order_draw(void)
             tile_at(c->id, ORDER_X + i * step, ORDER_Y, w);
         if (j == tiles_n)
             continue;
-        tiles[j].x = glide(tiles[j].x, ORDER_X + i * step);
-        tiles[j].y = glide(tiles[j].y, ORDER_Y);
-        tiles[j].w = glide(tiles[j].w, w);
-        tile_draw(c, tiles[j].x, tiles[j].y, tiles[j].w,
+        x = glide(tiles[j].x, ORDER_X + i * step);
+        y = glide(tiles[j].y, ORDER_Y);
+        tw = glide(tiles[j].w, w);
+        if (between > 0) {
+            /* part of the way there, which the next tick goes */
+            x = tiles[j].x + (x - tiles[j].x) * between;
+            y = tiles[j].y + (y - tiles[j].y) * between;
+            tw = tiles[j].w + (tw - tiles[j].w) * between;
+        } else {
+            tiles[j].x = x;
+            tiles[j].y = y;
+            tiles[j].w = tw;
+        }
+        tile_draw(c, x, y, tw,
                   c == active ? colour(main_palette + 3 * COLOUR_GOLD)
                   : party ? colour(main_palette + 3 * COLOUR_GREY)
                   : EDGE_FOE, c == active ? 1.5f : 1,
@@ -2290,9 +2321,13 @@ floats_draw(int ox, int oy)
     for (i = 0; i < FLOATS; ++i) {
         float t, alpha;
 
-        if (floats[i].age >= FLOAT_LIFE)
+        /* (age is already the next tick's between two) */
+        t = floats[i].age - (between > 0 ? 1 - between : 0);
+        if (t < 0 || t >= FLOAT_LIFE)
             continue;
-        t = (float) floats[i].age++ / FLOAT_LIFE;
+        t /= FLOAT_LIFE;
+        if (between <= 0)
+            ++floats[i].age;
         alpha = 2 - 2 * t > 1 ? 1 : 2 - 2 * t;
         write_text(floats[i].text, (floats[i].x - ox - origin_x()) / UNIT,
                    (floats[i].y - oy - 22 - 10 * t) / UNIT - 8, 104,
@@ -2346,9 +2381,10 @@ hint_draw(void)
 {
     int w;
 
-    if (hint_time <= 0)
+    if (hint_time + (between > 0) <= 0)
         return;
-    --hint_time;
+    if (between <= 0)
+        --hint_time;
     if (!gui_hint_shown())
         return;                 /* a dialog: it waits below */
     if (letters_image == 0)
@@ -2358,6 +2394,8 @@ hint_draw(void)
     write_text(hint, 256, 290, 64, INK_DARK, 0.5f, 0);
 }
 
+
+static int notice_shown = 0;
 
 static void
 present(void)
@@ -2409,13 +2447,16 @@ present(void)
         tip_draw(&aim, ox, oy);
     floats_draw(ox, oy);
     list_draw();
-    if (notice_time > 0) {
+    if (notice_time + (between > 0 && notice_shown) > 0) {
         int w = (int) text_width(notice, 64) + 20;
 
-        --notice_time;
+        if (between <= 0)
+            --notice_time;
         scroll_draw(1, 256 - w / 2.0f, 62, w, 29);
         write_text(notice, 256, 72, 64, INK_DARK, 0.5f, 0);
-    }
+        notice_shown = 1;
+    } else
+        notice_shown = 0;
 }
 
 
@@ -2425,6 +2466,18 @@ fight_ui_present(void)
     overlay_clear();
     present();
     parchment_draw();
+}
+
+
+void
+fight_ui_present_between(int t)
+{
+    /* outside fights the list stays as the tick made it */
+    if (!fight_ui_shown() || t <= 0 || t >= 256)
+        return;
+    between = t / 256.0f;
+    fight_ui_present();
+    between = 0;
 }
 
 

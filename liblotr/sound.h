@@ -72,6 +72,13 @@ extern void effects_set_volume(int percent);    /* not remembered */
 extern void effects_store_volume(int percent);  /* remembered */
 extern void effects_preview(void);
 
+/* what a creature (Character.type_id) says in a fight, if they have a voice
+   and the setting is on */
+#define CREATURE_COMES   0
+#define CREATURE_ATTACKS 1
+#define CREATURE_DIES    2
+extern int creature_sounds;
+extern void sound_creature(int type, int what);
 
 
 

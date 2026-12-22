@@ -264,7 +264,8 @@ typedef struct
     int attacking;              /* the attack shape last drawn */
     double atk_ms;              /* time into the attack clip */
     float atk_w;
-    int bite;                   /* it is one without a frame of its own */
+    int bite;                   /* it goes on after the game's has ended */
+    int bite_weapon;            /* with what */
     int weapon;                 /* bank shown, -1 none */
 
     /* sprite */
@@ -2471,15 +2472,16 @@ hd3d_draw(SDL_Renderer *renderer, const DrawItem *item, const SDL_Rect *box,
         in->atk_w = attacking ? 1.0f : 0.0f;
         in->weapon = -1;
     }
-    /* the game shows an attack with nothing in hand for two ticks only:
-       the clip goes on to its end, unless they move or turn */
-    if (item->attack)
-        in->bite = attacking;
-    else if (in->bite && !walking && !attacking && dir == in->dir
+    /* the game's attack is shorter than the clip (with nothing in hand two
+       ticks): that goes on to its end, unless they move or turn */
+    if (attacking) {
+        in->bite = 1;
+        in->bite_weapon = weapon;
+    } else if (in->bite && !walking && !attacking && dir == in->dir
              && item->x == in->x && item->y == in->y
              && in->atk_ms < m->clips[m->attack_clip[dir]].length * 1000) {
         attacking = 1;
-        weapon = -1;
+        weapon = in->bite_weapon;
     } else
         in->bite = 0;
     /* anything but standing on, as last frame, in the normal map */

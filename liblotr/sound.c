@@ -136,6 +136,8 @@ sound_init(void)
         if (lotr_setting_get("effects_volume", v, sizeof(v)))
             effects_volume = atoi(v);
         effects_set_volume(effects_volume);
+        if (lotr_setting_get("creature_sounds", v, sizeof(v)))
+            creature_sounds = SDL_strcasecmp(v, "on") == 0;
 #ifndef CD_VERSION
         if (lotr_setting_get("music", v, sizeof(v)))
             midi_music_on = SDL_strcasecmp(v, "off") != 0;
@@ -191,6 +193,108 @@ sound_play(int index)
 
 }
 
+
+
+/*
+  The voices of the creatures one fights, from the CD's effects, which the
+  original only uses in some of the map scripts (setting creature_sounds =
+  on|off, default off). Parts of the recordings: some are long.
+*/
+
+int creature_sounds = 0;
+
+#ifdef CD_VERSION
+
+enum { S_HOWL = 9, S_MOAN, S_CROW, S_CRY = 21, S_GRUNT, S_YELL, S_SHRIEK,
+    S_SCREECH, S_HISS, S_GROWL, S_SNARL, S_BSWISH, S_AHISS, S_WHIP, S_TGRUNT
+};
+
+typedef struct {
+    int sound, from, ms, percent;       /* ms 0: to its end */
+} Voice;
+
+typedef struct {
+    int types[5];               /* Character.type_id, up to a 0 */
+    Voice start, attack[2], death;
+} Creature;
+
+static const Creature creatures[] = {
+    /* wolf, warg, dog */
+    {{145, 155, 132, 3},
+     {S_HOWL, 0, 3400, 80},
+     {{S_SNARL, 0, 550, 90}, {S_SNARL, 700, 500, 90}},
+     {S_CRY, 0, 0, 80}},
+    /* orc, Uruk, Snaga, Grimbosh */
+    {{148, 152, 153, 213},
+     {S_YELL, 0, 0, 80},
+     {{S_YELL, 0, 600, 60}, {S_GRUNT, 0, 700, 70}},
+     {S_GRUNT, 5000, 900, 80}},
+    /* troll, Olog-hai */
+    {{154, 157},
+     {S_GROWL, 0, 2400, 90},
+     {{S_TGRUNT, 0, 900, 80}, {S_TGRUNT, 1000, 1300, 80}},
+     {S_GROWL, 2800, 1600, 90}},
+    /* Nazgul, Witch-King */
+    {{149, 200},
+     {S_SHRIEK, 0, 0, 80},
+     {{S_HISS, 0, 900, 80}, {S_SCREECH, 0, 900, 60}},
+     {S_SCREECH, 2000, 0, 80}},
+    /* ghosts, wight */
+    {{147, 207, 151, 228, 229},
+     {S_MOAN, 0, 0, 100},
+     {{S_MOAN, 0, 0, 70}, {S_HISS, 0, 900, 70}},
+     {S_MOAN, 0, 0, 100}},
+    /* spider, tentacles */
+    {{146, 158},
+     {S_AHISS, 0, 1100, 80},
+     {{S_AHISS, 0, 450, 80}, {S_AHISS, 500, 700, 80}},
+     {S_HISS, 0, 1200, 80}},
+    /* Balrog */
+    {{195},
+     {S_GROWL, 0, 0, 100},
+     {{S_WHIP, 0, 1300, 90}, {S_BSWISH, 0, 2000, 80}},
+     {S_GROWL, 2800, 0, 100}},
+    /* eagle, birds */
+    {{9, 201, 232},
+     {S_CROW, 0, 1000, 80},
+     {{S_CROW, 0, 500, 80}, {S_CROW, 500, 600, 80}},
+     {S_CROW, 1500, 1200, 80}},
+};
+#endif
+
+void
+sound_creature(int type, int what)
+{
+#ifdef CD_VERSION
+    static unsigned int rng = 0x2545f491;       /* not the rules' numbers */
+    const Voice *v;
+    int i, k;
+
+    if (!creature_sounds)
+        return;
+    for (i = 0; i < (int) (sizeof(creatures) / sizeof(creatures[0])); ++i)
+        for (k = 0; k < 5 && creatures[i].types[k]; ++k) {
+            if (creatures[i].types[k] != type)
+                continue;
+            rng ^= rng << 13;
+            rng ^= rng >> 17;
+            rng ^= rng << 5;
+            if (what == CREATURE_ATTACKS) {
+                if (rng % 3 == 0)
+                    return;     /* not every time */
+                v = &creatures[i].attack[rng >> 8 & 1];
+            } else
+                v = what == CREATURE_DIES ? &creatures[i].death
+                    : &creatures[i].start;
+            play_sample_part(sound_data[v->sound], sound_sizes[v->sound],
+                             v->from, v->ms, v->percent);
+            return;
+        }
+#else
+    (void) type;
+    (void) what;
+#endif
+}
 
 
 /*

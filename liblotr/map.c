@@ -1689,6 +1689,9 @@ terrain_get(int x, int y)
     if (x >= MAP_WIDTH * 16 || y >= MAP_HEIGHT * 16)
         return 0;
     largetile = map_desc[x / 16][y / 16];
+    /* the maps have cells of no large tile (0xffff) where there is nothing */
+    if (largetile < 0 || largetile >= LARGETILENUM)
+        return 1;
     tile = largetiles[largetile][(x % 16) / 4][(y % 16) / 4];
 #else
     if (building_id == -1) {
