@@ -41,6 +41,9 @@ extern int hd_has_between(void);
 /* map-cell textures kept at most (0: the default); for tests */
 extern void hd_set_cell_cache(int n);
 
+/* moving water was on screen in the last frame */
+extern int hd_water_shown(void);
+
 /* forget every texture (the renderer lost them, or shutdown) */
 extern void hd_flush(void);
 

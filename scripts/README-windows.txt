@@ -355,8 +355,8 @@ there are no joins between tiles. A map is 64x64 squares (x and y 0 to
 63), each 4x4 tiles (128x128 game pixels; e.g. 512x512 pictures).
 <large> is the number of the square's "large tile" the picture was
 painted for: it is only used while the map still has that large tile
-there. Where a picture is see-through, the original tiles show (water
-keeps moving). Map art comes before hd\tiles. lotr.log notes how many
+there. Where a picture is see-through, the original tiles show, or
+moving water if the map's folder has water.txt and water.png. Map art comes before hd\tiles. lotr.log notes how many
 map files were found for each map.
 3D characters: hd\models\<character>.glb is a rigged 3D model (glTF
 binary, with Idle and Walking animations) of one character, e.g.
@@ -368,8 +368,8 @@ stands; now and then a figure left standing stretches, scratches its
 head or looks around, if its model has such animations (HD then draws in-between pictures while it is on screen, 80 a
 second, also when nobody walks). It comes before hd\shapes. If the model
 has attack animations, attacks are drawn live too, with the model's own
-dagger, sword or club instead of the original blocky weapon (other
-weapons still use the pictures). "HD 3D figures" in the settings (hd_models in
+weapon instead of the original blocky one (weapons it does not have
+still use the pictures). "HD 3D figures" in the settings (hd_models in
 settings.txt) switches the models off to compare. A model that cannot
 be read is noted in lotr.log and the pictures are used. Drawing the
 models takes about 1 ms per character per picture on one processor

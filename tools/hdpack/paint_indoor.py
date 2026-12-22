@@ -5,8 +5,8 @@
                     [--maps <dir>] [--cells cx0 cy0 cx1 cy1]
                     [--margin 4 2] [--tone 0.8] [--jobs 14]
 
-The indoor counterpart of paint_map.py, for Vol. I tile set 10 (the
-indoor maps 1, 3, 5, 7, 11). Reads dumpart's output (tiles/<set>/<id>.png,
+The indoor counterpart of paint_map.py, for Vol. I tile sets 10 (the
+indoor maps 1, 3, 5, 7, 11) and 314 (Moria, 9, and Dol Guldur, 13). Reads dumpart's output (tiles/<set>/<id>.png,
 maps/<map>.txt, <map>_cells.txt) and writes one 512x512 PNG per map cell:
     <hd>/maps/<map>/<cx>_<cy>_<large tile>.png
 
@@ -46,6 +46,15 @@ two cells agree where they meet), checking in this order (ice first):
   - In palette-cycling tiles (wall lamps, fire, water) the materials are
     painted as anywhere else and the rest is left transparent, so the
     engine shows the lamp, fire or water animated.
+
+Set 314 is drawn like set 10 in other colours (SET_314): its greys are
+told apart as set 10's and the materials painted in its own bluish ones.
+It has no house floors. What is carved into its stone floor in the floor's
+own greys (tombs, wells, pits' rims: CARVED) is found by comparing with
+the plain floor tile and keeps its pixels; the eyes in Dol Guldur's floor
+(EYES) are cut into the flagstones as lines. Its lake is left clear, with
+smooth shores, and gets the game's moving water (water.txt, water.png as
+paint_wilds.py writes them, darker).
 
 Plain rock cells (large tile 0) further than --margin from anything else
 are not painted: the view never reaches them.
@@ -131,6 +140,20 @@ HALL_RGB = (98, 96, 104)
 SNOW_RGB = (200, 198, 222)
 ICE_RGB = (150, 152, 184)
 ICE_CRACK = 150
+# Tile set 314: colour -> what it is in set 10, for telling materials apart
+SET_314 = {(72, 72, 88): (96, 96, 96), (52, 56, 68): (76, 76, 76),
+           (36, 36, 52): (60, 60, 60), (20, 20, 32): (40, 40, 40),
+           (8, 8, 12): (20, 20, 20), (28, 16, 8): (40, 28, 12),
+           (48, 32, 16): (60, 36, 20)}
+RGB_314 = {1: (88, 88, 106), 2: (58, 54, 56), 3: (92, 94, 114)}
+WATER_314 = {(0, 0, 112)}   # beds have it too, so by place:
+LAKES = {9: (7, 34, 12, 39)}    # map: cells x0 y0 x1 y1
+FLOOR_TILE = 1
+CARVED = frozenset((32, 33, 34, 35, 64, 129, 130, 131, 132, 260, 261, 262,
+                    263, 264, 265, 330, 331, 332, 333, 411, 418, 419, 420))
+CARVED_SHARE = 0.55     # of a 5x5 square, unlike the plain floor
+EYES = {508: 0, 509: 1}     # left and right half
+WATER_DARK = 0.62
 # ---------------------------------------------------------------------------
 
 F = 4
@@ -417,6 +440,21 @@ def ice(ax, ay):
 TEXTURE = [plank, stone, earth, flag, snow, ice]
 
 
+def eye(x, y):
+    """the eye cut into two floor tiles: how dark the cut is at game pixel
+    x, y from its middle"""
+    ax, ay = np.abs(x), np.abs(y)
+    lid = 8.5 * (1 - (ax / 24.0) ** 2)
+    inner = 5.5 * (1 - (ax / 15.0) ** 2)
+    r = np.hypot(x, y)
+    d = np.minimum(np.abs(ay - lid) / np.hypot(1, 17 * ax / 576.0),
+                   np.abs(ay - inner) / np.hypot(1, 11 * ax / 225.0))
+    d = np.where(ax > 24, 9, np.where((ax > 15) & (ay < lid - 2), 9, d))
+    d = np.minimum(d, np.abs(r - 3.4))
+    cut = np.clip(1.5 - d * 1.3, 0, 1)
+    return np.maximum(cut, np.clip(2.6 - r, 0, 1))
+
+
 def lerp(a, fx, fy):
     """a sampled between pixels (bilinear), at the grids fx (columns) and
     fy (rows)"""
@@ -439,7 +477,7 @@ def paint(cell):
                 [min(GW - 1, max(0, cx * 4 - 1 + i))]
             for i in range(6)] for j in range(6)]
     if all(ids[j][i] in cycling for j in range(1, 5) for i in range(1, 5)):
-        return 0
+        return None
     src = np.zeros((N, N, 3), np.uint8)
     anim = np.zeros((N, N), bool)
     in_ice = np.zeros((N, N), bool)
@@ -454,7 +492,19 @@ def paint(cell):
                 anim[j * T:(j + 1) * T, i * T:(i + 1) * T] = True
     s32 = src.astype(np.int64)
     col = (s32[:, :, 0] << 16) | (s32[:, :, 1] << 8) | s32[:, :, 2]
+    is_water = np.zeros((N, N), bool)
     is_floor = np.isin(col, C_FLOOR)
+    s314 = G['set'] == '314'
+    if s314:
+        is_floor[:] = False
+        x0, y0, x1, y1 = LAKES.get(G['map'], (0, 0, -1, -1))
+        if x0 <= cx <= x1 and y0 <= cy <= y1:
+            is_water = np.isin(col, codes(WATER_314))
+        was = col.copy()
+        for a, b in SET_314.items():
+            hit = was == code(a)
+            col[hit] = code(b)
+            s32[hit] = b
     is_rock = np.isin(col, C_ROCK)
     is_black = col == C_BLACK
     is_dark = np.isin(col, C_DARK)
@@ -462,7 +512,8 @@ def paint(cell):
 
     is_ice = np.isin(col, C_ICE)
     ice_zone = is_ice & in_ice
-    wall = dilate(~(is_floor | is_rock | is_black | ice_zone), WALL_NEAR)
+    wall = dilate(~(is_floor | is_rock | is_black | ice_zone | is_water |
+                    (is_brown & s314)), WALL_NEAR)
     # black counts here: furniture casts dithered black shadows on floors,
     # while the gaps between crates are hall-floor grey
     core = blur(is_floor | is_black, FLOOR_CORE) >= FLOOR_DENSE
@@ -483,6 +534,18 @@ def paint(cell):
     solid[:SOLID, :] = solid[N - SOLID:, :] = False
     solid[:, :SOLID] = solid[:, N - SOLID:] = False
     solid = dilate(solid, SOLID_NEAR)
+    if s314:
+        # the carvings, and nothing else, by what they were drawn over
+        unlike = np.zeros((N, N), bool)
+        cut = np.zeros((N, N), bool)
+        for j in range(6):
+            for i in range(6):
+                if ids[j][i] in CARVED:
+                    at = np.s_[j * T:(j + 1) * T, i * T:(i + 1) * T]
+                    unlike[at] = (tile(ids[j][i]) !=
+                                  tile(FLOOR_TILE)).any(axis=2)
+                    cut[at] = True
+        solid = cut & dilate(blur(unlike, 2) >= CARVED_SHARE, 1)
     # lone black specks touching floor
     speck = np.zeros((N, N), bool)
     blk = is_black[1:-1, 1:-1]
@@ -522,6 +585,21 @@ def paint(cell):
     m = np.select([p_solid, ice_floor, p_ice, cave, floor, hall, rock,
                    rock_edge],
                   [-1, ICE, SNOW, CAVE, FLOOR, HALL, ROCK, ROCK], -1)
+    if s314:
+        for j in range(6):
+            for i in range(6):
+                if ids[j][i] in EYES:
+                    m[(gs // T == j)[:, None] & (gs // T == i)[None, :]] = \
+                        HALL
+    lake = np.zeros(m.shape, bool)
+    if is_water.any():
+        # smooth shores: the shares between game pixels again; by the
+        # water nothing is kept but what is neither water, earth nor rock
+        ww = lerp(blur(is_water, 2), f, f)
+        kept = (m < 0) & ~is_water[up]
+        lake = (ww > 0.5) & ~kept
+        m = np.where(is_water[up] & ~lake, CAVE, m)
+        shore = ~lake & (ww > 0.22) & (m >= 0)
 
     out = np.zeros((OUT, OUT, 4), np.uint8)
     orig = src[up]
@@ -539,14 +617,35 @@ def paint(cell):
         sh = (plum[sel] / REF[k]) ** SHADE_POW[k]
         sh = np.where(sh < lo, lo, np.where(sh > hi, hi, sh))
         s, rgb = TEXTURE[k](ox[sel], oy[sel])
+        if s314:
+            rgb = RGB_314.get(k, rgb)
         s = s * (sh * tone)
         px = np.stack([np.minimum(255, (c * s).astype(np.int64))
                        for c in rgb] + [np.full(s.shape, 255)], axis=1)
         out[sel] = px.astype(np.uint8)
+    for j in range(6):
+        for i in range(6):
+            if s314 and ids[j][i] in EYES:
+                gx = f[None, :] - (i + 1 - EYES[ids[j][i]]) * T + 0.5
+                gy = f[:, None] - j * T - T // 2 + 0.5
+                on = (gs // T == i)[None, :] & (gs // T == j)[:, None]
+                k = np.where(on & (m == HALL), eye(gx, gy), 0)
+                out[:, :, :3] = (out[:, :, :3] * (1 - 0.72 * k[..., None])
+                                 ).astype(np.uint8)
+    mask = 0
+    if lake.any():
+        # wet earth along the shore, and the water itself clear
+        out[shore, :3] = (out[shore, :3] * 0.7).astype(np.uint8)
+        out[lake] = 0
+        for j in range(4):
+            for i in range(4):
+                if lake[j * T * F:(j + 1) * T * F,
+                        i * T * F:(i + 1) * T * F].any():
+                    mask |= 1 << (j * 4 + i)
     write_png(os.path.join(G['out'], '%d_%d_%d.png'
                            % (cx, cy, G['cells'][cy][cx])),
               OUT, OUT, [out[y].tobytes() for y in range(OUT)])
-    return 1
+    return cx, cy, mask
 
 
 def main():
@@ -554,7 +653,7 @@ def main():
         description="Paint an indoor map's floors (planks), halls "
                     "(flagstones), caves (earth) and rock (stones) as HD "
                     "map-cell art, hd/maps/<map>/<cx>_<cy>_<large>.png. "
-                    "Colour rules tuned for Vol. I tile set 10.")
+                    "Colour rules tuned for Vol. I tile sets 10 and 314.")
     ap.add_argument('--dump', required=True,
                     help="dumpart's output folder (tiles/, census.csv, maps/)")
     ap.add_argument('--maps', help='folder with <map>.txt and '
@@ -581,12 +680,13 @@ def main():
     maps = a.maps or os.path.join(a.dump, 'maps')
     head, grid = read_layout(os.path.join(maps, mapid + '.txt'))
     tset, GW, GH = head[1], int(head[2]), int(head[3])
-    if tset != '10':
+    if tset not in ('10', '314'):
         print('warning: map %s uses tile set %s; the colour rules are for '
-              'set 10' % (mapid, tset), file=sys.stderr)
+              'sets 10 and 314' % (mapid, tset), file=sys.stderr)
     _, cells = read_layout(os.path.join(maps, mapid + '_cells.txt'))
     out = os.path.join(a.hd, 'maps', mapid)
-    cfg = {'dump': a.dump, 'set': tset, 'grid': grid, 'gw': GW, 'gh': GH,
+    cfg = {'map': a.map, 'dump': a.dump, 'set': tset, 'grid': grid,
+           'gw': GW, 'gh': GH,
            'cells': cells, 'tone': a.tone, 'out': out,
            'cycling': read_cycling(os.path.join(a.dump, 'census.csv'),
                                    tset)}
@@ -606,7 +706,15 @@ def main():
     todo = [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)
             if int(cells[y][x]) != 0 or near(x, y)]
     with Pool(max(1, a.jobs), init, (cfg,)) as pool:
-        n = sum(pool.imap_unordered(paint, todo, 4))
+        done = [r for r in pool.imap_unordered(paint, todo, 4) if r]
+    n = len(done)
+    wet = sorted(r for r in done if r[2])
+    if wet:
+        from paint_wilds import water_picture
+        water_picture(os.path.join(out, 'water.png'), WATER_DARK)
+        with open(os.path.join(out, 'water.txt'), 'w') as f:
+            for r in wet:
+                f.write('%d %d %d\n' % r)
     print('painted %d of %d cells (%d skipped: plain rock out of view) '
           'into %s' % (n, len(todo), (x1 - x0 + 1) * (y1 - y0 + 1)
                        - len(todo), out))

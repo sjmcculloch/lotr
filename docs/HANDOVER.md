@@ -6,6 +6,18 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- Rivers, stones, Fellowship, Moria (2026-12-22, last), all checked in the
+  harness, not on Windows:
+  - `paint_wilds.py`: rivers with moving water, banks, boulders and ruins of
+    maps 0, 2, 4 (output `~/.cache/lotr-fighttest/forest/t1`). Bridges and
+    house walls keep the original's pixels.
+  - Gandalf, Gimli, Legolas, Boromir as 3D figures: Meshy 168 credits of a
+    200 cap, balance 364. Sources in `hd-source/3d/<name>/`, steps in
+    `hd-source/3d/fellow.sh`, `fellow_tex.py`, `fellow_bake.sh`,
+    `fellow_fit.py`; `bake_char2.py` got "staff", "arm_still" and "roll".
+  - `paint_indoor.py` does Moria and Dol Guldur (output
+    `~/.cache/lotr-fighttest/under`).
+  - Still the original's ground: maps 6 and 12 (tile set 290) and 10 (322).
 - Simple bar (2026-12-22, version A of Scott's mockups; `hud.c`, setting
   `menu_bar = simple`): nothing along the bottom, a round map (flat since; the
   fish-eye one distorted too much) with
@@ -51,8 +63,7 @@ stand and where the things that are not in the repo live.
   (bank 234) among the hobbits; installed as `hd/models/164.*`, sources
   and `strider_trial.mp4` in `hd-source/3d/strider/` (README.txt there).
   No engine change: the json points the model at the Human sprite
-  (walk 24-27, attack 28, stand 29; `fit_human.py`). Gandalf, Gimli,
-  Legolas, Boromir are not started: ask Scott before spending.
+  (walk 24-27, attack 28, stand 29; `fit_human.py`).
 - Nazgul (149; the Witch-king, 200, is a copy) is a live 3D figure
   (2026-12-22, Meshy 42 credits of a 100 cap): walks, stands, looks round,
   attacks with a sword. Sources, bake and README in `hd-source/3d/nazgul/`;

@@ -1364,7 +1364,7 @@ int
 lotr_hd_animating(void)
 {
     return main_window_renderer != NULL && hd_on && hd_ready(fb_w, fb_h)
-        && hd3d_drawn();
+        && (hd3d_drawn() || hd_water_shown());
 }
 
 

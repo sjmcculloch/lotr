@@ -478,8 +478,19 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   maps (2, 4 and 0): plank floors, furniture and walls back from the
   original (paint_map.py takes floorboards for dirt); run it from
   paint_map.py's cells, after clean_cells.py;
-  `paint_indoor.py` does the indoor maps of set 10 (1, 3, 5, 7, 11)
-  procedurally: planks, hall flagstones, cave earth, rock stones, and
+  `paint_wilds.py` (numpy) then repaints what paint_map.py left of the
+  original outdoors: rivers, pebble banks, boulders, ruins (maps 0, 2, 4;
+  map 0's boulder walls are props: `--props-walls 320-344,353`). Water:
+  cell art that is clear where `maps/<map>/water.txt` (`cx cy mask`, a bit
+  per tile) says so shows moving water (`hd_draw_water()`: `water.png`,
+  512x512, rgb the water, alpha the ripples; three drifting layers by
+  `hd3d_clock()`; while any shows, `lotr_hd_animating()` is true). No
+  water.txt: the original's tiles, as before. Order after painting a map:
+  paint_map, clean_cells, paint_rooms, paint_wilds, whole_map;
+  `paint_indoor.py` does the indoor maps of set 10 (1, 3, 5, 7, 11) and
+  set 314 (9 Moria, 13 Dol Guldur: same drawing in other colours, told
+  apart by translating them to set 10's; carvings kept, eyes redrawn,
+  Moria's lake as moving water) procedurally: planks, hall flagstones, cave earth, rock stones, and
   snow/ice for map 7's icy area (by tile id, 452-493); plain
   rock cells (large tile 0) only within `--margin` 4x2 cells of anything
   else (all five ~0.8 GB; write to a real disk, WSL's /tmp is a RAM
@@ -547,6 +558,10 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   own (`character_draw()` shows a walking frame, `drawlist_set_attack()` ->
   `DrawItem.attack`): hd3d plays Attack for it, to the end though the
   game's attack lasts 2 ticks. Dogs (3, 132) share the sprite, no model.
+  Gandalf 165, Gimli 166, Legolas 167, Boromir 168 (22 December): shapes
+  78, 30, 18, 24 + 0-3 walk, 4 attack, 5 stand; banks 228, 234, 240, 246
+  axe, 270 bow. A mesh node `weapon_-1` shows whenever no weapon does:
+  Gandalf's staff.
   Setting `hd_models` (on|off,
   settings row "HD 3D figures"); loaded lazily, freed by `hd_flush()`;
   a bad file is logged once and the pack is used. ~0.8 ms per figure

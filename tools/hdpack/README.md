@@ -9,7 +9,7 @@ the exe (or `$LOTR_HD`):
     hd/maps/<map>/<cx>_<cy>_<large>.png      the ground of a map, per cell
 
 These tools make such a pack. They are Python 3, standard library only (no
-PIL, no ffmpeg), except `paint_indoor.py`, which needs numpy
+PIL, no ffmpeg), except `paint_indoor.py` and `paint_wilds.py`, which need numpy
 (`apt install python3-numpy`).
 
 | file                    | what it does                                        |
@@ -21,10 +21,11 @@ PIL, no ffmpeg), except `paint_indoor.py`, which needs numpy
 | `make_test_tiles.py`    | labelled 4x test tiles for one tile set             |
 | `paint_map.py`          | paint a map's ground as seamless map-cell art (Shire rules) |
 | `paint_rooms.py`        | then the insides of the houses on it: plank floors, the original's walls and furniture |
+| `paint_wilds.py`        | then what is left of the original outdoors: rivers with their banks, boulders, ruins; writes the moving water's files (numpy) |
 | `whole_map.py`          | shrink a map's painted cells to `maps/<map>/whole.png` for the simple bar's round map (run it last) |
 | `swing_up.py`           | turn the sword arm of a model's `Attack_0` out, so a blade swung upwards shows beside the body (needs numpy) |
 | `walk_trees.py`         | which ground under the crowns of the HD trees can be walked (`props/<map>/walk.txt`) |
-| `paint_indoor.py`       | paint the indoor maps (set 10): planks, flagstones, cave earth, stones, snow and ice (numpy) |
+| `paint_indoor.py`       | paint the indoor maps (sets 10 and 314): planks, flagstones, cave earth, stones, snow and ice (numpy) |
 | `pixellab.py`           | minimal client for PixelLab's MCP server (module + CLI) |
 | `pngio.py`, `recipes.py`| PNG reader/writer, recipe loader                    |
 
@@ -183,7 +184,21 @@ Limitations:
 - It takes the floorboards inside houses for dirt and paints over the
   furniture: run `paint_rooms.py` over its cells.
 - Animated (palette-cycling) tiles are left transparent: the engine shows
-  the original tiles there, not painted art.
+  the original tiles there, not painted art. Rivers: `paint_wilds.py`.
+
+## Painting rivers, boulders and ruins
+
+    ./paint_wilds.py --dump <artdump> --hd <hd> --map 2 --out <new hd> \
+        --grass <png[:size]> --dirt <png> --leaves <png> \
+        [--tone 0.66] [--props-walls 320-344,353] [--cells cx0 cy0 cx1 cy1]
+
+goes over the cells in `<hd>/maps/<map>` (plain and `_clean`) and writes
+the changed ones to `<new hd>/maps/<map>`, with the textures paint_map.py
+was given. Water is left clear, and `water.txt` (a line `cx cy mask` per
+cell, one bit per tile, left to right, top to bottom) and `water.png` (512x512,
+seamless; colour the water, alpha its ripples) tell the engine to draw its
+moving water there. `--props-walls` names tiles whose boulders are props
+on that map. Afterwards run `whole_map.py`.
 
 ## Painting the indoor maps
 
@@ -204,6 +219,13 @@ coordinates:
   a cracked ice sheet on the walkable floor. Its two ladders are drawn in
   the same colours; the pixels where a ladder tile differs from the plain
   tile under it (455) stay.
+
+Tile set 314 (maps 9, Moria, and 13, Dol Guldur) is the same drawing in
+bluish greys: its colours are translated to set 10's to tell the materials
+apart, and painted in its own tones. Tombs, wells and pits carved in the
+floor's own greys keep their pixels (they differ from the plain floor
+tile), Dol Guldur's eyes are cut into the flagstones, and Moria's lake is
+moving water (`water.txt`, see above).
 
 Each is shaded by the original's blurred brightness (sampled between game
 pixels, so there are no 4x4 steps), so the shadows walls cast stay. Walls, doors, furniture, crates, plinths and lamps keep their
