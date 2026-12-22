@@ -20,6 +20,7 @@ only, after clean_cells.py and paint_rooms.py; textures are given as there.
 
 Every random choice comes from the place on the map, so cells join. Also
 writes water.txt (cx cy and a mask of the cell's 16 tiles) and water.png.
+paint_lands.py calls paint() for maps 6, 10 and 12, with its own lists.
 Tiles in --props-walls are left alone in _clean cells (there a prop stands).
 Reads <hd>/maps/<map>/, writes the cells that change to <hd2>/maps/<map>/.
 Needs numpy.
@@ -143,7 +144,8 @@ def tile(t):
     return G['tiles'][t]
 
 
-def window(cx, cy):
+def window(cx, cy, tile=None):
+    tile = tile or G.get('tile') or globals()['tile']
     g = G['grid']
     h, w = g.shape
     t = [[int(g[min(h - 1, max(0, cy * 4 - 1 + j)),
@@ -161,8 +163,9 @@ def natural(t):
                 for c in tile(k).reshape(-1, 3):
                     if max(c) - min(c) > 12 and c[2] <= max(c[0], c[1]):
                         G['colours'].add(tuple(int(v) for v in c))
+        own = np.unique((G.get('tile') or tile)(t).reshape(-1, 3), axis=0)
         G['bare'][t] = all(tuple(int(v) for v in c) in G['colours']
-                           for c in np.unique(tile(t).reshape(-1, 3), axis=0))
+                           for c in own)
     return G['bare'][t]
 
 
@@ -413,7 +416,8 @@ def paint(job):
         pool = water | black
         dim = up(blur(black & built, 2)) / \
             np.maximum(up(blur(pool & built, 2)), 1e-3)
-        kept = np.dstack([np.array(LUT)[src], np.full(src.shape[:2], 255)])
+        own = window(cx, cy, G['own'])[1] if 'own' in G else src
+        kept = np.dstack([np.array(LUT)[own], np.full(src.shape[:2], 255)])
         kept = here(kept)
         sea = here(pool)
         kept[sea, :3] = (6, 14, 26)

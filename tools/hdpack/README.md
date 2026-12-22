@@ -9,7 +9,7 @@ the exe (or `$LOTR_HD`):
     hd/maps/<map>/<cx>_<cy>_<large>.png      the ground of a map, per cell
 
 These tools make such a pack. They are Python 3, standard library only (no
-PIL, no ffmpeg), except `paint_indoor.py` and `paint_wilds.py`, which need numpy
+PIL, no ffmpeg), except `paint_indoor.py`, `paint_wilds.py` and `paint_lands.py`, which need numpy
 (`apt install python3-numpy`).
 
 | file                    | what it does                                        |
@@ -22,6 +22,7 @@ PIL, no ffmpeg), except `paint_indoor.py` and `paint_wilds.py`, which need numpy
 | `paint_map.py`          | paint a map's ground as seamless map-cell art (Shire rules) |
 | `paint_rooms.py`        | then the insides of the houses on it: plank floors, the original's walls and furniture |
 | `paint_wilds.py`        | then what is left of the original outdoors: rivers with their banks, boulders, ruins; writes the moving water's files (numpy) |
+| `paint_lands.py`        | the outdoor maps of the later regions in one go: Rivendell (6), Lothlórien (10), Dol Guldur (12) (numpy) |
 | `whole_map.py`          | shrink a map's painted cells to `maps/<map>/whole.png` for the simple bar's round map (run it last) |
 | `swing_up.py`           | turn the sword arm of a model's `Attack_0` out, so a blade swung upwards shows beside the body (needs numpy) |
 | `walk_trees.py`         | which ground under the crowns of the HD trees can be walked (`props/<map>/walk.txt`) |

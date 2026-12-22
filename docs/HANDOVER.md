@@ -6,6 +6,12 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- The last three maps' ground (2026-12-22, `paint_lands.py`): Rivendell (6),
+  Lothlorien (10), Dol Guldur (12), with moving water and overview pictures;
+  now every map has painted ground. Output
+  `~/.cache/lotr-fighttest/elf/out/maps` (1.2 GB), not installed yet; looked at in the
+  harness (`film/tour.c`, `tour.sh`). No props there: trees are flat crowns,
+  as on the other maps outside the Shire and the forests.
 - Simple bar: Tab / + opens the round map over the whole screen in the
   same look (was the blocky overview); the + is as large as the other two.
 - Choices at the foot of a parchment scroll are buttons now, each on its
@@ -22,7 +28,6 @@ stand and where the things that are not in the repo live.
     `fellow_fit.py`; `bake_char2.py` got "staff", "arm_still" and "roll".
   - `paint_indoor.py` does Moria and Dol Guldur (output
     `~/.cache/lotr-fighttest/under`).
-  - Still the original's ground: maps 6 and 12 (tile set 290) and 10 (322).
 - Simple bar (2026-12-22, version A of Scott's mockups; `hud.c`, setting
   `menu_bar = simple`): nothing along the bottom, a round map (flat since; the
   fish-eye one distorted too much) with

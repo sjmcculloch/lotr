@@ -492,6 +492,11 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `hd3d_clock()`; while any shows, `lotr_hd_animating()` is true). No
   water.txt: the original's tiles, as before. Order after painting a map:
   paint_map, clean_cells, paint_rooms, paint_wilds, whole_map;
+  `paint_lands.py` (numpy, a few minutes a map) does maps 6, 12 (set 290) and
+  10 (set 322) alone, water and all, with the rules of the three; then
+  whole_map. Set 322 is set 2's drawing in other colours (`LORIEN` turns them
+  back to tell what a pixel is); its lists say which tiles are mountains,
+  snow, roofs, marsh, hills, flowers, docks;
   `paint_indoor.py` does the indoor maps of set 10 (1, 3, 5, 7, 11) and
   set 314 (9 Moria, 13 Dol Guldur: same drawing in other colours, told
   apart by translating them to set 10's; carvings kept, eyes redrawn,
