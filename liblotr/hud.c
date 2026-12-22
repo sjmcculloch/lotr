@@ -344,16 +344,16 @@ lens_make(void)
             static const float brown[3] = { 120, 80, 44 };
             Lens *l = &lens[y * EYE + x];
             float dx = x + 0.5f - EYE / 2, dy = y + 0.5f - EYE / 2;
-            float far = sqrtf(dx * dx + dy * dy), d = far / r, m, step;
+            float away = sqrtf(dx * dx + dy * dy), d = away / r, m, step;
             float gx = (dx / r + 0.35f) / 0.45f, gy = (dy / r + 0.45f) / 0.28f;
 
             memset(l, 0, sizeof(*l));
-            l->alpha = inside(far, EYE / 2 - 1);
-            m = inside(far, EYE / 2 - 1 - 0.75f * unit);
+            l->alpha = inside(away, EYE / 2 - 1);
+            m = inside(away, EYE / 2 - 1 - 0.75f * unit);
             for (k = 0; k < 3; ++k)
                 l->rim[k] = dark[k] + (brown[k] - dark[k]) * m;
             /* a thin dark line between rim and map */
-            m = inside(far, r + 0.4f * unit);
+            m = inside(away, r + 0.4f * unit);
             for (k = 0; k < 3; ++k)
                 l->rim[k] += (dark[k] - l->rim[k]) * m;
             if (d >= 1) {
@@ -361,8 +361,8 @@ lens_make(void)
                 continue;
             }
             m = lens_way(d);
-            l->dx = far > 0 ? dx / far * m : 0;
-            l->dy = far > 0 ? dy / far * m : 0;
+            l->dx = away > 0 ? dx / away * m : 0;
+            l->dy = away > 0 ? dy / away * m : 0;
             /* map pixels a pixel of the picture spans here */
             step = (lens_way(d + 1 / r) - m) * 0.8f;
             for (l->level = 0; l->level < LEVELS - 1
@@ -382,7 +382,7 @@ eye_draw(int px, int py, Uint32 *out)
 
     for (i = 0; i < EYE * EYE; ++i) {
         const Lens *l = &lens[i];
-        float rgb[3], far;
+        float rgb[3], away;
 
         if (l->alpha <= 0) {
             out[i] = 0;
@@ -407,9 +407,9 @@ eye_draw(int px, int py, Uint32 *out)
             }
         }
         /* the party */
-        far = hypotf(i % EYE + 0.5f - EYE / 2, i / EYE + 0.5f - EYE / 2);
-        if (far < 16) {
-            float a = inside(far, 14), b = inside(far, 10);
+        away = hypotf(i % EYE + 0.5f - EYE / 2, i / EYE + 0.5f - EYE / 2);
+        if (away < 16) {
+            float a = inside(away, 14), b = inside(away, 10);
             for (k = 0; k < 3; ++k) {
                 rgb[k] += ((k == 0 ? 16 : k == 1 ? 8 : 4) - rgb[k]) * a;
                 rgb[k] += (gold[k] - rgb[k]) * b;
