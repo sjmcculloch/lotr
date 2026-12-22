@@ -151,7 +151,7 @@ keeps its full height.
            dimmed, a dead one grey.
   Icons    sword Attack, hand Get, TALK, Use, Skill, Magic, scroll
            Journal, map Map, disk Options: click one (point at it for
-           its word), or press its key (A G T U S M J Tab O) as before.
+           its word), or press its key (F G T U K M J Tab O).
            An icon is dark grey when there is nothing to do: nobody
            to attack, nothing to get, no items, skills or spells. In a
            fight: Attack Magic Skill Use, and the Exit picture ends
@@ -187,7 +187,7 @@ The faces stay; the rest is done by clicking on things:
   The others   Make leader, or Belongings
   Shelves, chests, doors, signs: click them, as before
 
-To send someone away press T, then Dismiss. All other keys (A G T U S M I)
+To send someone away press T, then Dismiss. All other keys (F G T U K M I)
 work too. In fights nothing changes.
 
 FIGHT SCREEN
@@ -294,6 +294,10 @@ at once. They are kept in settings.txt next to lotr.exe, as are F8,
 F10, F11 and the Options menu's M (music) key. The music volume set
 here overrides the "volume" line in cd\music\music.txt. Delete
 settings.txt to go back to defaults.
+
+W A S D walk; Attack is F and Skill is K. In menus and when you type a
+question the letters are letters as always. "W A S D: Shortcuts" in the
+settings gives A back to Attack and S to Skill, as in 1990.
 
 FLIPPING THE LOOK
 -----------------
@@ -415,10 +419,10 @@ SAVING
 
 CONTROLS
 --------
-  Arrow keys      move
+  W A S D         move (so do the arrow keys)
   Space           main menu
-  A  attack       C  choose        G  get
-  L  leader       M  magic         S  skill
+  F  attack       C  choose        G  get
+  L  leader       M  magic         K  skill
   T  talk         U  use           V  view
   O  options      H  help          Q  quit
   J  journal      Tab  map of the explored area

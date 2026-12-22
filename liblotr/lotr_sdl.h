@@ -128,7 +128,12 @@ extern void lotr_input_enable(void);
 
 
 
-/* return key states */
+/* W A S D are the arrow keys while this is on (the map, the menu bar, a
+   fight); the game turns it off where letters are letters. A key held
+   since it was on stays an arrow until it is let go */
+extern void lotr_letters_walk(int on);
+
+/* return key states (arrow keys, or W A S D) */
 extern int lotr_key_left();
 extern int lotr_key_right();
 extern int lotr_key_up();

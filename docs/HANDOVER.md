@@ -6,6 +6,13 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- W A S D walk (F Attack, K Skill), and the party no longer stands on one
+  spot (2026-12-22). Harnesses `film/wasd.c` / `wasd.sh` (all three bars,
+  menus, typing, fights) and `film/apart.c` / `apart.sh` (60 random stops a
+  place, parties of 3 to 9). Known: nine in a narrow passage can still
+  overlap a little. Not yet tried on Windows.
+- Next: Scott wants one character sheet with stats, silver and inventory;
+  mockup first.
 - The last three maps' ground (2026-12-22, `paint_lands.py`): Rivendell (6),
   Lothlorien (10), Dol Guldur (12), with moving water and overview pictures;
   now every map has painted ground. Output

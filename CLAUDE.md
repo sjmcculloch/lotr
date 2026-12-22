@@ -53,6 +53,14 @@ at a data folder.
   down/esc/shift/ctrl()`, plus `lotr_get_mouse()` / `lotr_mouse_held()`
   (clicks in 320x200 screen pixels: the renderer's logical size converts
   them; `SCREEN_FACT` is 1). The backend never calls into the GUI.
+- **WASD** (setting `wasd` = on|off, default on, row "W A S D"): the
+  backend turns w a s d into the arrows (`walk_key_down()`) while
+  `lotr_letters_walk(1)`, set by `gui_frame()` before each read: only in
+  DIALOG_NONE / MAIN_MENU and not while the fight screen has a list open
+  (`fight_ui_listing()`), so menus and typing get letters. Then F is Attack
+  and K Skill (`gui_wasd_key()`, keyboard only: code that makes keys, such
+  as the bars', still uses 'a' and 's'). A letter held since a dialog
+  closed does nothing until pressed again.
 - **Mouse:** `gui_frame()` turns clicks into keys via a click map:
   `draw_scroll()` registers its area and hotspots found in its text
   (`gui_hotspot_key()`: "L.", "1.*", "eXit", "Question", "(Y/N)",
@@ -144,6 +152,11 @@ at a data folder.
   steps are the original's (longer distance first). The original walked
   straight at the leader, stuck at walls, and put whoever was 64 / 32 away
   on the leader's spot; that is now only for when there is no way.
+  Nobody stands on anybody: on the way who is behind waits
+  (`game_follow_waits()`, 3 cells apart, 2 in a party over 5); when the
+  leader has stood 4 ticks who is too close steps aside to the nearest
+  ground with room (`game_follow_aside()`, up to 8 steps, through the
+  party); without room they stay. After a teleport too.
 - **Party bar** (`partybar.c`, setting `menu_bar` = original|party,
   default original, row "Menu bar"): with party, `main_menu_draw()`
   draws it instead (`party_bar_show()` in gui.c) and `map_display()`
@@ -622,7 +635,7 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `settings.txt` ("key = value", other lines kept): next to the exe on
   Windows, `~/.lotr` elsewhere. Keys: `display`, `fullscreen` (F11 too),
   `music` (on/off, also Options M), `music_volume` (overrides music.txt),
-  `effects_volume`, `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
+  `effects_volume`, `wasd` (on|off), `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
   `hover_names` (on|off), `cursor` (game|system), `menu_bar`
   (original|party|simple), `fight_screen` (original|new),
   `scrolls` (original|parchment), `creature_sounds` (on|off), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.

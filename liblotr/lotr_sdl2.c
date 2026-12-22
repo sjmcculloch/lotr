@@ -157,6 +157,19 @@ static int lotr_key_right_pressed;
 static int lotr_key_up_pressed;
 static int lotr_key_down_pressed;
 
+/* W A S D as arrow keys: is it on, which are held as such, and which of
+   those count as pressed (lotr_reset_keyboard() clears that, as it does the
+   arrow keys', until the key repeats) */
+static const struct {
+    int letter, arrow;
+} walk_keys[4] = {
+    { SDLK_a, SDLK_LEFT }, { SDLK_d, SDLK_RIGHT },
+    { SDLK_w, SDLK_UP }, { SDLK_s, SDLK_DOWN }
+};
+static int walk_letters;
+static int walk_held[4];
+static int walk_pressed[4];
+
 static int lotr_key_esc_pressed;
 static int lotr_key_shift_pressed;
 static int lotr_key_ctrl_pressed;
@@ -536,6 +549,47 @@ playing_sample(void)
 
 
 
+void
+lotr_letters_walk(int on)
+{
+    walk_letters = on;
+}
+
+
+/* a key went down: the arrow key it stands for, itself if none, 0 to
+   leave it out */
+static int
+walk_key_down(int keysym, int repeat, int mod)
+{
+    int i;
+
+    for (i = 0; i < 4 && walk_keys[i].letter != keysym; ++i);
+    if (i == 4)
+        return keysym;
+
+    if (!repeat)
+        walk_held[i] = walk_letters && !(mod & (KMOD_CTRL | KMOD_ALT));
+    if (walk_held[i]) {
+        walk_pressed[i] = 1;
+        /* a scroll opened on the way: it is not meant for that */
+        return walk_letters ? walk_keys[i].arrow : 0;
+    }
+    /* the last letter typed into a scroll, still down */
+    return repeat && walk_letters ? 0 : keysym;
+}
+
+
+static void
+walk_key_up(int keysym)
+{
+    int i;
+
+    for (i = 0; i < 4; ++i)
+        if (walk_keys[i].letter == keysym)
+            walk_held[i] = walk_pressed[i] = 0;
+}
+
+
 /*
   polls all pending events
 */
@@ -586,14 +640,17 @@ lotr_poll_events(void)
                 if (lotr_input_disabled)
                     break;
 
-                if (lotr_keybufferpos < KEYBOARDBUFFERESIZE) {
-                    int keysym = event.key.keysym.sym;
+                {
+                    int keysym = walk_key_down(event.key.keysym.sym,
+                                               event.key.repeat,
+                                               event.key.keysym.mod);
 
                     /* Map numeric keyboard to normal numbers */
                     if (keysym >= SDLK_KP_0 && keysym <= SDLK_KP_9)
                         keysym = keysym - SDLK_KP_0 + '0';
 
-                    lotr_keybuffer[lotr_keybufferpos++] = keysym;
+                    if (keysym && lotr_keybufferpos < KEYBOARDBUFFERESIZE)
+                        lotr_keybuffer[lotr_keybufferpos++] = keysym;
                 }
 
                 switch (event.key.keysym.sym) {
@@ -629,6 +686,7 @@ lotr_poll_events(void)
 
 
             case SDL_KEYUP:
+                walk_key_up(event.key.keysym.sym);
                 switch (event.key.keysym.sym) {
                     case SDLK_LEFT:
                         lotr_key_left_pressed = 0;
@@ -749,6 +807,7 @@ lotr_reset_keyboard(void)
     lotr_key_right_pressed = 0;
     lotr_key_up_pressed = 0;
     lotr_key_down_pressed = 0;
+    memset(walk_pressed, 0, sizeof(walk_pressed));
 
     lotr_key_esc_pressed = 0;
 
@@ -1831,25 +1890,25 @@ lotr_show_screen_between(Uint8 *newscreen, int t)
 int
 lotr_key_left()
 {
-    return lotr_key_left_pressed;
+    return lotr_key_left_pressed || walk_pressed[0];
 }
 
 int
 lotr_key_right()
 {
-    return lotr_key_right_pressed;
+    return lotr_key_right_pressed || walk_pressed[1];
 }
 
 int
 lotr_key_up()
 {
-    return lotr_key_up_pressed;
+    return lotr_key_up_pressed || walk_pressed[2];
 }
 
 int
 lotr_key_down()
 {
-    return lotr_key_down_pressed;
+    return lotr_key_down_pressed || walk_pressed[3];
 }
 
 int

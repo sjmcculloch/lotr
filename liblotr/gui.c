@@ -97,6 +97,10 @@ int gui_click_talk = 1;
    here_menu = on|off) */
 int gui_here_menu = 1;
 
+/* W A S D walk like the arrow keys, and Attack and Skill are on F and K
+   (setting wasd = on|off; off: A and S, as in the original) */
+int gui_wasd = 1;
+
 /* conversations that say "See paragraph number 54." show that paragraph of
    the printed book (setting book_paragraphs = on|off) */
 static int gui_book_paragraphs = 1;
@@ -203,6 +207,8 @@ gui_init(void)
             gui_book_paragraphs = strcmp(v, "off") != 0;
         if (lotr_setting_get("here_menu", v, sizeof(v)))
             gui_here_menu = strcmp(v, "off") != 0;
+        if (lotr_setting_get("wasd", v, sizeof(v)))
+            gui_wasd = strcmp(v, "off") != 0;
         if (lotr_setting_get("hover_names", v, sizeof(v)))
             gui_hover_names = strcmp(v, "off") != 0;
         if (lotr_setting_get("menu_bar", v, sizeof(v)))
@@ -1482,17 +1488,18 @@ gui_help_show()
 {
     const char *help_text[] = {
         "",
-        " Arrows - move character",
+        gui_wasd ? " W A S D, arrows - move" : " Arrows - move character",
         " Space  - game menu",
         " Escape - exit/options menu",
 #ifndef DEBUG
         " Shift  - 4x time compression",
 #endif
         "",
-        " A  Attack        O  Options",
+        gui_wasd ? " F  Attack        O  Options"
+            : " A  Attack        O  Options",
         " C  Choose char.  Q  Quit game",
         " G  Get/Buy       T  Talk",
-        " H  Help          S  Skill",
+        gui_wasd ? " H  Help          K  Skill" : " H  Help          S  Skill",
         " L  Set leader    U  Use",
         " M  Magic         V  View char. ",
 #ifdef DEBUG
@@ -2053,6 +2060,7 @@ enum {
     SETTING_HD,
     SETTING_HD_MODELS,
     SETTING_HD_PROPS,
+    SETTING_WASD,
     SETTING_CLICK_TALK,
     SETTING_HERE_MENU,
     SETTING_TALK_TOPICS,
@@ -2088,7 +2096,7 @@ dialog_settings_draw(void)
     static const char *labels[SETTINGS_NUM] = {
         "Music", "Music volume", "Effects volume", "Display", "Fullscreen",
         "Pixel shape", "Widescreen", "HD map", "HD 3D figures",
-        "HD props", "Click to talk", "Click leader",
+        "HD props", "W A S D", "Click to talk", "Click leader",
         "Talk topics", "Names on hover", "Mouse pointer", "Menu bar",
         "Fight screen", "Scrolls", "Creature sounds"
     };
@@ -2134,6 +2142,10 @@ dialog_settings_draw(void)
             case SETTING_WIDESCREEN:
                 snprintf(value, sizeof(value), "%s",
                          lotr_widescreen() ? "On" : "Off");
+                break;
+            case SETTING_WASD:
+                snprintf(value, sizeof(value), "%s",
+                         gui_wasd ? "Walk" : "Shortcuts");
                 break;
             case SETTING_CLICK_TALK:
                 snprintf(value, sizeof(value), "%s",
@@ -2279,6 +2291,10 @@ dialog_settings_key(int key)
                 break;
             case SETTING_HD_PROPS:
                 lotr_set_hd_props(!lotr_hd_props());
+                break;
+            case SETTING_WASD:
+                gui_wasd = !gui_wasd;
+                lotr_setting_set("wasd", gui_wasd ? "on" : "off");
                 break;
             case SETTING_CLICK_TALK:
                 gui_click_talk = !gui_click_talk;
@@ -6358,6 +6374,33 @@ gui_quickload(void)
 
 
 
+/* do the arrow keys walk, or would with the menu closed? */
+static int
+gui_keys_walk(void)
+{
+    return dialog_mode == DIALOG_NONE || dialog_mode == MAIN_MENU;
+}
+
+
+/* the shortcuts W A S D pushed aside. Clicks on the menu's pictures give
+   the old letters and do not come here */
+static int
+gui_wasd_key(int key)
+{
+    switch (key) {
+        case 'f':
+            return 'a';
+        case 'k':
+            return 's';
+        case 'a':
+        case 's':
+            return 0;           /* (typed before a scroll closed) */
+        default:
+            return key;
+    }
+}
+
+
 int
 gui_frame(void)
 {
@@ -6399,7 +6442,10 @@ gui_frame(void)
         lotr_setting_set("leader_hint", v);
     }
 
+    lotr_letters_walk(gui_wasd && gui_keys_walk() && !fight_ui_listing());
     key = lotr_get_key();
+    if (gui_wasd && gui_keys_walk())
+        key = gui_wasd_key(key);
     if (key == 0)
         key = gui_mouse_key();
     if (gui_party_bar_owns(key))

@@ -1560,6 +1560,13 @@ fight_ui_key(int key)
 }
 
 
+int
+fight_ui_listing(void)
+{
+    return fight_ui_shown() && (list_open || aim_spell >= 0);
+}
+
+
 void
 fight_ui_back(void)
 {

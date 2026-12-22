@@ -56,6 +56,9 @@ extern int fight_ui_key(int key);
 /* gui.c: a right click: closes the scroll or gives up aiming a spell */
 extern void fight_ui_back(void);
 
+/* is a list open, or a spell being aimed? letters choose there */
+extern int fight_ui_listing(void);
+
 /* would a click under the pointer do something? */
 extern int fight_ui_hand(void);
 
