@@ -608,6 +608,13 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   track i+2, combat 6, victory 9, playlist 2-5. `sound_play()`: 0-10 cue,
   11+ effect. Position is tracked with our own clock because SDL_mixer's
   position ignores seeks.
+- **Sound output:** the mixer runs at 44.1 kHz, 16 bit, stereo
+  (`lotr_system_init()`). The effect files (`*.adl`) are unsigned 8 bit,
+  22 kHz, mono; MOAN, QMISS and CRY still have a Creative .voc header.
+  `play_sample()` skips it and converts (`sample_convert()`). Upstream
+  played them as signed, which turns silence into full-scale noise.
+  .av sound is still read as signed with CD data (unchecked: Scott's
+  edition has .mpg films).
 - `scripts/extract-data-track.ps1` / `extract-music.ps1` ship in `tools/`
   and were tested with pwsh against synthetic BIN/CUE images.
 

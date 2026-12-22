@@ -275,3 +275,11 @@ None of this has been asked for yet:
 6. Moving the art tools into `tools/hdpack`.
 7. More of Scott's UI list, if he sends it (the requests so far were
    items 1-6: Make leader, bookshelf, door, chest, lever, sign).
+
+## Making a video
+
+Outside the repo, `~/.cache/lotr-fighttest/film/`: `film.c` with `scenes.h`
+plays scripted scenes with F7 flips and pipes frames to ffmpeg
+(`mk.sh film`, then `draft.sh 1920 1080 <scenes>`); `cut.py` joins them with
+the CD music and the effects. `cut.py` expects 8 bit effect dumps from
+before the mixer became 16 bit: adapt it if scenes are recorded again.

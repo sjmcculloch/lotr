@@ -144,6 +144,7 @@ static void cursor_game_free(void);
 
 #ifdef HAVE_LIBSDL_MIXER
 Mix_Chunk *sound_samples[MIX_CHANNELS];
+static const void *sound_sources[MIX_CHANNELS]; /* what was asked for */
 #endif
 
 
@@ -169,7 +170,7 @@ static int lotr_key_ctrl_pressed;
 void
 hook_channel_finished(int channel)
 {
-    if (channel < 0 || channel > MIX_CHANNELS || !sound_samples[channel]) {
+    if (channel < 0 || channel >= MIX_CHANNELS || !sound_samples[channel]) {
         fprintf(stderr,
                 "Non-existend or non-playing sound channel finished?\n");
         return;
@@ -177,6 +178,7 @@ hook_channel_finished(int channel)
 
     Mix_FreeChunk(sound_samples[channel]);
     sound_samples[channel] = 0;
+    sound_sources[channel] = NULL;
 }
 #endif
 
@@ -282,18 +284,18 @@ lotr_system_init(void)
 
     lotr_reset_keyboard();
 
-    desired.freq = 22050;
-#ifdef CD_VERSION
-    desired.format = AUDIO_S8;
-#else
-    desired.format = AUDIO_U8;
-#endif
-    desired.samples = 4096;
+    /* The game's sounds are 8 bit, 22 kHz, mono; sample_convert() turns them
+       into this. The ripped CD music is played as it is. The mixer converts
+       further if the sound card wants something else. */
+    desired.freq = 44100;
+    desired.format = AUDIO_S16SYS;
+    desired.channels = 2;
+    desired.samples = 2048;     /* 46 ms: hits are heard when they are seen */
     desired.userdata = NULL;
-    desired.channels = 1;
 
 #ifdef HAVE_LIBSDL_MIXER
-    if (Mix_OpenAudio(desired.freq, desired.format, 1, desired.samples) < 0) {
+    if (Mix_OpenAudio(desired.freq, desired.format, desired.channels,
+                      desired.samples) < 0) {
         fprintf(stderr, "lotr: could not initialize mixer: %s\n",
                 SDL_GetError());
         fprintf(stderr, "lotr: sfx and music disabled\n");
@@ -350,23 +352,49 @@ lotr_system_close(void)
 
 
 /*
-  play sound sample
+  8 bit, 22 kHz, mono samples `from' to `to' of data (size of them in all)
+  to the mixer's 16 bit, 44 kHz, stereo: SAMPLE_GROWTH bytes for each
 */
 void
-play_sample(Uint8 *data, int size)
+sample_convert(Uint8 *out, const Uint8 *data, int size, int from, int to,
+               int is_signed)
 {
+    Sint16 *dst = (Sint16 *) (void *)out + 4 * from;
+    int i, k, v[4], between;
+
+    for (i = from; i < to; ++i) {
+        for (k = 0; k < 4; ++k) {
+            int j = i - 1 + k;
+            j = j < 0 ? 0 : j >= size ? size - 1 : j;
+            v[k] = is_signed ? (Sint8) data[j] : data[j] - 128;
+        }
+        /* the sample, then a cubic's value half way to the next */
+        between = (9 * (v[1] + v[2]) - v[0] - v[3]) * 16;
+        between = between < -32768 ? -32768 : between > 32767 ? 32767
+            : between;
+        *dst++ = (Sint16) (v[1] * 256);
+        *dst++ = (Sint16) (v[1] * 256);
+        *dst++ = (Sint16) between;
+        *dst++ = (Sint16) between;
+    }
+}
+
+
 #ifdef HAVE_LIBSDL_MIXER
+/* pcm is in the mixer's format; owned: freed when it has been played */
+static void
+play_pcm(Uint8 *pcm, int size, const void *source, int owned)
+{
     Mix_Chunk *sample;
     int channel;
 
-    /* Do not play non-existent or too short samples */
-    if (data == NULL || size <= 0)
-        return;
-
-    if ((sample = Mix_QuickLoad_RAW(data, (Uint32) size)) == NULL) {
+    if ((sample = Mix_QuickLoad_RAW(pcm, (Uint32) size)) == NULL) {
         fprintf(stderr, "Can not load sound sample: %s\n", Mix_GetError());
+        if (owned)
+            SDL_free(pcm);
         return;
     }
+    sample->allocated = owned;
 
     if ((channel = Mix_PlayChannel(-1, sample, 0)) < 0) {
         fprintf(stderr, "Can not play sound sample: %s\n", Mix_GetError());
@@ -380,6 +408,59 @@ play_sample(Uint8 *data, int size)
     }
 
     sound_samples[channel] = sample;
+    sound_sources[channel] = source;
+}
+#endif
+
+
+/*
+  play sound sample: 8 bit unsigned, 22 kHz, or a Creative voice file of that
+*/
+void
+play_sample(Uint8 *data, int size)
+{
+#ifdef HAVE_LIBSDL_MIXER
+    const Uint8 *source = data;
+    Uint8 *pcm;
+
+    /* Do not play non-existent or too short samples */
+    if (data == NULL || size <= 0)
+        return;
+
+    /* some files still have their .voc header: find the sound in them */
+    if (size > 26 && !memcmp(data, "Creative Voice File\x1a", 20)) {
+        int pos = data[20] | data[21] << 8;
+
+        while (pos + 6 < size && data[pos] != 0) {
+            int len = data[pos + 1] | data[pos + 2] << 8
+                | data[pos + 3] << 16;
+            if (data[pos] == 1 && len > 2) {
+                size = SDL_min(len - 2, size - pos - 6);
+                data += pos + 6;
+                break;
+            }
+            pos += 4 + len;
+        }
+    }
+
+    if ((pcm = SDL_malloc((size_t) size * SAMPLE_GROWTH)) == NULL)
+        return;
+    sample_convert(pcm, data, size, 0, size, 0);
+    play_pcm(pcm, size * SAMPLE_GROWTH, source, 1);
+#endif
+}
+
+
+/*
+  play sound already in the mixer's format, which the caller keeps, may still
+  be adding to, and stops with stop_sample() before freeing it
+*/
+void
+play_sample_converted(Uint8 *pcm, int size)
+{
+#ifdef HAVE_LIBSDL_MIXER
+    if (pcm != NULL && size > 0)
+        play_pcm(pcm, size, pcm, 0);
 #endif
 }
 
@@ -393,7 +474,7 @@ stop_sample(Uint8 *data)
 #ifdef HAVE_LIBSDL_MIXER
     int i;
     for (i = 0; i < MIX_CHANNELS; ++i)
-        if (sound_samples[i] && sound_samples[i]->abuf == data)
+        if (sound_samples[i] && sound_sources[i] == data)
             Mix_HaltChannel(i);
 #endif
 }

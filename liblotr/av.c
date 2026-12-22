@@ -67,11 +67,20 @@ char *av_names[] = { "sacf",
     "saqf"
 };
 
+/* .av films: read as signed with the CD data, as this engine always has
+   (no CD edition with .av files was at hand to check) */
+#ifdef CD_VERSION
+#define AV_SIGNED 1
+#else
+#define AV_SIGNED 0
+#endif
+
 /*
   play one audio sample
  */
 static int
-read_av_audio_sample(Uint8 *audiobuf, int *audiobufpos, FILE *avfile)
+read_av_audio_sample(Uint8 *audiobuf, Uint8 *pcm, int *audiobufpos,
+                     FILE *avfile)
 {
     Uint8 sample[AV_SAMPLE_LEN];
     Uint8 *buf;
@@ -92,10 +101,18 @@ read_av_audio_sample(Uint8 *audiobuf, int *audiobufpos, FILE *avfile)
     *(buf++) = sample[0];
     *(buf++) = sample[0];
     for (i = 1; i < AV_SAMPLE_LEN; ++i) {
+#ifdef CD_VERSION
+        *(buf++) = (Uint8) (((Sint8) sample[i - 1] + (Sint8) sample[i]) / 2);
+#else
         *(buf++) = (sample[i - 1] + sample[i]) / 2;
+#endif
         *(buf++) = sample[i];
     }
-    buf = audiobuf + *audiobufpos;
+
+    /* it is being played already: only the new part is written */
+    sample_convert(pcm, audiobuf, *audiobufpos + 2 * AV_SAMPLE_LEN,
+                   *audiobufpos, *audiobufpos + 2 * AV_SAMPLE_LEN,
+                   AV_SIGNED);
 
     *audiobufpos += 2 * AV_SAMPLE_LEN;
     return 1;
@@ -114,7 +131,7 @@ av_play(char *name)
     Palette palette;
     Uint8 *src, *dst;
 
-    Uint8 *audiobuf;
+    Uint8 *audiobuf, *pcm;
     int audiobufpos = 0;
 
     Pixmap *pixmap;
@@ -170,9 +187,11 @@ av_play(char *name)
 
     audiobuf = lotr_malloc(MAX_SAMPLE_GROWTH);
     bzero(audiobuf, MAX_SAMPLE_GROWTH);
+    pcm = lotr_malloc(MAX_SAMPLE_GROWTH * SAMPLE_GROWTH);
+    bzero(pcm, MAX_SAMPLE_GROWTH * SAMPLE_GROWTH);
 
     for (i = 0; i < 14; ++i) {
-        if (!read_av_audio_sample(audiobuf, &audiobufpos, avfile)) {
+        if (!read_av_audio_sample(audiobuf, pcm, &audiobufpos, avfile)) {
             fprintf(stderr,
                     "lotr: corrupted av file %s.av: can't read audio data\n",
                     name);
@@ -180,7 +199,7 @@ av_play(char *name)
         }
     }
 
-    play_sample(audiobuf, MAX_SAMPLE_GROWTH);
+    play_sample_converted(pcm, MAX_SAMPLE_GROWTH * SAMPLE_GROWTH);
 
     if (fread(index, 2 * AV_WIDTH * AV_HEIGHT, 1, avfile) != 1) {
         fprintf(stderr,
@@ -263,7 +282,7 @@ av_play(char *name)
         lotr_timer(66);
         lotr_poll_events();
 
-        if (!read_av_audio_sample(audiobuf, &audiobufpos, avfile))
+        if (!read_av_audio_sample(audiobuf, pcm, &audiobufpos, avfile))
             break;
 
         if (fread(index, 2 * AV_WIDTH * AV_HEIGHT, 1, avfile) != 1)
@@ -282,8 +301,9 @@ av_play(char *name)
         lotr_poll_events();
     }
 
-    stop_sample(audiobuf);
+    stop_sample(pcm);
 
+    free(pcm);
     free(audiobuf);
 
     pixmap_free(pixmap);

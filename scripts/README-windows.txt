@@ -442,6 +442,8 @@ Changes in this build:
     saves are written safely (a crash mid-save cannot damage a slot)
   - F10 display filters: sharp, smooth (hq4x by Maxim Stepin and
     Cameron Zemek, LGPL) and CRT, remembered in settings.txt
+  - sound effects play cleanly (they came out as harsh noise) and in time
+    with the blow; music plays in full CD quality
   - settings screen (Options > C): music, music and effects volume,
     display filter, fullscreen; all remembered in settings.txt
   - journal (J) of paragraphs, conversations and story messages, kept

@@ -65,6 +65,13 @@ extern void lotr_system_close(void);
 /* play sound sample */
 extern void play_sample(Uint8 *data, int size);
 
+/* 8 bit, 22 kHz, mono sound to the mixer's format, SAMPLE_GROWTH times as
+   many bytes; and playing sound that is in it already */
+#define SAMPLE_GROWTH 8
+extern void sample_convert(Uint8 *out, const Uint8 *data, int size, int from,
+                           int to, int is_signed);
+extern void play_sample_converted(Uint8 *pcm, int size);
+
 /* stop sample */
 extern void stop_sample(Uint8 *data);
 
