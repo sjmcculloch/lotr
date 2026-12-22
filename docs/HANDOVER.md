@@ -49,7 +49,7 @@ stand and where the things that are not in the repo live.
   of a 100 cap, 192 left): 13 characters from two models
   (`hd-source/3d/town/bree/`): Barliman, Bill Ferny, Willa Bloom, Oldenad,
   Goldberry, Athelwyn, Hawkeye, Bridofin, Ranger, Sorcerer, the plain Humans.
-  NOT installed yet. Not seen in place: Ranger 133, Sorcerer 156 (scripts
+  Installed in Scott's `hd/models`. Not seen in place: Ranger 133, Sorcerer 156 (scripts
   place them). Elladan and Elrohir share sprite 4 but keep it.
 - Hobbit townsfolk as 3D figures (2026-12-22, Meshy 88 credits of a 100
   cap, 276 left): 34 characters from two models in eleven colour schemes
