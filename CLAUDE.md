@@ -605,6 +605,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   own (`character_draw()` shows a walking frame, `drawlist_set_attack()` ->
   `DrawItem.attack`): hd3d plays Attack for it, to the end though the
   game's attack lasts 2 ticks. Dogs (3, 132) share the sprite, no model.
+  Hobbit townsfolk (34 ids: 129, 136-138, 169-176, 180, 181, 203-206...):
+  two models, recoloured per id; shapes 0-5, 90-95 women, 96-101 the young,
+  102-107 the old.
   Gandalf 165, Gimli 166, Legolas 167, Boromir 168 (22 December): shapes
   78, 30, 18, 24 + 0-3 walk, 4 attack, 5 stand; banks 228, 234, 240, 246
   axe, 270 bow. A mesh node `weapon_-1` shows whenever no weapon does:

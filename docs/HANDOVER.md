@@ -45,6 +45,11 @@ stand and where the things that are not in the repo live.
   Party pixel identical to before. Not tested: on Windows, by hand. Known:
   Dismiss has no click (T key). After painting a map again, also run
   `whole_map.py`.
+- Hobbit townsfolk as 3D figures (2026-12-22, Meshy 88 credits of a 100
+  cap, 276 left): 34 characters from two models in eleven colour schemes
+  (`hd-source/3d/town/`, README there). Seen in captures standing at their
+  places on maps 0, 1, 4, 5 and walking; attacks baked but not looked at.
+  Still sprites: Men of Bree, elves, dwarves other than Gimli, the rest.
 - Doors (2026-12-22): a door-shaped pointer over doors and exits, and a
   click anywhere on the door's picture walks in; the map's title names the
   house (Bag End), not the region. Checked by script on real data: every
@@ -287,8 +292,8 @@ Blender 4.5.3 runs headless from `~/tools/blender-4.5.3-linux-x64/blender`.
 ## Services
 
 - Meshy: key in `~/.config/lotr/meshy_key`, read only by the client
-  script, never printed or committed. Balance 532 credits (after the
-  wolves). Every spend
+  script, never printed or committed. Balance 276 credits (after the
+  hobbit townsfolk). Every spend
   needs Scott's OK with a stated cap; check the balance before and after.
   Rough costs: a character about 42 credits, a prop model about 34, an
   animation clip 3.
