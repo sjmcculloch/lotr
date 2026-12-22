@@ -6,8 +6,9 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
-- Ruins, stone circles, Buckland gate, spider (2026-12-22, no credits; NOT
-  installed yet, waiting for Scott): made in code. `hd-source/3d/ruins/`
+- Ruins, stone circles, Buckland gate, spider (2026-12-22, no credits; installed
+  2026-12-23, the files replaced are in `~/.cache/lotr-fighttest/backup-before-ruins`):
+  made in code. `hd-source/3d/ruins/`
   (`models.py` walls, boulders, stones, gate; `jobs.py`; rendered with the
   props' `render_props.py`; `assemble.py MAP` adds them to the installed
   props.txt of maps 0, 2, 4 and writes the `_clean` cells; workspace
