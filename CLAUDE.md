@@ -128,6 +128,12 @@ at a data folder.
   that member chosen. Hand pointer over the leader when it would open.
   Harness-checked on real data (outside the repo): Bilbo's chest
   (Picklock, then Get), Bag End key and door.
+- **Following:** `game_follow_leader()` walks the party along the shortest
+  way to the leader (`game_follow_search()`: steps outward from the leader,
+  at most 40, stops once every standing member is reached). In the open the
+  steps are the original's (longer distance first). The original walked
+  straight at the leader, stuck at walls, and put whoever was 64 / 32 away
+  on the leader's spot; that is now only for when there is no way.
 - **Party bar** (`partybar.c`, setting `menu_bar` = original|party,
   default original, row "Menu bar"): with party, `main_menu_draw()`
   draws it instead (`party_bar_show()` in gui.c) and `map_display()`
@@ -174,10 +180,10 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   strip when they overlap it and fit. Hover over a face: name,
   life/most, state under the row (`party_bar_hover()`, same label as
   hover names). Off is pixel identical (harness: all 14 screens) but
-  for `game_set_leader()`: when both stand, the new and old leader swap
-  places (upstream put the new one on the old one's spot, where the old
-  one stayed, stacked: it is already "at the leader"); mid-step it does
-  as before. The original Leader menu gets this too.
+  for `game_set_leader()`: the new and old leader swap places, with the
+  steps they are taking (upstream put the new one on the old one's spot,
+  where the old one stayed, stacked: it is already "at the leader").
+  The original Leader menu gets this too.
 - **Combat rules** (`combat_roll()` and the ratings in combat.c, item
   tables in object.c) are LORD.EXE's own, read from its attack routine:
   chance to hit in percent = 3 * (str/4 + dex/2 + weapon + 4 if skilled)

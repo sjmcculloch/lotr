@@ -1665,6 +1665,136 @@ game_leader_movement(void)
 
 
 /*
+  the ways to the leader: steps from each cell round them, over ground the
+  party can walk on (people in the way who are not in the party count as
+  walls). Searched outward from the leader only until everyone in the party
+  who stands is reached, so in the open it is a handful of cells
+*/
+
+#define FOLLOW_STEPS 40         /* further than this is no way */
+#define FOLLOW_SIDE  (2 * FOLLOW_STEPS + 1)
+#define FOLLOW_FAR   0x7fff
+#define FOLLOW_ROUND 6          /* steps; with nothing between, someone who
+                                   need not come nearer is within this */
+
+static short follow_steps[FOLLOW_SIDE * FOLLOW_SIDE];
+static int follow_x0, follow_y0;
+
+static int
+game_follow_steps(int x, int y)
+{
+    x -= follow_x0;
+    y -= follow_y0;
+    if (x < 0 || y < 0 || x >= FOLLOW_SIDE || y >= FOLLOW_SIDE)
+        return FOLLOW_FAR;
+    return follow_steps[y * FOLLOW_SIDE + x];
+}
+
+
+static void
+game_follow_search(void)
+{
+    static short queue[FOLLOW_SIDE * FOLLOW_SIDE];
+    static const int dx[4] = { -1, 1, 0, 0 };
+    static const int dy[4] = { 0, 0, -1, 1 };
+    int head = 0, tail = 0, i, c, n, x, y, lx, ly, left = 0;
+
+    for (i = 0; i < FOLLOW_SIDE * FOLLOW_SIDE; ++i)
+        follow_steps[i] = FOLLOW_FAR;
+    game_leader_stand(&lx, &ly);
+    follow_x0 = lx / 4 - FOLLOW_STEPS;
+    follow_y0 = ly / 4 - FOLLOW_STEPS;
+    for (i = 0; i < game_party_size; ++i)
+        if (game_party[i] != leader
+            && game_party[i]->action == CHARACTER_STAY)
+            ++left;
+
+    c = FOLLOW_STEPS * FOLLOW_SIDE + FOLLOW_STEPS;
+    follow_steps[c] = 0;
+    queue[tail++] = (short) c;
+    while (head < tail) {
+        c = queue[head++];
+        x = c % FOLLOW_SIDE;
+        y = c / FOLLOW_SIDE;
+        for (i = 0; i < game_party_size; ++i)
+            if (game_party[i] != leader
+                && game_party[i]->action == CHARACTER_STAY
+                && game_party[i]->x / 4 == follow_x0 + x
+                && game_party[i]->y / 4 == follow_y0 + y)
+                --left;
+        if (left <= 0)
+            break;
+        if (follow_steps[c] >= FOLLOW_STEPS)
+            continue;
+        for (i = 0; i < 4; ++i) {
+            int mx = follow_x0 + x + dx[i], my = follow_y0 + y + dy[i];
+
+            if (x + dx[i] < 0 || y + dy[i] < 0 || x + dx[i] >= FOLLOW_SIDE
+                || y + dy[i] >= FOLLOW_SIDE || mx < 0 || my < 0
+                || mx > WALK_LAST_X || my > WALK_LAST_Y)
+                continue;
+            n = c + dy[i] * FOLLOW_SIDE + dx[i];
+            if (follow_steps[n] != FOLLOW_FAR
+                || !map_can_move_to(leader, mx, my))
+                continue;
+            follow_steps[n] = follow_steps[c] + 1;
+            queue[tail++] = (short) n;
+        }
+    }
+}
+
+
+/* a step of someone standing along the way to the leader, the longer
+   distance first; 0 if there is no way */
+static int
+game_follow_step(Character *c)
+{
+    int x = c->x / 4, y = c->y / 4, steps = game_follow_steps(x, y);
+    int dx = leader->x - c->x, dy = leader->y - c->y, k, way = 0;
+    int across = dx > 0 ? CHARACTER_RIGHT : CHARACTER_LEFT;
+    int along = dy < 0 ? CHARACTER_UP : CHARACTER_DOWN;
+    int order[4];
+
+    order[0] = abs(dx) > abs(dy) ? across : along;
+    order[1] = abs(dx) > abs(dy) ? along : across;
+    order[2] = order[1] == CHARACTER_UP ? CHARACTER_DOWN
+        : order[1] == CHARACTER_DOWN ? CHARACTER_UP
+        : order[1] == CHARACTER_LEFT ? CHARACTER_RIGHT : CHARACTER_LEFT;
+    order[3] = order[0] == CHARACTER_UP ? CHARACTER_DOWN
+        : order[0] == CHARACTER_DOWN ? CHARACTER_UP
+        : order[0] == CHARACTER_LEFT ? CHARACTER_RIGHT : CHARACTER_LEFT;
+
+    for (k = 0; k < 4; ++k) {
+        int nx = x + (order[k] == CHARACTER_RIGHT)
+            - (order[k] == CHARACTER_LEFT);
+        int ny = y + (order[k] == CHARACTER_DOWN)
+            - (order[k] == CHARACTER_UP);
+
+        if (game_follow_steps(nx, ny) >= steps)
+            continue;
+        way = 1;
+        if (map_can_move_to(c, nx, ny)) {
+            switch (order[k]) {
+                case CHARACTER_LEFT:
+                    character_move_left(c);
+                    break;
+                case CHARACTER_RIGHT:
+                    character_move_right(c);
+                    break;
+                case CHARACTER_UP:
+                    character_move_up(c);
+                    break;
+                default:
+                    character_move_down(c);
+            }
+            break;
+        }
+    }
+    return way || steps != FOLLOW_FAR;
+}
+
+
+/*
   all party charcaters follow the leader
 */
 
@@ -1673,8 +1803,8 @@ void
 game_follow_leader(void)
 {
 
-    int i, j, try;
-    int next_x, next_y;
+    int i, j;
+    int next_x, next_y, searched = 0;
 
     if (!game_follow)
         return;
@@ -1686,51 +1816,32 @@ game_follow_leader(void)
         if (game_party[i] == leader)
             continue;
 
-        if (abs(game_party[i]->x - leader->x) > 4 * 16 ||
-            abs(game_party[i]->y - leader->y) > 4 * 8) {
-            game_party[i]->x = leader->x;
-            game_party[i]->y = leader->y;
-            game_party[i]->direction = leader->direction;
-            map_character_update(game_party[i]);
-        }
-
-
         character_frame(game_party[i]);
 
-        if (game_party[i]->action == CHARACTER_STAY &&
-            (abs(game_party[i]->x - leader->x) > 8 ||
-             abs(game_party[i]->y - leader->y) > 8)) {
-            for (try = 0; try < 2; ++try) {
-                if (game_party[i]->action != CHARACTER_STAY)
-                    continue;
-                if (try ^
-                    (abs(game_party[i]->x - leader->x) >
-                     abs(game_party[i]->y - leader->y))) {
-                    if (game_party[i]->x < leader->x) {
-                        if (map_can_move_to
-                            (game_party[i], game_party[i]->x / 4 + 1,
-                             game_party[i]->y / 4))
-                            character_move_right(game_party[i]);
-                    } else {
-                        if (map_can_move_to
-                            (game_party[i], game_party[i]->x / 4 - 1,
-                             game_party[i]->y / 4))
-                            character_move_left(game_party[i]);
-                    }
-                } else {
-                    if (game_party[i]->y > leader->y) {
-                        if (map_can_move_to
-                            (game_party[i], game_party[i]->x / 4,
-                             game_party[i]->y / 4 - 1))
-                            character_move_up(game_party[i]);
-                    } else {
-                        if (map_can_move_to
-                            (game_party[i], game_party[i]->x / 4,
-                             game_party[i]->y / 4 + 1))
-                            character_move_down(game_party[i]);
-                    }
-                }
-            }                   /* for( try ) */
+        if (game_party[i]->action == CHARACTER_STAY
+            && (game_party[i]->x != leader->x
+                || game_party[i]->y != leader->y)) {
+            int far = abs(game_party[i]->x - leader->x) > 8
+                || abs(game_party[i]->y - leader->y) > 8;
+            int steps;
+
+            if (!searched)
+                game_follow_search();
+            searched = 1;
+            steps = game_follow_steps(game_party[i]->x / 4,
+                                      game_party[i]->y / 4);
+
+            /* near, but round a wall, counts as far */
+            if ((far || (steps > FOLLOW_ROUND && steps != FOLLOW_FAR))
+                && !game_follow_step(game_party[i])
+                && (abs(game_party[i]->x - leader->x) > 4 * 16
+                    || abs(game_party[i]->y - leader->y) > 4 * 8)) {
+                /* no way to walk there */
+                game_party[i]->x = leader->x;
+                game_party[i]->y = leader->y;
+                game_party[i]->direction = leader->direction;
+                map_character_update(game_party[i]);
+            }
         }
 
         next_x = game_party[i]->x;
@@ -2112,18 +2223,24 @@ game_set_leader(Character *character)
     if (i == game_party_size)
         return 0;
 
-    /* both standing: they swap places, so the old leader does not stand
-       on the new one (it would not move off: it is already at the
-       leader); otherwise the new leader takes the old one's place */
-    if (character != leader && character->action == CHARACTER_STAY
-        && leader->action == CHARACTER_STAY) {
+    /* they swap places, with the step either is taking, so the old leader
+       does not stand on the new one (it would not move off: it is already
+       at the leader) */
+    if (character != leader && character->action != CHARACTER_ATTACK
+        && leader->action != CHARACTER_ATTACK) {
         int x = character->x, y = character->y, d = character->direction;
+        int action = character->action, state = character->state;
+
         character->x = leader->x;
         character->y = leader->y;
         character->direction = leader->direction;
+        character->action = leader->action;
+        character->state = leader->state;
         leader->x = x;
         leader->y = y;
         leader->direction = d;
+        leader->action = action;
+        leader->state = state;
         map_character_update(leader);
     } else {
         character->x = leader->x;
