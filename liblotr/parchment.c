@@ -400,6 +400,18 @@ parchment_show(int kind, int x, int y, int width, int rows,
     if (kind == PARCHMENT_CORNER) {
         s->x = screen_width - EDGE - s->w;
         s->y = bottom - s->h;
+        /* a question about somebody's page: beside it, not at the far end
+           of a wide screen */
+        if (charsheet_shown()) {
+            int px, py, pw, ph;
+
+            charsheet_area(&px, &py, &pw, &ph);
+            if (px + pw < s->x) {
+                s->x = px + pw;
+                if (py + ph < s->y + s->h)
+                    s->y = py + ph - s->h;
+            }
+        }
     } else {
         s->x = x + ((width + 2) * 8 - s->w) / 2;
         s->y = y + ((rows + 2) * 8 - s->h) / 2;

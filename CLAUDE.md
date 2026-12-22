@@ -320,7 +320,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   clicks are the spots of `charsheet_spots()`. Drawn by
   `fight_ui_present()` before the scrolls, gone with `parchment_clear()` or
   any scroll, except the give list and the drop / trade questions, which lie
-  on it (`gui_sheet_page(1)` between `main_menu_show()` and the scroll). Give
+  on it or, with room, beside it (`gui_sheet_page(1)` between
+  `main_menu_show()` and the scroll; `parchment_show()` places them). Give
   is only offered with somebody near. What items do: `row_item()` of the
   fight screen (`fight_ui_item_text()`). Original scrolls: V and the sheet
   as before.
