@@ -6,11 +6,22 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- Scott's notes of 2026-12-23 (Lobelia, the dog, the bridge), NOT installed
+  yet: one-click giving and taking, Lobelia leaves without holding up the
+  game, faces beside the text, a dog's face, talking-face pointer, people on
+  the maps (CLAUDE.md has each). Harness `film/five.c` + `runf.sh HOME
+  lob|dog|map|at` on copies of the notes' saves (`hlob`, `tdog`);
+  `film/look90.c` compares the original look with the commit before (same).
+  New art in `~/.cache/lotr-fighttest/bridge/n2/maps` (0, 2, 4: three
+  bridges, specks off the roads, `whole.png`; 1, 5: `whole.png` with the new
+  houses): copy over `hd/maps`, back up what it replaces. `bridge/small.py`
+  put the bridges into `whole.png`. The dog's face is made by
+  `dogface/face.py`. Next, promised, no credits: a 3D dog from the wolf model.
 - Furnished rooms (2026-12-23, no credits): Bag End and the other twelve
   houses, six on map 1 and six on map 5, are installed (only `props/1` was
   replaced: `~/.cache/lotr-fighttest/backup-before-houses`). `small.py MAP`
   (Blender's python) puts the houses into the map picture `whole.png`; those of
-  maps 1 and 5 are made (`furn/new/maps/`), NOT installed yet. Running
+  maps 1 and 5 are made (`furn/new/maps/`), see above. Running
   `whole_map.py` on 1 or 5 again undoes it: run `small.py` after it. Tools:
   `hd-source/3d/furniture/`. `rooms.py [MAP:HOUSE ...]` (`HOUSES` lists them)
   paints walls, lamps, pictures, rugs, stairs and floors of tile set 10
