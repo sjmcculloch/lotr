@@ -103,6 +103,11 @@ extern void game_next_frame(void);
    HD in-between frames, shows the map moving on meanwhile */
 extern void game_frame_wait(int delay);
 
+/* somebody leaves for good: they walk to x, y (as NPC_MOVE has them) by
+   themselves while the game goes on, and are taken off the map there */
+extern void game_walk_off(int id, int x, int y);
+extern int game_is_walking_off(int id);
+
 /* while game_next_frame() draws the map: if what character does in the
    next game frame is sure, 1 and the game pixels it moves; else 0 */
 extern int game_next_move(Character *character, int *dx, int *dy);

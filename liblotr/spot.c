@@ -1947,6 +1947,40 @@ spot_if_result(CommandSpot *spot, int result)
 }
 
 
+/* the script has shown a text since it began, or since this was asked */
+static int spot_told = 0;
+
+Uint8 *
+spot_told_of(void)
+{
+    int told = spot_told;
+
+    spot_told = 0;
+    return told && spot_objects && *spot_objects != 0xff ? spot_objects : NULL;
+}
+
+
+/* is the walk that command k (NPC_MOVE) starts nobody's concern: the one
+   who walks is taken away at its end, and only a sound comes between */
+static int
+spot_walks_off(CommandSpot *spot, int k)
+{
+    int id = spot->data[spot->command_start[k] + 1];
+
+    if (id >= 0xf0 || combat_get_mode())
+        return 0;
+    while (++k < spot->commands_num) {
+        const Uint8 *data = spot->data + spot->command_start[k];
+
+        if (data[0] == COMMAND_NPC_DELETE)
+            return data[1] == id;
+        if (data[0] != COMMAND_SOUND)
+            return 0;
+    }
+    return 0;
+}
+
+
 /*
   continue running command spot
 */
@@ -1980,6 +2014,11 @@ spot_continue(CommandSpot *spot)
 
     while (spot->pos < spot->commands_num) {
         i = spot->command_start[spot->pos];
+
+        /* (for spot_told_of()) */
+        if (spot->data[i] == COMMAND_TEXT
+            || spot->data[i] == COMMAND_TEXT_PAR)
+            spot_told = 1;
 
         switch (spot->data[i]) {
 
@@ -2125,6 +2164,14 @@ spot_continue(CommandSpot *spot)
                 break;
 
             case COMMAND_NPC_MOVE:
+                /* the game goes on while they leave */
+                if (spot_walks_off(spot, spot->pos)) {
+                    spot->pos++;
+                    game_walk_off(spot->data[i + 1],
+                                  readint(spot->data + i + 3),
+                                  readint(spot->data + i + 5));
+                    break;
+                }
                 lotr_input_disable();
                 lotr_reset_keyboard();
 #ifndef CD_VERSION
@@ -2145,7 +2192,9 @@ spot_continue(CommandSpot *spot)
 
             case COMMAND_NPC_DELETE:
                 spot->pos++;
-                map_remove_character(spot->data[i + 1]);
+                /* (on their way out: taken off the map at the end) */
+                if (!game_is_walking_off(spot->data[i + 1]))
+                    map_remove_character(spot->data[i + 1]);
                 character = character_get(spot->data[i + 1]);
                 character->map = -1;
                 /* FIXME
@@ -2837,6 +2886,32 @@ spot_waiting_actions(CommandSpot *spot, int *types, int *whats, int max)
             whats[n] = cddir_to_dir(whats[n]);
 #endif
         ++n;
+    }
+    return n;
+}
+
+
+int
+spot_waiting_trades(CommandSpot *spot, int *whats, int *whos, int max)
+{
+    int i, n = 0, index;
+    const Uint8 *entry;
+
+    if (spot == NULL || spot->pos >= spot->commands_num)
+        return 0;
+#ifdef EXTENDED
+    if (spot->pythonspot)
+        return 0;
+#endif
+    index = spot->command_start[spot->pos];
+    if (spot->data[index] != COMMAND_ACTION)
+        return 0;
+    for (i = 0; i < spot->data[index + 1] && n < max; ++i) {
+        entry = spot->data + index + 2 + i * 5;
+        if (entry[0] != SPOT_ACTION_TRADE || entry[1] == 0xff)
+            continue;
+        whats[n] = entry[1];
+        whos[n++] = entry[2];
     }
     return n;
 }

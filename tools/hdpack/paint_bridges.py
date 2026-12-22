@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Paint the wooden bridges with stone walls (tiles 160-175 of tile set 2),
+and take the last specks of the original off the roads.
+
+    paint_bridges.py --dump <artdump> --hd <hd> --map <id> --out <hd2>
+                     [--jobs 4]
+
+Goes over the finished cells of maps 0, 2 and 4, last of all (before
+whole_map.py). paint_map.py takes most of a bridge's boards for road and
+leaves bits of the original beside its walls: each bridge is drawn anew in its
+place, boards, walls and shadows; the bank and the water beside it are carried
+on from next to it. A speck is a few dark red pixels alone on a road.
+Reads <hd>/maps/<map>/, writes the cells that change to <hd2>/maps/<map>/.
+Needs numpy.
+"""
+import argparse
+import os
+import sys
+from multiprocessing import Pool
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pngio import read_png, write_png  # noqa: E402
+from paint_map import read_layout  # noqa: E402
+from paint_indoor import hf, plank  # noqa: E402
+
+F, C = 4, 512
+TILES = set(range(160, 176))
+
+
+def rd(path):
+    w, h, rows = read_png(path)
+    return np.frombuffer(b''.join(bytes(r) for r in rows),
+                         np.uint8).reshape(h, w, 4).copy()
+
+
+def wr(path, a):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    write_png(path + '.tmp', a.shape[1], a.shape[0], [r.tobytes() for r in a])
+    os.replace(path + '.tmp', path)
+
+
+def bridges(layout):
+    """cells (cx, cy) of each bridge's upper half"""
+    return [(x // 4, y // 4) for y, r in enumerate(layout)
+            for x, t in enumerate(r)
+            if t in TILES and x % 4 == 0 and y % 8 in (0, 4)
+            and layout[y][x + 1] in TILES
+            and not any(layout[y - 1][x + i] in TILES for i in range(3))]
+
+
+def mirror(a, x0, x1, y0, y1, left):
+    """x0..x1 filled with what lies beyond it, turned round its edge"""
+    w = x1 - x0
+    src = a[y0:y1, x0 - w:x0] if left else a[y0:y1, x1:x1 + w]
+    a[y0:y1, x0:x1] = src[:, ::-1]
+
+
+def carry_on(a, x0, x1, y0, y1, period):
+    """x0..x1 filled with what lies `period` to the right of it (the bank
+    repeats there), joined along the seam that shows least"""
+    w = 10 * F
+    new = a[y0:y1, x0 - w + period:x1 + period].copy()
+    old = a[y0:y1, x0 - w:x0].copy()
+    # (premultiplied: water is clear)
+    pa = new[:, :w, :3] * (new[:, :w, 3:] / 255.0)
+    pb = old[..., :3] * (old[..., 3:] / 255.0)
+    e = ((pa - pb) ** 2).sum(2) + 1
+    cost = e.copy()
+    for y in range(1, len(e)):
+        c = np.pad(cost[y - 1], 1, constant_values=1e18)
+        cost[y] += np.minimum(np.minimum(c[:-2], c[1:-1]), c[2:])
+    x = int(cost[-1].argmin())
+    for y in range(len(e) - 1, -1, -1):
+        new[y, :x] = old[y, :x]
+        if y:
+            lo = max(0, x - 1)
+            x = lo + int(cost[y - 1, lo:x + 2].argmin())
+    a[y0:y1, x0 - w:x1] = new
+
+
+def dark(a, x0, x1, y0, y1, k):
+    """shadow k (0-1, broadcast) over it, water (clear) too"""
+    p = a[y0:y1, x0:x1].astype(float)
+    k = np.broadcast_to(k, p.shape[:2])[..., None]
+    al = p[..., 3:] / 255
+    out = k + al * (1 - k)
+    p[..., :3] = p[..., :3] * al * (1 - k) / np.maximum(out, 1e-6)
+    p[..., 3:] = out * 255
+    a[y0:y1, x0:x1] = np.clip(p + 0.5, 0, 255).astype(np.uint8)
+
+
+def put(a, x0, x1, y0, y1, rgb):
+    a[y0:y1, x0:x1, :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+    a[y0:y1, x0:x1, 3] = 255
+
+
+INK = (26, 18, 12)
+
+
+def wall(a, x, y0, y1):
+    """a parapet: its top, lit, and its side of courses of stone"""
+    top, side = 7 * F, 8 * F
+    h = y1 - y0
+    v, u = np.mgrid[0:h, 0:top]
+    yy = v + y0
+    put(a, x - 3, x + top + side + 3, y0 - 3, y1 + 3, INK)
+    n = yy // 46
+    s = 0.93 + 0.1 * hf(n, n * 0 + x) + 0.05 * (hf(u // 3, yy // 3, 9) - 0.5)
+    s = np.where(u < 4, s * 1.1, np.where(u > top - 5, s * 0.86, s))
+    j = yy % 46
+    s = np.where(j == 0, s * 0.55, np.where(j == 1, s * 1.06, s))
+    put(a, x, x + top, y0, y1, np.array((206, 203, 194.)) * s[..., None])
+    v, u = np.mgrid[0:h, 0:side]
+    yy = v + y0
+    course = u // 11
+    k = (yy + course * 13) // 26
+    j, i = (yy + course * 13) % 26, u % 11
+    s = 0.74 + 0.3 * hf(k, course, 3) + 0.06 * (hf(u // 2, yy // 2, 5) - 0.5)
+    s = np.where((j < 2) | (i < 2), 0.36,
+                 np.where((j == 2) | (i == 2), s * 1.12,
+                          np.where((j == 25) | (i == 10), s * 0.84, s)))
+    s = s * (1 - 0.28 * u / side)
+    put(a, x + top, x + top + side, y0, y1,
+        np.array((132, 130, 128.)) * s[..., None])
+
+
+def paint(a, left, right):
+    """a: the bridge's two cells, one above the other; left, right: those
+    beside it; returns the seam's part of those too"""
+    a = np.concatenate([left, a, right], 1)
+    o = C
+    # the bank, the water and the road beside it, as further out
+    carry_on(a, o, o + 18 * F, 10 * F, 236 * F, 4 * 32 * F)
+    mirror(a, o + 18 * F, o + 36 * F, 10 * F, 32 * F, True)
+    mirror(a, o + 18 * F, o + 36 * F, 223 * F, 246 * F, True)
+    mirror(a, o + 85 * F, o + 98 * F, 10 * F, 32 * F, False)
+    mirror(a, o + 85 * F, o + 98 * F, 223 * F, 246 * F, False)
+    # over the ends
+    a[12 * F:19 * F, o + 28 * F:o + 98 * F] = \
+        a[5 * F:12 * F, o + 28 * F:o + 98 * F]
+    a[237 * F:244 * F, o + 28 * F:o + 98 * F] = \
+        a[244 * F:251 * F, o + 28 * F:o + 98 * F]
+
+    # boards, lying along it
+    x0, x1, y0, y1 = o + 33 * F, o + 88 * F, 19 * F, 237 * F
+    dark(a, x0 - 10, x0, y0 - 6, y1 - 4, 0.3)
+    put(a, x0 - 3, x1 + 3, y0 - 3, y1 + 3, INK)
+    v, u = np.mgrid[y0:y1, x0:x1]
+    s, rgb = plank(v, u - x0)
+    put(a, x0, x1, y0, y1, s[..., None] * np.array(rgb, float)
+        * np.array((1.16, 1.06, 0.98)))
+    # beams across, at both ends
+    for y in (y0, y1 - 14):
+        v, u = np.mgrid[0:14, 0:x1 - x0]
+        s = 0.8 + 0.08 * np.sin(u * 0.05 + v * 0.7)
+        s = np.where(v < 2, s * 1.2, np.where(v > 11, s * 0.45, s))
+        put(a, x0, x1, y, y + 14, s[..., None] * np.array(rgb, float))
+
+    # walls: shadows first (the light comes from the lower right)
+    y0, y1 = 32 * F, 223 * F
+    for x, w in ((o + 17 * F, 36), (o + 81 * F, 26)):
+        k = np.linspace(0, 0.55, w)[None, :]
+        dark(a, x - w, x, y0 - 10, y1 - 8, np.minimum(k * 1.6, 0.5))
+        wall(a, x, y0, y1)
+    return a[:, o:2 * o], a[:, :o]
+
+
+def box(m, r):
+    c = np.pad(m.astype(np.int32), r + 1).cumsum(0).cumsum(1)
+    n = 2 * r + 1
+    return (c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n])[:-1, :-1]
+
+
+def grow(m, r):
+    return box(m, r)[:m.shape[0], :m.shape[1]] > 0
+
+
+def specks(a):
+    """clean the cell; how many pixels changed"""
+    # looked for in every other pixel: the original's are 4x4 here
+    n = C // 2
+    p = a[::2, ::2].astype(np.int16)
+    r, g, b = p[..., 0], p[..., 1], p[..., 2]
+    solid = p[..., 3] == 255
+    road = solid & (r > 118) & (r > g) & (g > b + 18) & (r - g < 60)
+    odd = solid & (r < 112) & ((r * 10 > g * 16) | (r + g + b < 90))
+    if not odd.any() or not road.any():
+        return 0
+    R = 18
+    around = box(road, R)[:n, :n] / float((2 * R + 1) ** 2)
+    bad = odd & (around > 0.72)
+    bad[:R] = bad[-R:] = False
+    bad[:, :R] = bad[:, -R:] = False
+    if not bad.any():
+        return 0
+    dirt = solid & (r > g + 5) & (g > b)
+    # small, and alone: no other within 40 pixels
+    own = box(odd, 6)[:n, :n]
+    bad &= (own <= 45) & (box(odd, 20)[:n, :n] == own) & \
+        (box(~dirt & ~odd, 10)[:n, :n] < 18)
+    if not bad.any():
+        return 0
+    m = grow(bad, 3).repeat(2, 0).repeat(2, 1)
+    clear = (road & ~grow(odd, 2)).repeat(2, 0).repeat(2, 1)
+    # in the tone of the road around it
+    many = np.maximum(box(road, 8)[:n, :n], 1)
+    tone = np.stack([box(np.where(road, p[..., k], 0), 8)[:n, :n] / many
+                     for k in range(3)], 2).repeat(2, 0).repeat(2, 1)
+    done = 0
+    for dx, dy in ((30, 0), (-30, 0), (0, 30), (0, -30), (48, 20), (-48, -20)):
+        ok = m & np.roll(clear, (dy, dx), (0, 1))
+        a[ok, :3] = np.clip(np.roll(a[..., :3] - tone, (dy, dx), (0, 1))[ok]
+                            + tone[ok] + 0.5, 0, 255)
+        done += int(ok.sum())
+        m &= ~ok
+    return done
+
+
+G = {}
+
+
+def job(name):
+    a = rd(os.path.join(G['src'], name))
+    if a.shape != (C, C, 4):
+        return name, 0
+    n = specks(a)
+    if n:
+        wr(os.path.join(G['out'], name), a)
+    return name, n
+
+
+def init(g):
+    G.update(g)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--dump', required=True)
+    p.add_argument('--hd', required=True)
+    p.add_argument('--map', required=True, type=int)
+    p.add_argument('--out', required=True)
+    p.add_argument('--jobs', type=int, default=4)
+    p.add_argument('--bridges', action='store_true', help='only those')
+    o = p.parse_args()
+    layout = read_layout(os.path.join(o.dump, 'maps', '%d.txt' % o.map))[1]
+    src = os.path.join(o.hd, 'maps', str(o.map))
+    out = os.path.join(o.out, 'maps', str(o.map))
+    names = sorted(n for n in os.listdir(src)
+                   if n.endswith('.png') and n[0].isdigit())
+    look = [] if o.bridges else names
+    if os.path.realpath(src) == os.path.realpath(out):
+        sys.exit('--out must be another folder than --hd')
+    g = {'src': src, 'out': out}
+    done = 0
+    with Pool(o.jobs, init, (g,)) as pool:
+        for name, n in pool.imap_unordered(job, look, 16):
+            done += n > 0
+    print('map %d: specks taken off %d of %d cells' % (o.map, done,
+                                                       len(look)))
+
+    def cell(cx, cy, clean=''):
+        n = [x for x in names if x.startswith('%d_%d_' % (cx, cy))
+             and x.endswith('_clean.png') == bool(clean)]
+        return n[0] if n else None
+
+    for cx, cy in bridges(layout):
+        two = [cell(cx, cy), cell(cx, cy + 1)]
+        west = [cell(cx - 1, cy), cell(cx - 1, cy + 1)]
+        both = np.concatenate([rd(os.path.join(src, n)) for n in two])
+        east = [cell(cx + 1, cy), cell(cx + 1, cy + 1)]
+        west_a, east_a = [
+            np.concatenate([rd(os.path.join(src, n)) for n in side])
+            for side in (west, east)]
+        for n, a in zip((two, west), paint(both, west_a, east_a)):
+            for i in (0, 1):
+                wr(os.path.join(out, n[i]), a[i * C:i * C + C])
+        print('map %d: bridge at cell %d,%d (%s)' % (o.map, cx, cy,
+                                                     ', '.join(two)))
+
+
+if __name__ == '__main__':
+    main()

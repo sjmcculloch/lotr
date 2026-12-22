@@ -40,6 +40,10 @@ extern int parchment_enabled;
 extern int parchment_show(int kind, int x, int y, int width, int rows,
                           const char *text[], const int *tabs);
 
+/* the next sheet is somebody's words, or about them: their portrait is
+   shown at its left edge */
+extern void parchment_face(int id);
+
 /* of the last sheet shown, in screen pixels: all of it; one row; the left
    edge of each character of a row (and the end of the last) */
 extern void parchment_area(int *x, int *y, int *w, int *h);

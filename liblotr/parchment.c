@@ -51,6 +51,10 @@ int parchment_enabled = 0;
 #define INK      0xff301008
 #define PLATE_PAD  4            /* a plate: beside its word, */
 #define PLATE_GAP  4            /* to the next one */
+#define FACE_W     44           /* a portrait: its size, */
+#define FACE_H     52
+#define FACE_ON    4            /* how far it lies on the sheet */
+#define FACE_EDGE  3            /* its frame */
 #define PLATE_ROOM 4            /* and more room for its row */
 
 typedef struct {
@@ -59,6 +63,7 @@ typedef struct {
     float room;                 /* above the plates' row */
     int plates;                 /* that row, or -1 */
     int kind, width, rows;
+    int face;                   /* whose portrait beside it, or -1 */
     int tabs[4];
     char text[PARCHMENT_ROWS][PARCHMENT_COLS + 1];
 } Sheet;
@@ -67,6 +72,7 @@ typedef struct {
 static Sheet sheets[SHEETS];
 static int sheets_n = 0;
 static Sheet last;              /* for the click map */
+static int next_face = -1;
 
 /* papers handed to overlay.c, by size in dots */
 #define PAPERS 8
@@ -422,13 +428,18 @@ parchment_show(int kind, int x, int y, int width, int rows,
         if (s->y < k)
             s->y = k;
     }
+    s->face = next_face;
+    next_face = -1;
+    if (s->face >= 0 && s->x < EDGE + FACE_W + FACE_EDGE - FACE_ON)
+        s->x = EDGE + FACE_W + FACE_EDGE - FACE_ON;
     s->left += s->x;
     s->top = s->y + PAD_Y + (s->pitch - LETTER * 0.8f) / 2
         - first * s->pitch;
 
     /* instead of any it lies on */
     for (i = n = 0; i < sheets_n; ++i)
-        if (sheets[i].x >= s->x + s->w || s->x >= sheets[i].x + sheets[i].w
+        if (sheets[i].x >= s->x + s->w
+            || s->x - (s->face >= 0 ? FACE_W : 0) >= sheets[i].x + sheets[i].w
             || sheets[i].y >= s->y + s->h
             || s->y >= sheets[i].y + sheets[i].h) {
             if (n != i)
@@ -486,6 +497,37 @@ parchment_plate(float x, float y, float w, float h, int lit)
 }
 
 void
+parchment_face(int id)
+{
+    next_face = id;
+}
+
+
+/* a portrait at the sheet's left edge, in a frame like its own */
+static void
+face_draw(const Sheet *s)
+{
+    float x = s->x - FACE_W + FACE_ON, y = s->y + 6;
+    float bottom = screen_height - EDGE - FACE_EDGE - FACE_H, e;
+
+    if (!character_exists(s->face))
+        return;
+    if (y > bottom)
+        y = bottom;
+    e = FACE_EDGE;
+    overlay_rect(OVERLAY_TOP, x - e, y - e, FACE_W + 2 * e, FACE_H + 2 * e,
+                 0xff20140c);
+    e = 2;
+    overlay_rect(OVERLAY_TOP, x - e, y - e, FACE_W + 2 * e, FACE_H + 2 * e,
+                 0xffb06830);
+    e = 0.7f;
+    overlay_rect(OVERLAY_TOP, x - e, y - e, FACE_W + 2 * e, FACE_H + 2 * e,
+                 0xff20140c);
+    fight_ui_face(character_get(s->face), x, y, FACE_W, FACE_H);
+}
+
+
+void
 parchment_draw(void)
 {
     Piece p[PARCHMENT_COLS];
@@ -521,6 +563,8 @@ parchment_draw(void)
                               s->top + row * s->pitch, p[k].size, INK);
             }
         }
+        if (s->face >= 0)
+            face_draw(s);
     }
 }
 

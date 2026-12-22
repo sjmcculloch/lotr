@@ -4295,9 +4295,123 @@ gui_person_sells(int id)
         && spot_seller(spot, id) != 0;
 }
 
+/* the rows of HERE (below), and who can do them */
+#define HERE_SKILL 0
+#define HERE_USE   1
+#define HERE_CAST  2
+#define HERE_GET   3
+#define HERE_SPELL 4            /* the simple bar: MAGIC, the sheet */
+#define HERE_SHEET 5
+#define HERE_MAX   10
+#define HERE_ON (gui_here_menu || gui_party_bar == BAR_SIMPLE)
+
+/* party member who has object what as a skill / item / castable spell;
+   *index gets its index in that list; NULL if none */
+static Character *
+gui_here_who(int kind, int what, int *index)
+{
+    int codes[10];
+    int i, j, n;
+    Character *c;
+
+    n = game_get_party(codes);
+    for (i = 0; i < n; ++i) {
+        c = character_get(codes[i]);
+        if (kind == HERE_SKILL) {
+            for (j = 0; j < c->skills_num; ++j)
+                if (c->skills[j] == what)
+                    break;
+            if (j < c->skills_num) {
+                *index = j;
+                return c;
+            }
+        } else if (kind == HERE_USE) {
+            for (j = 0; j < c->items_num; ++j)
+                if (c->items[j] == what)
+                    break;
+            if (j < c->items_num) {
+                *index = j;
+                return c;
+            }
+        } else {
+            if (c->life <= 5)
+                continue;       /* MAGIC does nothing then */
+            for (j = 0; j < c->spells_num; ++j)
+                if (c->spells[j] == what)
+                    break;
+            if (j < c->spells_num) {
+                *index = j;
+                return c;
+            }
+        }
+    }
+    return NULL;
+}
+
+/*
+  what the script waits to be given to id, and somebody in the party has:
+  each a row of the choice, one click and it is done. Codes GIVE_CODE + item
+*/
+#define GIVE_CODE 0x100
+#define GIVE_MAX  4
+
+static int
+gui_gives(int id, int *items)
+{
+    int whats[HERE_MAX], whos[HERE_MAX], i, j, n, index, num = 0;
+
+    if (!parchment_enabled || combat_get_mode())
+        return 0;
+    n = spot_waiting_trades(game_get_actual_spot(), whats, whos, HERE_MAX);
+    for (i = 0; i < n && num < GIVE_MAX; ++i) {
+        if ((whos[i] != id && whos[i] != 0xff) || object_is_ring(whats[i])
+            || gui_here_who(HERE_USE, whats[i], &index) == NULL)
+            continue;
+        for (j = 0; j < num && items[j] != whats[i]; ++j)
+            ;
+        if (j == num)
+            items[num++] = whats[i];
+    }
+    return num;
+}
+
+
+/* what TRADE does once confirmed; whoever has it gives it */
+static void
+gui_give(int id, int item)
+{
+    int index;
+    Character *c = gui_here_who(HERE_USE, item, &index);
+
+    if (c == NULL || !character_exists(id)) {
+        quit_menu();
+        return;
+    }
+    character_add_item(character_get(id), item);
+    character_discard_item(c, index);
+    if (item == OBJECT_TORCH)
+        game_check_light();
+    choosed_character = c;
+    if (!spot_action(game_get_actual_spot(), SPOT_ACTION_TRADE, item, id))
+        quit_menu();
+}
+
+
+/* their face beside the scroll about to be shown; the original's menu bar
+   has it already */
+static void
+gui_scroll_face(const Character *character)
+{
+    if (gui_party_bar && !wizard_mode)
+        parchment_face(character->id);
+}
+
+
 static void
 dialog_talk_choice_show(int id)
 {
+    static char gives[GIVE_MAX][24];
+    int items[GIVE_MAX], i, n;
     Character *character = character_get(id);
     Character *tmpcharacter = choosed_character;
 
@@ -4312,6 +4426,13 @@ dialog_talk_choice_show(int id)
     dialog_list_num = 0;
     dialog_list_codes[dialog_list_num] = 1;
     dialog_list_names[dialog_list_num++] = "Talk";
+    n = gui_gives(id, items);
+    for (i = 0; i < n; ++i) {
+        snprintf(gives[i], sizeof(gives[i]), "Give %s",
+                 object_name(items[i]));
+        dialog_list_codes[dialog_list_num] = GIVE_CODE + items[i];
+        dialog_list_names[dialog_list_num++] = gives[i];
+    }
     if (gui_person_sells(id)) {
         dialog_list_codes[dialog_list_num] = 4;
         dialog_list_names[dialog_list_num++] = "Buy";
@@ -4328,6 +4449,7 @@ dialog_talk_choice_show(int id)
     dialog_list_name = character->name;
     dialog_list_offset = 0;
 
+    gui_scroll_face(character);
     dialog_list_draw(FALSE);
 }
 
@@ -4398,20 +4520,81 @@ gui_party_choice(int id)
     dialog_list_name = character->name;
     dialog_list_offset = 0;
 
+    gui_scroll_face(character);
     dialog_list_draw(FALSE);
     return 1;
+}
+
+
+/* things the script has just told of (Anson Goodbody's shovel): the scroll
+   to take them, once, unless what is there has changed */
+static void
+gui_take_offer(const Uint8 *things)
+{
+    static struct {
+        int at;
+        Uint32 what;
+    } offered[16];
+    static int next = 0;
+    int codes[10], at = (int) (things - map_get_objects()), i, n;
+    Uint32 what = map_get_id() + 1;
+
+    for (i = 0; i < 10 && things[i] != 0xff; ++i)
+        what = what * 257 + things[i];
+    for (i = 0; i < 16; ++i)
+        if (offered[i].at == at && offered[i].what == what)
+            return;
+    offered[next].at = at;
+    offered[next].what = what;
+    next = (next + 1) % 16;
+
+    /* for the leader, or who has room */
+    choosed_character = game_get_leader();
+    n = game_get_party(codes);
+    for (i = 0; i < n && choosed_character->items_num >= 10; ++i)
+        if (character_get(codes[i])->items_num < 10)
+            choosed_character = character_get(codes[i]);
+    game_walk_cancel();
+    dialog_get_show();
+}
+
+
+void
+gui_script_rests(void)
+{
+    int codes[10], items[GIVE_MAX], i, n;
+    const Uint8 *things = spot_told_of();
+
+    if (!parchment_enabled || dialog_mode != DIALOG_NONE
+        || game_get_leader() == NULL || game_get_actual_spot() == NULL)
+        return;
+    if (things != NULL) {
+        gui_take_offer(things);
+        return;
+    }
+    if (spot_waiting_trades(game_get_actual_spot(), items, items, 1) == 0)
+        return;
+    n = map_npc_stay_near(game_get_leader(), codes, 0);
+    for (i = 0; i < n; ++i)
+        if (gui_gives(codes[i], items)) {
+            game_walk_cancel();
+            dialog_talk_choice_show(codes[i]);
+            return;
+        }
 }
 
 
 void
 gui_talk_to(int id)
 {
+    int items[GIVE_MAX];
+
     if (!character_exists(id))
         return;
     /* a script waiting for this talk comes first; then, for someone who
        would join, a choice between talking and recruiting */
     if ((!gui_talk_script_waits(id) && gui_can_recruit(id))
-        || person_click || gui_person_sells(id)) {
+        || person_click || gui_person_sells(id) || gui_gives(id, items)) {
         dialog_talk_choice_show(id);
         return;
     }
@@ -4628,6 +4811,8 @@ dialog_talk_show(int character_id, int text_id)
         scroll_text[6] = "   Question eXit";
     }
 
+    if (character_id != -1)
+        gui_scroll_face(character);
     draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, 7, scroll_text);
 
     free(tmptext);
@@ -4659,6 +4844,8 @@ dialog_question_draw(void)
 {
     int i;
 
+    if (dialog_questioned_character != NULL)
+        gui_scroll_face(dialog_questioned_character);
     draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, question_lines,
                 dialog_question_scroll_text);
 
@@ -5153,64 +5340,12 @@ gui_cast_spell(Character *character, int index)
   does exactly what choosing it in SKILL, USE, MAGIC or GET does
 */
 
-#define HERE_SKILL 0
-#define HERE_USE   1
-#define HERE_CAST  2
-#define HERE_GET   3
-#define HERE_SPELL 4            /* the simple bar: MAGIC, the sheet */
-#define HERE_SHEET 5
-#define HERE_MAX   10
-#define HERE_ON (gui_here_menu || gui_party_bar == BAR_SIMPLE)
-
 static int here_num;
 static int here_kind[HERE_MAX];
 static int here_what[HERE_MAX];         /* skill, item or spell */
 static int here_who[HERE_MAX];          /* character id */
 static int here_index[HERE_MAX];        /* spell's index in their list */
 static char here_names[HERE_MAX][24];
-
-/* party member who has object what as a skill / item / castable spell;
-   *index gets its index in that list; NULL if none */
-static Character *
-gui_here_who(int kind, int what, int *index)
-{
-    int codes[10];
-    int i, j, n;
-    Character *c;
-
-    n = game_get_party(codes);
-    for (i = 0; i < n; ++i) {
-        c = character_get(codes[i]);
-        if (kind == HERE_SKILL) {
-            for (j = 0; j < c->skills_num; ++j)
-                if (c->skills[j] == what)
-                    break;
-            if (j < c->skills_num) {
-                *index = j;
-                return c;
-            }
-        } else if (kind == HERE_USE) {
-            for (j = 0; j < c->items_num; ++j)
-                if (c->items[j] == what)
-                    break;
-            if (j < c->items_num) {
-                *index = j;
-                return c;
-            }
-        } else {
-            if (c->life <= 5)
-                continue;       /* MAGIC does nothing then */
-            for (j = 0; j < c->spells_num; ++j)
-                if (c->spells[j] == what)
-                    break;
-            if (j < c->spells_num) {
-                *index = j;
-                return c;
-            }
-        }
-    }
-    return NULL;
-}
 
 /* fill the HERE rows; their number */
 static int
@@ -5800,6 +5935,8 @@ dialog_list_key(int key)
                 choosed_character = character_get(talk_choice_id);
                 gui_sheet_show();
             }
+            if (code >= GIVE_CODE)
+                gui_give(talk_choice_id, code - GIVE_CODE);
             break;
 
         case DIALOG_RECRUIT:
@@ -6329,8 +6466,9 @@ gui_hover_begin(int map_shown)
     character = character_get(id);
     ink = game_in_party(character) ? HOVER_PARTY : HOVER_OTHER;
     lotr_mouse_pointer(character != game_get_leader()
-                       ? (gui_click_talk ? LOTR_POINTER_HAND
-                          : LOTR_POINTER_ARROW)
+                       ? (!gui_click_talk ? LOTR_POINTER_ARROW
+                          : ink == HOVER_PARTY ? LOTR_POINTER_HAND
+                          : LOTR_POINTER_TALK)
                        : gui_here_available() ? LOTR_POINTER_HAND
                        : LOTR_POINTER_ARROW);
 

@@ -119,6 +119,15 @@ extern int spot_action(CommandSpot *spot, int type, int what, int on_who);
 /* can do an action on this spot */
 extern int spot_has_action(CommandSpot *spot, int type, int what, int on_who);
 
+/* the things lying here, if the script told something on the way; NULL if
+   not. Ask when it has come to rest: it forgets what it told */
+extern Uint8 *spot_told_of(void);
+
+/* the things (0xff left out) the spot's script waits to be given to
+   somebody (whos; 0xff anybody); at most max, 0 if none */
+extern int spot_waiting_trades(CommandSpot *spot, int *whats, int *whos,
+                               int max);
+
 /* the actions (type, what; 0xff = any) the spot's script waits for now,
    the ones spot_action() would match; at most max, 0 if none */
 extern int spot_waiting_actions(CommandSpot *spot, int *types, int *whats,

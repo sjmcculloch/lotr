@@ -151,6 +151,11 @@ static int map_view_left = 0, map_view_top = 0;
 /* explored large tiles of every map, one bit each, kept in save games */
 static Uint8 map_explored[MAP_EXPLORED_MAPS][MAP_EXPLORED_SIZE];
 
+/* the map's characters the party has seen; fresh: a map just loaded, those
+   standing where it is explored count */
+static Uint8 map_seen[MAX_CHARACTERS];
+static int map_seen_fresh = 1;
+
 /* average colour of each tile for the overview map; valid until the
    tiles change */
 static int tile_rgb[TILENUM][3];
@@ -210,6 +215,7 @@ map_init(void)
     bzero(tileterrain, sizeof(tileterrain));
     map_palette = 0;
     map_characters_num = 0;
+    map_seen_fresh = 1;
     map_num_spots = 0;
 #ifdef EXTENDED
     map_num_pythonspots = 0;
@@ -693,6 +699,7 @@ map_set_spots(Archive *archive, int index)
 void
 map_explored_clear(void)
 {
+    map_seen_fresh = 1;
     memset(map_explored, 0, sizeof(map_explored));
 }
 
@@ -790,6 +797,8 @@ map_character_slot_at(int sx, int sy, int *slot)
             character = character_get(id);
             if (character->ring_mode == 2 || character->shape_id == 0xff)
                 continue;       /* not shown (a horse may be) */
+            if (game_is_walking_off(id))
+                continue;       /* they will not be stopped */
             if (x < box[0] - slack || x >= box[0] + box[2] + slack
                 || y < box[1] - slack || y >= box[1] + box[3] + slack)
                 continue;
@@ -834,7 +843,8 @@ map_character_hover(int sx, int sy, int *box_out)
             if (box[2] <= 0 || !character_exists(id))
                 continue;
             character = character_get(id);
-            if (character->ring_mode == 2 || character->shape_id == 0xff)
+            if (character->ring_mode == 2 || character->shape_id == 0xff
+                || game_is_walking_off(id))
                 continue;
             if (x < box[0] - slack || x >= box[0] + box[2] + slack
                 || y < box[1] - slack || y >= box[1] + box[3] + slack)
@@ -907,6 +917,37 @@ map_slot_position(int slot, int id, int *x, int *y)
     *x = map_characters[slot][MAP_CHAR_X];
     *y = map_characters[slot][MAP_CHAR_Y];
     return 1;
+}
+
+
+int
+map_people(int (*out)[3], int max)
+{
+    /* nobody to talk to, by their portraits: 255 raft and swan ship, then
+       Balrog, wight, Nazgul, orcs, sorcerer, spider, trolls, tentacles,
+       Witch-king */
+    static const Uint8 foes[] = { 255, 1, 2, 4, 16, 20, 22, 24, 25, 27 };
+    int i, k, n = 0, id;
+    const Character *c;
+
+    for (i = 0; i < map_characters_num && n < max; ++i) {
+        id = map_characters[i][MAP_CHAR_ID];
+        if (id <= 0 || id >= 0x100 || !map_seen[i] || !character_exists(id))
+            continue;
+        c = character_get(id);
+        for (k = 0; k < (int) sizeof(foes) && (c->portrait & 0xff) != foes[k];
+             ++k)
+            ;
+        /* 0x82 a door, 0x8c a statue; wolves share the dogs' portrait */
+        if (k < (int) sizeof(foes) || id == 0x82 || id == 0x8c || id == 0x91
+            || id == 0x9b || c->shape_id == 0xff
+            || game_in_party((Character *) c))
+            continue;
+        out[n][0] = map_characters[i][MAP_CHAR_X] * 2 + 12;
+        out[n][1] = map_characters[i][MAP_CHAR_Y] * 2 + 12;
+        out[n++][2] = id;
+    }
+    return n;
 }
 
 
@@ -1268,6 +1309,14 @@ map_display(int x, int y)
 #endif
 
 
+    if (map_seen_fresh && map_characters_num > 0) {
+        for (i = 0; i < map_characters_num; ++i)
+            map_seen[i] =
+                map_is_explored(map_id, map_characters[i][MAP_CHAR_X] / 64,
+                                map_characters[i][MAP_CHAR_Y] / 64);
+        map_seen_fresh = 0;
+    }
+
     /* everything on screen counts as explored */
 #ifdef TTT
     if (building_id == -1)
@@ -1381,6 +1430,9 @@ map_display(int x, int y)
             map_displayed_characters[map_num_disp_char * 5 + 2] = map_characters[i][MAP_CHAR_ID];
             map_displayed_characters[map_num_disp_char * 5 + 3] = map_characters[i][MAP_CHAR_DIR];
             map_displayed_characters[map_num_disp_char * 5 + 4] = i;
+            if (xx >= 0 && yy >= 0 && xx < map_width && yy < map_height
+                && !combat_get_mode())
+                map_seen[i] = 1;
             ++map_num_disp_char;
         }
     }
@@ -1594,6 +1646,7 @@ map_add_character(Character *character)
 #endif
 
     map_characters[map_characters_num][MAP_CHAR_ID] = character->id;
+    map_seen[map_characters_num] = 0;
     character->map_id = map_characters_num++;
     character->map = map_id;
     map_character_update(character);
@@ -2109,6 +2162,7 @@ map_npc_stay_near(Character *character, int codes[10], int in_party)
     for (i = 0; i < map_characters_num && n < 10; ++i) {
         if (map_characters[i][MAP_CHAR_ID] &&
             map_characters[i][MAP_CHAR_ID] != character->id &&
+            !game_is_walking_off(map_characters[i][MAP_CHAR_ID]) &&
             (in_party
              ||
              !game_in_party(character_get(map_characters[i][MAP_CHAR_ID])))) {

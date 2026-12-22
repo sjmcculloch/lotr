@@ -942,7 +942,7 @@ lotr_mouse_position(int *x, int *y)
   pixel a square of the window's whole-number scale
 */
 
-#define CURSOR_ART_W 14
+#define CURSOR_ART_W 18
 #define CURSOR_ART_H 17
 #define CURSOR_MAX_SCALE 8
 
@@ -1004,12 +1004,31 @@ static const char *const cursor_art[LOTR_POINTERS][CURSOR_ART_H] = {
      "KKKKKKKKKKKKK.",
      "..............",
      },
+    {                           /* LOTR_POINTER_TALK */
+     "....KKKKKK........",
+     "..KKDDDDDDK.......",
+     ".KDDDDDDDDDK......",
+     "KDDDDDDLLLLK......",
+     "KDDDDDLLLLLK......",
+     "KDDDDLLLKLLK...K..",
+     "KDDDGLLLKLLK..KLK.",
+     "KDDGLGLLLLLLK..KLK",
+     "KDDGGLLLLLLLK...KK",
+     ".KDDGLLLLLKK..KKK.",
+     ".KDDGLLLLKDK.KLLLK",
+     "..KDGGLLLKDK..KKK.",
+     "...KGGGLLLKK....KK",
+     "...KGGGGLLLK...KLK",
+     "...KGGKKGGGK..KLK.",
+     "...KGGK.KKK....K..",
+     "...KKKK...........",
+     },
 };
 
 /* hot spot in half art pixels: the arrow's tip, the finger's tip,
    the middle of the door */
 static const int cursor_hot2[LOTR_POINTERS][2] = {
-    {0, 0}, {11, 1}, {13, 16}
+    {0, 0}, {11, 1}, {13, 16}, {17, 21}
 };
 
 
@@ -1090,7 +1109,9 @@ cursor_game_ready(void)
         for (y = 0; y < CURSOR_ART_H * s; ++y) {
             row = (Uint32 *)((Uint8 *)surface->pixels + y * surface->pitch);
             for (x = 0; x < CURSOR_ART_W * s; ++x) {
-                colour = cursor_colour(cursor_art[i][y / s][x / s]);
+                /* (rows may be shorter) */
+                colour = x / s < (int) strlen(cursor_art[i][y / s])
+                    ? cursor_colour(cursor_art[i][y / s][x / s]) : 0;
                 row[x] = colour;
             }
         }
@@ -1123,7 +1144,7 @@ lotr_mouse_pointer(int shape)
     if (cursor_game_ready()) {
         cursor = cursor_game_made[shape];
     } else {
-        if (shape == LOTR_POINTER_DOOR)
+        if (shape == LOTR_POINTER_DOOR || shape == LOTR_POINTER_TALK)
             shape = LOTR_POINTER_HAND;
         if (shape == LOTR_POINTER_HAND && lotr_cursor_hand == NULL)
             lotr_cursor_hand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);

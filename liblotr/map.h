@@ -335,6 +335,11 @@ extern void map_explored_clear(void);
 extern Uint8 *map_explored_data(int map);      /* MAP_EXPLORED_SIZE bytes */
 extern int map_is_explored(int map, int x, int y);   /* large tiles */
 
+/* the people the party has come across on this map, itself and what
+   nobody talks to (orcs, trolls, a raft) left out: x, y (map pixels, the
+   feet) and id; how many */
+extern int map_people(int (*out)[3], int max);
+
 /* the whole current map shrunk to w x h map colours, unexplored parts in
    colour unexplored */
 extern void map_render_overview(Uint8 *out, int w, int h, int unexplored);

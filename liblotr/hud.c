@@ -366,6 +366,41 @@ dot_draw(float rgb[3], float away, float unit)
 }
 
 
+/* somebody the party knows: smaller and paler. In p, w x h pixels, at x, y
+   of it; step map pixels a pixel; the party's dot, at gx, gy, stays on top */
+static void
+people_draw(Uint32 *p, int w, int h, float x, float y, float unit,
+            float gx, float gy)
+{
+    static const float dark[3] = { 16, 8, 4 }, pale[3] = { 244, 234, 206 };
+    int i, j, k, reach = (int) (2 * unit) + 1;
+
+    for (j = (int) y - reach; j <= (int) y + reach; ++j)
+        for (i = (int) x - reach; i <= (int) x + reach; ++i) {
+            float rgb[3], away, a, b;
+            Uint32 c;
+
+            if (i < 0 || j < 0 || i >= w || j >= h
+                || hypotf(i + 0.5f - gx, j + 0.5f - gy) < 2.45f * unit)
+                continue;
+            away = hypotf(i + 0.5f - x, j + 0.5f - y);
+            a = inside(away, 1.7f * unit);
+            b = inside(away, 1.1f * unit);
+            c = p[j * w + i];
+            for (k = 0; k < 3; ++k) {
+                rgb[k] = c >> (16 - 8 * k) & 0xff;
+                rgb[k] += (dark[k] - rgb[k]) * a;
+                rgb[k] += (pale[k] - rgb[k]) * b;
+            }
+            p[j * w + i] = (c & 0xff000000u)
+                | (ARGB((int)rgb[0], (int)rgb[1], (int)rgb[2]) & 0xffffff);
+        }
+}
+
+#define PEOPLE 256
+static int people[PEOPLE][3];
+
+
 static void
 eye_draw(int px, int py, Uint32 *out)
 {
@@ -403,6 +438,16 @@ eye_draw(int px, int py, Uint32 *out)
         out[i] = (ARGB((int)rgb[0], (int)rgb[1], (int)rgb[2]) & 0xffffff)
             | (Uint32) (l->alpha * 255) << 24;
     }
+
+    /* those whose dot is wholly on it */
+    for (k = map_people(people, PEOPLE) - 1; k >= 0; --k) {
+        float x = (people[k][0] - px) / HUD_SCALE;
+        float y = (people[k][1] - py) / HUD_SCALE;
+
+        if (hypotf(x, y) < HUD_RADIUS - 1.7f)
+            people_draw(out, EYE, EYE, EYE / 2 + x * unit, EYE / 2 + y * unit,
+                        unit, EYE / 2, EYE / 2);
+    }
 }
 
 
@@ -420,6 +465,11 @@ eye_make(void)
     for (cy = (y - EYE_REACH) / 128; cy <= (y + EYE_REACH) / 128; ++cy)
         for (cx = (x - EYE_REACH) / 128; cx <= (x + EYE_REACH) / 128; ++cx)
             known = known * 31 + map_is_explored(map, cx, cy);
+    /* and who */
+    for (cx = map_people(people, PEOPLE) - 1; cx >= 0; --cx)
+        if (abs(people[cx][0] - x) < EYE_REACH
+            && abs(people[cx][1] - y) < EYE_REACH)
+            known = known * 31 + people[cx][0] * 8192 + people[cx][1];
 
     if (images[HUD_MAP] != 0 && eye_map == map && eye_x == x && eye_y == y
         && eye_hd == lotr_hd() && eye_known == known)
@@ -604,6 +654,8 @@ hud_draw(int steady)
 #define BIG_SCALE  6.0f         /* never closer: map pixels a game pixel */
 
 static int big_image = 0, big_minus = 0, big_hd = 0;
+/* the map pixel at its top left, map pixels a game pixel */
+static float big_x, big_y, big_scale;
 
 void
 hud_big_close(void)
@@ -698,9 +750,57 @@ big_make(float w, float h, int unit)
             p[y * iw + x] = (ARGB((int)rgb[0], (int)rgb[1], (int)rgb[2])
                              & 0xffffff) | (Uint32) (a * 255) << 24;
         }
+    big_x = mx;
+    big_y = my;
+    big_scale = step * unit;
+    for (k = map_people(people, PEOPLE) - 1; k >= 0; --k)
+        people_draw(p, iw, ih, (people[k][0] - mx) / step,
+                    (people[k][1] - my) / step, unit, (px - mx) / step,
+                    (py - my) / step);
     big_image = overlay_image_new(iw, ih, p, 1);
     free(half);
     free(p);
+}
+
+
+/* the name of whose dot the pointer is at */
+static void
+big_who_draw(float tall)
+{
+    int k, best = -1, mx, my, len = 0;
+    float x, y, w, away, near = 4.5f;
+    const Character *c;
+    char text[24];
+
+    if (!lotr_mouse_position(&mx, &my))
+        return;
+    for (k = map_people(people, PEOPLE) - 1; k >= 0; --k) {
+        x = BIG_EDGE + (people[k][0] - big_x) / big_scale;
+        y = BIG_EDGE + (people[k][1] - big_y) / big_scale;
+        away = hypotf(x - mx - 0.5f, y - (my + 0.5f) * tall);
+        if (away < near) {
+            near = away;
+            best = k;
+        }
+    }
+    if (best < 0)
+        return;
+    c = character_get(people[best][2]);
+    while (len < (int) sizeof(c->name) && c->name[len])
+        ++len;
+    while (len > 0 && c->name[len - 1] == ' ')
+        --len;
+    if (len == 0)
+        return;
+    snprintf(text, sizeof(text), "%.*s", len, c->name);
+    x = BIG_EDGE + (people[best][0] - big_x) / big_scale;
+    y = (BIG_EDGE + (people[best][1] - big_y) / big_scale) / tall;
+    w = fight_ui_text_width(text, 6) + 14;
+    x -= w / 2;
+    x = x < 2 ? 2 : x > screen_width - 2 - w ? screen_width - 2 - w : x;
+    y = y < 45 ? y + 5 : y - 21;
+    parchment_paper(x, y, w, 16);
+    fight_ui_text(text, x + 7, y + 5.5f, 6, 0xff301008);
 }
 
 
@@ -732,6 +832,7 @@ hud_big_draw(const char *name)
                     o->cy - o->ry, 2 * o->rx, 2 * o->ry, 0xffffffff);
 
     /* the region, on a slip of parchment */
+    big_who_draw(tall);
     tw = fight_ui_text_width(name, 7.25f);
     parchment_paper((screen_width - tw) / 2 - 12, 2, tw + 24, 20);
     fight_ui_text(name, (screen_width - tw) / 2, 9, 7.25f, 0xff301008);

@@ -132,6 +132,8 @@ int game_spot_running = 0;
 /* a new map was entered, autosave once the game is idle */
 static int game_autosave_pending = 0;
 
+static int walk_off_id = -1, walk_off_x, walk_off_y;       /* game_walk_off() */
+
 /* game timer */
 int game_timer = -1;
 
@@ -235,6 +237,7 @@ game_load_map(int map)
     if (game_map_id >= 0 && map != game_map_id)
         game_autosave_pending = 1;
     game_walk_cancel();
+    walk_off_id = -1;
 
 #ifdef TTT
     map_exit_building();
@@ -1102,6 +1105,49 @@ static int walk_x, walk_y;      /* cell the party should be on */
 static int talk_target = -1;    /* walking to talk to this character */
 static int talk_slot = -1;      /* ... the one in this map character slot */
 static int talk_paused = 0;     /* a dialog interrupted that walk */
+
+
+/*
+  somebody on their way out (Lobelia with her key): the script has gone on,
+  and for it and for saves they are gone already (map -1)
+*/
+
+int
+game_is_walking_off(int id)
+{
+    return id >= 0 && id == walk_off_id;
+}
+
+static void
+game_walk_off_end(void)
+{
+    /* (unless a script has put them somewhere again) */
+    if (walk_off_id >= 0 && character_get(walk_off_id)->map == -1)
+        map_remove_character(walk_off_id);
+    walk_off_id = -1;
+}
+
+void
+game_walk_off(int id, int x, int y)
+{
+    game_walk_off_end();
+    if (!character_exists(id))
+        return;
+    walk_off_id = id;
+    walk_off_x = x;
+    walk_off_y = y;
+    character_get(id)->map = -1;
+}
+
+static void
+game_walk_off_frame(void)
+{
+    if (walk_off_id < 0)
+        return;
+    if (character_get(walk_off_id)->map != -1
+        || !map_character_move(walk_off_id, walk_off_x, walk_off_y, 0xff))
+        game_walk_off_end();
+}
 
 
 /* stop walking, but remember whom to talk to */
@@ -2256,6 +2302,8 @@ game_next_frame(void)
     if (game_actual_spot == NULL)
         game_spot_running = 0;
 
+    game_walk_off_frame();
+
 #ifdef DEMO
     if (demo_state < 0x100) {
         demo_frame();
@@ -2354,6 +2402,9 @@ exit_found:
     } else {                    /* if( !game_spot_running  ) */
 
         game_spot_running = spot_continue(game_actual_spot);
+        /* it told of things to take, or waits for something the party has */
+        if (!game_spot_running && !gui_mode() && !combat_get_mode())
+            gui_script_rests();
     }
 
     if (!gui_mode()) {
@@ -2400,7 +2451,7 @@ game_next_move(Character *character, int *dx, int *dy)
     }
     /* the leader takes its step in every game frame, the party follows
        it (game_follow_leader()) */
-    if (character != leader
+    if (character != leader && !game_is_walking_off(character->id)
         && !(game_follow && game_moving && game_in_party(character)))
         return 0;
     character_next_move(character, dx, dy);

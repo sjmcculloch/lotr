@@ -37,6 +37,7 @@
 #include "lotr.h"
 #include "fightui.h"
 #include "charsheet.h"
+#include "dogface.h"
 #include "combat.h"
 #include "game.h"
 #include "gui.h"
@@ -893,6 +894,12 @@ creature_canvas(const Character *c)
     return out;
 }
 
+static int
+letter_index(char c)
+{
+    return c >= 'a' ? c - 'a' : 26 + c - 'A';
+}
+
 static void
 face_draw(const Character *c, float x, float y, float w, float h, int alpha)
 {
@@ -901,7 +908,9 @@ face_draw(const Character *c, float x, float y, float w, float h, int alpha)
     Portrait *p = c->portrait == PORTRAIT_NOT_DRAWN ? NULL
         : portrait_get(c->portrait);
     int enemy = p == NULL || p->pixmap == NULL;
-    int id = enemy ? c->type_id : c->portrait;
+    /* (the dogs have the wolf's: theirs is ours) */
+    int dog = c->type_id == 0x03 || c->type_id == 0x84;
+    int id = dog ? -1 : enemy ? c->type_id : c->portrait;
     float sx, sy, sw, sh;
     int i;
 
@@ -913,7 +922,13 @@ face_draw(const Character *c, float x, float y, float w, float h, int alpha)
 
         if (faces_n == FACES_MAX)
             return;
-        if (!enemy && p->pixmap->width > 0 && p->pixmap->height > 0) {
+        if (dog) {
+            canvas = canvas_new(DOG_W, DOG_H);
+            for (i = 0; i < DOG_W * DOG_H; ++i)
+                canvas.p[i] =
+                    dog_colours[letter_index(dog_face[i / DOG_W][i % DOG_W])];
+            i = faces_n;
+        } else if (!enemy && p->pixmap->width > 0 && p->pixmap->height > 0) {
             canvas = canvas_new(p->pixmap->width, p->pixmap->height);
             canvas_pixmap(&canvas, p->pixmap, p->palette->colors, 0, 0,
                           canvas.w, canvas.h, 0, 0);
@@ -942,6 +957,13 @@ face_draw(const Character *c, float x, float y, float w, float h, int alpha)
     overlay_picture(OVERLAY_TOP, faces[i].image, sx, sy, sw, sh,
                     origin_x() + x * UNIT, y * UNIT, w * UNIT, h * UNIT,
                     (Uint32) alpha << 24 | 0xffffff);
+}
+
+
+void
+fight_ui_face(const Character *c, float x, float y, float w, float h)
+{
+    face_draw(c, (x - origin_x()) / UNIT, y / UNIT, w / UNIT, h / UNIT, 255);
 }
 
 

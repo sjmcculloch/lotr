@@ -147,6 +147,23 @@ at a data folder.
   that member chosen. Hand pointer over the leader when it would open.
   Harness-checked on real data (outside the repo): Bilbo's chest
   (Picklock, then Get), Bag End key and door.
+- **Giving and taking in one click** (parchment scrolls only):
+  `gui_script_rests()`, called when a script ends or stops at an ACTION: if
+  it waits for a TRADE (`spot_waiting_trades()`) of something somebody in the
+  party has, to somebody near, `dialog_talk_choice_show()` opens with "Give
+  <item>" rows (`gui_gives()`, codes GIVE_CODE + item, `gui_give()` does what
+  TRADE does); a click on them (`gui_talk_to()`) brings it up again. If it
+  told something (TEXT) and things lie there (OBJECTS_HERE), the GET scroll
+  opens, once per state of the pile (`gui_take_offer()`).
+- **Walking off:** an NPC_MOVE followed only by SOUND and NPC_DELETE of the
+  same person (`spot_walks_off()`; in Vol. I only Lobelia's) does not hold the
+  game: `game_walk_off()` walks them out while the script and the player go
+  on. For saves they are gone at once (map -1); no clicks, hover or lists.
+- **Faces beside the text:** `parchment_face(id)` before `draw_scroll()` puts
+  that person's portrait at the sheet's left edge (talk, question and choice
+  scrolls, `gui_scroll_face()`; not with the original menu bar, which shows
+  it). The dogs (3, 132) have the wolf's portrait in the original;
+  `fightui.c` shows ours (`dogface.h`).
 - **Shop:** GET with `dialog_get_to_buy` shows the silver on the scroll's
   second line, or what came of the last choice (`dialog_buy_note`:
   bought, can carry no more, too little silver); the list stays open.
@@ -237,7 +254,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   over it, made by `tools/hdpack/whole_map.py`); unexplored is brown.
   Tab with this bar opens the same map over the whole screen
   (`hud_big_draw()`, `gui_big_map()`): zoomed to what is explored, a - to
-  close it where the + was. The other bars keep the original overview.
+  close it where the + was. Pale dots on both are `map_people()`: everyone
+  seen on this map (`map_seen`, on load those standing where it is explored),
+  foes and things left out by portrait; names on the big one. The other bars keep the original overview.
   Only with this bar: the leader's scroll adds Cast a spell and Belongings
   (`gui_here_leader_rows()`; not on arrival at a spot), right click on a
   person (`person_click`) opens Talk / Attack once in range, party
@@ -377,7 +396,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus
   loss / view change from Pixel shape or Widescreen);
-  `lotr_mouse_pointer(LOTR_POINTER_ARROW|HAND)` sets the pointer: the
+  `lotr_mouse_pointer(LOTR_POINTER_ARROW|HAND|DOOR|TALK)` sets the pointer
+  (TALK, a talking face, over people outside the party): the
   game's own (setting `cursor` = game|system, default game, settings
   row "Mouse pointer"; `lotr_cursor_game()`) are an arrow and a pointing
   hand drawn as 14x17 pixel art in `lotr_sdl2.c` (`cursor_art`, menu
@@ -556,6 +576,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `hd3d_clock()`; while any shows, `lotr_hd_animating()` is true). No
   water.txt: the original's tiles, as before. Order after painting a map:
   paint_map, clean_cells, paint_rooms, paint_wilds, whole_map;
+  `paint_bridges.py` (numpy), after paint_wilds: the wooden bridges with
+  stone walls (maps 0, 2) drawn anew, lone specks of the original taken off
+  roads (0, 2, 4);
   `paint_lands.py` (numpy, a few minutes a map) does maps 6, 12 (set 290) and
   10 (set 322) alone, water and all, with the rules of the three; then
   whole_map. Set 322 is set 2's drawing in other colours (`LORIEN` turns them

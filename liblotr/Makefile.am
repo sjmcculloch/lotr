@@ -26,7 +26,7 @@ liblotr_la_SOURCES = \
 	drawlist.c \
 	drawlist.h \
 	charsheet.c \
-	charsheet.h \
+	charsheet.h dogface.h \
 	fightui.c \
 	fightui.h \
 	parchment.c \

@@ -203,6 +203,11 @@ extern void gui_look_frame(void);
    something (setting here_menu) */
 extern void gui_here_arrived(void);
 
+/* game.c: a script has ended, or come to where it waits: if it told of
+   things lying here, a scroll offers them; if it waits for something the
+   party can give to somebody near, the player is asked about it */
+extern void gui_script_rests(void);
+
 
 #ifdef TTT
 /* dialog when starting TTT */

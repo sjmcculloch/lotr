@@ -61,13 +61,13 @@ MOUSE
   Party bar (setting)      click a face: make them leader; right
                            click a face: their items (see PARTY BAR)
   Pointer on someone       shows their name; the pointer turns into a
-                           hand over someone a click would talk to,
-                           or a party member a click would make leader,
+                           talking face over someone to talk to, a
+                           hand over a party member a click would make leader,
                            or the leader when something can be done here,
                            or a sign, shelf or chest a click would use
 The keyboard works as before. A key, or a dialog opening, stops a walk.
 The pointer hides after a few seconds without moving.
-The pointer is the game's own, a gold arrow and pointing hand drawn in
+The pointer is the game's own, a gold arrow, hand, door and talking face, in
 the menu's colours and sized with the window; "Mouse pointer" in the
 settings switches to the normal Windows pointers (System).
 Names show on the map only, for your party too (gold for others, pale
@@ -183,7 +183,9 @@ the others. The words Skills and Spells open the lists to use them.
 The faces stay; the rest is done by clicking on things:
 
   Round map    upper right; brown is where you have not been. Click it,
-               or the + on its rim, for the whole map (Tab)
+               or the + on its rim, for the whole map (Tab). The gold dot
+               is your party, small pale dots are people you have come
+               across; on the whole map, point at one for the name
   Scroll       at its left foot: the journal (J)
   Cog          at its right foot: the options (O)
   A person     left click: walk up and talk. Someone who would join also
@@ -193,6 +195,12 @@ The faces stay; the rest is done by clicking on things:
                spell, and Belongings (items, to use, give or drop)
   The others   Make leader, or Belongings
   Shelves, chests, doors, signs: click them, as before
+
+With "Scrolls: Parchment", somebody who wants a thing your party carries
+(Lobelia and her key) gets a scroll with Talk and Give: one click hands it
+over, whoever has it. It opens by itself, and again when you click them.
+Things a story leaves you (a shovel for a dog) are offered the same way.
+Whoever speaks is shown beside their words.
 
 To send someone away press T, then Dismiss. All other keys (F G T U K M I)
 work too. In fights nothing changes.
