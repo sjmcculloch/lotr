@@ -268,10 +268,12 @@ Built with the Shire's trees (no credits): workspace
 `~/.cache/lotr-fighttest/forest/`, scripts copied to `hd-source/3d/forest/`.
 `make.sh <map>` places, renders and checks; then `paint_rooms.py` over the
 new `_clean` cells, then `walk_trees.py`. The result, only additions to the
-installed pack, is `forest/new/` (props/2, props/4, `_clean` cells of maps 2
+installed pack (installed 22 Dec 2026), is `forest/new/` (props/2, props/4, `_clean` cells of maps 2
 and 4; 1.1 GB). Models with the new upward swing: `swing/m/*.glb` there
 (made from the installed ones by `tools/hdpack/swing_up.py`; run it once
-only on a model). Ruins, standing stones, boulder walls and rivers are
+only on a model); installed too, the ones before are in
+`hd-source/3d/live/models-before-swing/`, the exe before is
+`lotr.exe.pre-forest`. Ruins, standing stones, boulder walls and rivers are
 still painted or the original's.
 
 ## What could come next
