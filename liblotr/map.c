@@ -38,6 +38,7 @@
 #include "graphics.h"
 #include "utils.h"
 #include "drawlist.h"
+#include "lotr_sdl.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1713,6 +1714,9 @@ terrain_free(int x, int y)
 }
 
 
+static int map_ground_free(int x, int y, int trees);
+
+
 /*
   can character move to (x,y)?
 */
@@ -1737,7 +1741,28 @@ map_can_move_to(Character *character, int x, int y)
             return 0;
     }
 
-    return map_terrain_free(x, y);
+    if (map_terrain_free(x, y))
+        return 1;
+
+    /* under an HD tree when the look went back to the original's: out */
+    return !map_ground_free(character->x / 4, character->y / 4, 0)
+        && map_ground_free(x, y, 1);
+}
+
+
+/* the three cells someone on cell x, y stands on; trees: the ground under
+   the crowns of the HD trees counts as free */
+static int
+map_ground_free(int x, int y, int trees)
+{
+    int i;
+
+    for (i = 0; i < 3; ++i)
+        if (!terrain_free(x + i, y + 1)
+            && !(trees && lotr_hd_under_tree(map_id, x + i, y + 1)))
+            return 0;
+
+    return 1;
 }
 
 
@@ -1746,8 +1771,7 @@ map_can_move_to(Character *character, int x, int y)
 int
 map_terrain_free(int x, int y)
 {
-    return terrain_free(x, y + 1) &&
-        terrain_free(x + 1, y + 1) && terrain_free(x + 2, y + 1);
+    return map_ground_free(x, y, lotr_hd() && lotr_hd_props());
 }
 
 

@@ -96,6 +96,10 @@ int gui_click_talk = 1;
    here_menu = on|off) */
 int gui_here_menu = 1;
 
+/* conversations that say "See paragraph number 54." show that paragraph of
+   the printed book (setting book_paragraphs = on|off) */
+static int gui_book_paragraphs = 1;
+
 /* topics to click in the question dialog (setting talk_topics) */
 #define TALK_TOPICS_OFF  0
 #define TALK_TOPICS_SEEN 1      /* only what the player has come across */
@@ -183,6 +187,8 @@ gui_init(void)
 
         if (lotr_setting_get("click_talk", v, sizeof(v)))
             gui_click_talk = strcmp(v, "off") != 0;
+        if (lotr_setting_get("book_paragraphs", v, sizeof(v)))
+            gui_book_paragraphs = strcmp(v, "off") != 0;
         if (lotr_setting_get("here_menu", v, sizeof(v)))
             gui_here_menu = strcmp(v, "off") != 0;
         if (lotr_setting_get("hover_names", v, sizeof(v)))
@@ -1059,6 +1065,17 @@ main_menu_show(void)
    back to the map instead of to TALK TO WHO */
 static int talk_direct = 0;
 
+/* the book's paragraphs somebody's words point to: shown one after the
+   other, then the talk goes on (talk_pages_show()) */
+#define TALK_PAGES 16
+static int talk_pages[TALK_PAGES];
+static int talk_pages_num = 0;  /* 0: none are being shown */
+static int talk_pages_pos;
+static int talk_pages_text;     /* the talk they belong to */
+static int talk_pages_character;
+static int talk_pages_lead;     /* it has words of its own before them */
+static int talk_pages_done = 0; /* the talk is drawn after its paragraphs */
+
 /* the main menu with the party bar: nothing on the screen shows it, so
    nobody may be left in it (after TALK's eXit, say): the map would stand
    still and take no clicks. Only a character just chosen (C) keeps it, for
@@ -1071,6 +1088,7 @@ quit_menu()
     dialog_mode = DIALOG_NONE;
     choosed_character = NULL;
     talk_direct = 0;
+    talk_pages_num = 0;
     sheet_active = 0;
 
     if (combat_get_mode()) {
@@ -1273,6 +1291,8 @@ gui_message(const char *text, int small_window)
 }
 
 
+static void talk_pages_show(void);
+
 /*
   parse message keyboard input
 */
@@ -1280,6 +1300,13 @@ void
 dialog_message_key(int key)
 {
     if (key == KEY_ENTER || key == ' ' || key == 'x') {
+        if (talk_pages_num) {
+            /* eXit leaves out the ones to come (they are in the journal) */
+            if (key == 'x')
+                talk_pages_pos = talk_pages_num;
+            talk_pages_show();
+            return;
+        }
         if (dialog_mode == DIALOG_DIED) {
             if (dialog_died_show_cartoon)
                 cartoon_play("cart10");
@@ -2820,6 +2847,14 @@ dialog_view_key(int key)
 
 
 
+/* GET: what is offered is for sale; its rows, and the line on the silver
+   (the last one), with what came of the last choice: a format for the
+   silver, or NULL */
+int dialog_get_to_buy;
+char dialog_buy_texts[11][24];
+static const char *dialog_buy_note = NULL;
+
+
 /*
   draw list dialog
  */
@@ -2857,7 +2892,12 @@ dialog_list_draw(int can_change_character)
         snprintf(lines[text_lines], sizeof(lines[0]), "<                  >");
         memcpy(lines[text_lines++] + (20 - name_len) / 2,
                 choosed_character->name, name_len);
-        strncpy(lines[text_lines++], "", 20);
+        /* a shop: their silver, and what came of the last choice */
+        if (dialog_mode == DIALOG_GET && dialog_get_to_buy)
+            snprintf(lines[text_lines++], sizeof(lines[0]), "%.20s",
+                     dialog_buy_texts[10]);
+        else
+            strncpy(lines[text_lines++], "", 20);
     }
 
     if (dialog_list_num > 5)
@@ -3210,8 +3250,6 @@ dialog_use_show(void)
 
 
 Uint8 *dialog_get_objects;
-int dialog_get_to_buy;
-char dialog_buy_texts[11][20];
 
 
 void
@@ -3244,7 +3282,10 @@ dialog_get_show(void)
     dialog_list_num = i;
 
     if (dialog_get_to_buy) {
-        snprintf(dialog_buy_texts[10], sizeof(dialog_buy_texts[0]), "Silver Pennies:%d", game_get_silver());
+        snprintf(dialog_buy_texts[10], sizeof(dialog_buy_texts[0]),
+                 dialog_buy_note ? dialog_buy_note : "Silver Pennies: %d",
+                 game_get_silver());
+        dialog_buy_note = NULL;
         dialog_list_name = dialog_buy_texts[10];
     } else
         dialog_list_name = "TAKE ITEM(S)";
@@ -3906,6 +3947,7 @@ dialog_talk_who_show(void)
 */
 
 void dialog_talk_show(int character_id, int text_id);
+void dialog_talk_key(int key);
 
 static void
 dialog_talk_leave(void)
@@ -4066,6 +4108,61 @@ Character *dialog_questioned_character;
 int dialog_talk_character_text;
 int dialog_talk_character_id;
 
+/*
+  finds the paragraphs a text sends the reader of the book to ("See
+  Paragraphs #9, #149, and #3."); returns how many, and where that sentence
+  starts in *lead
+ */
+static int
+talk_pages_find(const char *text, int *pages, int *lead)
+{
+    const char *s;
+    int num = 0;
+
+    for (s = text; *s; ++s)
+        if (!SDL_strncasecmp(s, "See paragraph", 13))
+            break;
+    *lead = (int)(s - text);
+
+    while (*s && num < TALK_PAGES) {
+        if (*s >= '0' && *s <= '9') {
+            int n = (int)strtol(s, (char **)&s, 10);
+
+            if (n >= 1 && n <= PARAGRAPHS_NUM)
+                pages[num++] = n;
+        } else
+            ++s;
+    }
+
+    return num;
+}
+
+
+
+/*
+  shows the next paragraph of the talk, or goes on with the talk
+ */
+static void
+talk_pages_show(void)
+{
+    if (talk_pages_pos < talk_pages_num) {
+        gui_paragraph(talk_pages[talk_pages_pos++]);
+        return;
+    }
+
+    talk_pages_num = 0;
+    talk_pages_done = 1;
+    gui_clear();
+    game_draw_map();
+    dialog_talk_show(talk_pages_character, talk_pages_text);
+    talk_pages_done = 0;
+    /* they said nothing else and there is nothing to ask */
+    if (!talk_pages_lead && dialog_questioned_character == NULL)
+        dialog_talk_key('x');
+}
+
+
+
 /* for the journal: keyword of the question being answered, and whether
    the answer is just the character's reply to an unknown question */
 static char dialog_talk_topic[24];
@@ -4081,6 +4178,7 @@ dialog_talk_show(int character_id, int text_id)
     const char *formatted_text[MAX_MESSAGELINES];
     const char *scroll_text[7];
     char *text;
+    char lead[256];
     int lines;
     int i;
 
@@ -4125,10 +4223,39 @@ dialog_talk_show(int character_id, int text_id)
 #endif
                 text = game_get_text(text_id);
 
-            if (!dialog_talk_default_answer)
+            if (!dialog_talk_default_answer && !talk_pages_done)
                 journal_add_talk(character->name,
                                  dialog_talk_topic[0] ? dialog_talk_topic
                                  : NULL, text);
+
+            if (gui_book_paragraphs && paragraphs != NULL) {
+                int pages[TALK_PAGES], start;
+                int num = talk_pages_find(text, pages, &start);
+
+                if (num && !talk_pages_done) {
+                    for (i = 0; i < num; ++i) {
+                        talk_pages[i] = pages[i];
+                        journal_add_paragraph(pages[i]);
+                    }
+                    talk_pages_num = num;
+                    talk_pages_pos = 0;
+                    talk_pages_lead = start > 0;
+                    talk_pages_character = character_id;
+                    talk_pages_text = dialog_talk_character_text;
+                    dialog_talk_topic[0] = 0;
+                    dialog_talk_default_answer = 0;
+                    talk_pages_show();
+                    return;
+                }
+                if (num) {
+                    /* what they said besides, or else just who it is */
+                    if (start > 0)
+                        snprintf(lead, sizeof(lead), "%.*s", start, text);
+                    else
+                        snprintf(lead, sizeof(lead), "%s", character->name);
+                    text = lead;
+                }
+            }
         }
         dialog_talk_topic[0] = 0;
         dialog_talk_default_answer = 0;
@@ -5176,15 +5303,30 @@ dialog_list_key(int key)
                     return;
             }
 
-            if (dialog_get_to_buy &&
-                (choosed_character->items_num == 10
-                 || !game_pay_silver(object_price(item))))
-                break;
+            if (dialog_get_to_buy) {
+                if (choosed_character->items_num == 10) {
+                    dialog_buy_note = "Can carry no more";
+                    dialog_get_show();
+                    break;
+                }
+                if (!game_pay_silver(object_price(item))) {
+                    dialog_buy_note = "Only %d silver";
+                    dialog_get_show();
+                    break;
+                }
+                dialog_buy_note = "Bought. Silver: %d";
+            }
 
             if (!dialog_get_objects[code] == 0 &&
                 !character_add_item(choosed_character, item) &&
-                !character_add_skill(choosed_character, item))
+                !character_add_skill(choosed_character, item)) {
+                if (dialog_get_to_buy) {
+                    game_add_silver(object_price(item));
+                    dialog_buy_note = "Cannot take that";
+                    dialog_get_show();
+                }
                 break;
+            }
 
             if (!dialog_get_to_buy) {
                 for (; dialog_get_objects[code] != 0xff && code + 1 < 10;

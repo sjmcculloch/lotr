@@ -20,6 +20,8 @@ PIL, no ffmpeg), except `paint_indoor.py`, which needs numpy
 | `characters.json`       | the recipe of each character (prompts, PixelLab id, fitting settings) |
 | `make_test_tiles.py`    | labelled 4x test tiles for one tile set             |
 | `paint_map.py`          | paint a map's ground as seamless map-cell art (Shire rules) |
+| `paint_rooms.py`        | then the insides of the houses on it: plank floors, the original's walls and furniture |
+| `walk_trees.py`         | which ground under the crowns of the HD trees can be walked (`props/<map>/walk.txt`) |
 | `paint_indoor.py`       | paint the indoor maps (set 10): planks, flagstones, cave earth, stones, snow and ice (numpy) |
 | `pixellab.py`           | minimal client for PixelLab's MCP server (module + CLI) |
 | `pngio.py`, `recipes.py`| PNG reader/writer, recipe loader                    |
@@ -176,8 +178,8 @@ Limitations:
   Vol. I tile set 2, the Shire, only. Other tile sets need their own.
 - They are heuristics: a few stray dots of the original stay where a
   pixel was taken for detail.
-- Only the Shire's round doors were checked; other buildings and
-  man-made things may be painted over or kept unevenly.
+- It takes the floorboards inside houses for dirt and paints over the
+  furniture: run `paint_rooms.py` over its cells.
 - Animated (palette-cycling) tiles are left transparent: the engine shows
   the original tiles there, not painted art.
 

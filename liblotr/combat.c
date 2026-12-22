@@ -392,8 +392,7 @@ combat_area_init(void)
         for (j = 0; j < COMBAT_HEIGHT; ++j) {
             x = combat_x + i;
             y = combat_y + j;
-            if (terrain_free(x, y + 1) &&
-                terrain_free(x + 1, y + 1) && terrain_free(x + 2, y + 1))
+            if (map_terrain_free(x, y))
                 combat_area[i][j] = COMBAT_AREA_OPEN;
             else
                 combat_area[i][j] = COMBAT_AREA_BLOCKED;

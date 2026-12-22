@@ -6,6 +6,14 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- From Scott's play session (2026-12-22, later): shops say what came of a
+  purchase; "See paragraph 54" in talk shows the paragraph; the HD houses
+  of maps 0, 2 and 4 have their floors and furniture back
+  (`paint_rooms.py`); only the trunks of single HD trees block
+  (`walk_trees.py`, map 0, `hd/props/0/walk.txt`). Its inputs
+  `terrain0.bin` and `spots0.txt` and the harness that writes them (`t3.c`,
+  mode `tdump`) are in `~/.cache/lotr-fighttest`. After painting a map
+  again: paint_map.py, clean_cells.py, then paint_rooms.py.
 - New fight screen (2026-12-22, `fightui.c`, `overlay.c`; setting
   `fight_screen = new`, default original): the "No Panel" mockup built
   into the game, with the original's fighting styles. Fights played to

@@ -84,6 +84,7 @@
 #define PROPS_MAX       65536   /* placements per map */
 #define FOOT_DX         12      /* feet from the character_draw() point */
 #define FOOT_DY         4
+#define WALK_CELLS      1024    /* a map is so many 8x8 cells wide, high */
 #define PROPS_BUDGET    (256 << 20)  /* texture bytes kept, at most */
 #define FADE_ALPHA      0.4f    /* a prop over a party member, faded */
 #define FADE_MS         150.0f  /* time to fade (and to come back) */
@@ -122,6 +123,7 @@ typedef struct
     float *fade;                /* per prop: 0 clear .. 1 faded */
     int *fading;                /* props with fade > 0 */
     int nfading;
+    Uint8 *walk;                /* a bit per cell: ground under a crown */
 } PropMap;
 
 /* a prop in the frame being drawn */
@@ -410,7 +412,43 @@ props_free_map(PropMap *pm)
     free(pm->props);
     free(pm->fade);
     free(pm->fading);
+    free(pm->walk);
     free(pm);
+}
+
+
+/* read hd/props/<map>/walk.txt ("free <x> <y> <width>", cells): the
+   ground under the crowns of the trees, where one can walk while the
+   trees are shown (made by tools/hdpack/walk_trees.py) */
+static void
+props_read_walk(PropMap *pm, const char *dir)
+{
+    char path[1200], buf[256];
+    FILE *f;
+    int x, y, w, errors = 0;
+
+    snprintf(path, sizeof(path), "%s/walk.txt", dir);
+    if ((f = fopen(path, "rb")) == NULL)
+        return;
+    if ((pm->walk = calloc(WALK_CELLS, WALK_CELLS / 8)) == NULL) {
+        fclose(f);
+        return;
+    }
+    while (fgets(buf, sizeof(buf), f) != NULL) {
+        if (buf[0] == '#' || buf[0] == '\n' || buf[0] == '\r')
+            continue;
+        if (sscanf(buf, "free %d %d %d", &x, &y, &w) != 3 || x < 0 || y < 0
+            || w < 1 || y >= WALK_CELLS || x >= WALK_CELLS
+            || w > WALK_CELLS - x) {
+            ++errors;
+            continue;
+        }
+        for (; w > 0; --w, ++x)
+            pm->walk[y * (WALK_CELLS / 8) + x / 8] |= 1 << (x & 7);
+    }
+    fclose(f);
+    if (errors)
+        fprintf(stderr, "lotr: hd: %s: %d bad lines\n", path, errors);
 }
 
 
@@ -469,6 +507,7 @@ props_index(int map)
         props_free_map(pm);
         return;
     }
+    props_read_walk(pm, dir);
     maps[map] = pm;
 }
 
@@ -481,6 +520,19 @@ hdprops_active(int map)
     if (!indexed[map])
         props_index(map);
     return maps[map] != NULL;
+}
+
+
+int
+hdprops_under_tree(int map, int x, int y)
+{
+    if (map < 0 || map >= PROPS_MAP_IDS || x < 0 || y < 0
+        || x >= WALK_CELLS || y >= WALK_CELLS)
+        return 0;
+    if (!indexed[map])
+        props_index(map);
+    return maps[map] != NULL && maps[map]->walk != NULL
+        && (maps[map]->walk[y * (WALK_CELLS / 8) + x / 8] >> (x & 7) & 1);
 }
 
 

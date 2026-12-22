@@ -30,6 +30,10 @@ extern int hdprops_enabled(void);
    usable placement? (hd.c then prefers the "_clean" map-cell art) */
 extern int hdprops_active(int map);
 
+/* is terrain cell x, y (8x8 map pixels) only under the crown of a tree
+   (walk.txt), props on or off? */
+extern int hdprops_under_tree(int map, int x, int y);
+
 /* start a frame: find the props in the map window and, for each, the
    draw-list item it must be drawn before. ox, oy, t: the in-between
    offset and time, as hd_draw() uses them; mod: the map fade */

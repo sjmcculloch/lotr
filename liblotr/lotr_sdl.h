@@ -189,6 +189,10 @@ extern void lotr_set_hd_models(int on);
 extern int lotr_hd_props(void);
 extern void lotr_set_hd_props(int on);
 
+/* terrain cell x, y of a map lies under the crown of an HD tree, clear of
+   its trunk: free to walk while the trees are shown (HD and its props) */
+extern int lotr_hd_under_tree(int map, int x, int y);
+
 /* HD in-between frames: can the frame just shown be shown again part of
    the way to the next game tick? Only while HD draws the map and the
    pack has in-between walking frames (hd/shapes/<character>/

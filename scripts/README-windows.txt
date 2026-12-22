@@ -217,6 +217,19 @@ marks your party. Tab, X or Esc closes it. What you have explored is
 part of each saved game; games saved before this version start with
 nothing explored. At night the map is drawn as dark as the game.
 
+THE PARAGRAPH BOOK
+------------------
+Where people used to send you to the printed book ("See paragraph number
+54."), the paragraph itself is shown, then the conversation goes on. With
+several, X skips the rest; they are all in the journal. For the original
+message: book_paragraphs = off in settings.txt.
+
+SHOPS
+-----
+Get (G) in a shop lists the goods; click one, or press its number, to buy
+it for the person named at the top (< > for another). The line under the
+name tells your silver and whether the purchase went through.
+
 JOURNAL
 -------
 J opens your journal: the story paragraphs you have read, what people

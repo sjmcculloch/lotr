@@ -128,6 +128,16 @@ at a data folder.
   that member chosen. Hand pointer over the leader when it would open.
   Harness-checked on real data (outside the repo): Bilbo's chest
   (Picklock, then Get), Bag End key and door.
+- **Shop:** GET with `dialog_get_to_buy` shows the silver on the scroll's
+  second line, or what came of the last choice (`dialog_buy_note`:
+  bought, can carry no more, too little silver); the list stays open.
+- **Under the trees:** the original blocks all a tree's picture covers.
+  `hd/props/<map>/walk.txt` (`free <x> <y> <width>`, 8x8 px cells; made by
+  `tools/hdpack/walk_trees.py`, which never joins parts of the map the
+  original keeps apart, nor opens a way round a command spot) lists the
+  ground under the crowns of single trees; `map_terrain_free()` counts it
+  as free while HD and its props are on. With them off,
+  `map_can_move_to()` still lets someone who stands there walk out.
 - **Following:** `game_follow_leader()` walks the party along the shortest
   way to the leader (`game_follow_search()`: steps outward from the leader,
   at most 40, stops once every standing member is reached). In the open the
@@ -326,6 +336,12 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   Seen offers what was asked of anyone or read, plus NEWS always (the
   universal opener gives nothing away); order: asked of this NPC, NEWS,
   the rest.
+- **Book paragraphs in talk** (setting `book_paragraphs` = on|off, default
+  on, settings.txt only): a talk text that says "See paragraph ..." shows
+  those paragraphs (`talk_pages_*` in gui.c; several one after the other,
+  X skips the rest, all go in the journal), then the talk scroll with
+  the words before that sentence, or the name; with neither words nor
+  questions it does what eXit does (spot QUESTION actions still fire).
 - **Data paths:** `lotr_data_directory()` in `utils.c` resolves `$LOTR_DATA`,
   then `<exe dir>/cd`, then the compiled default. Saves: `<exe dir>/saves`
   on Windows, `~/.lotr` elsewhere. Reads go through `lotr_fopen()` /
@@ -430,6 +446,10 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   pack) and makes labelled test tiles; `paint_map.py` paints a map's
   ground as map-cell art from four textures (colour rules tuned for the
   Shire, set 2, only; whole map 0 = 4096 files, ~340 MB, ~7 min);
+  `paint_rooms.py` goes over its cells afterwards for the houses on those
+  maps (2, 4 and 0): plank floors, furniture and walls back from the
+  original (paint_map.py takes floorboards for dirt); run it from
+  paint_map.py's cells, after clean_cells.py;
   `paint_indoor.py` does the indoor maps of set 10 (1, 3, 5, 7, 11)
   procedurally: planks, hall flagstones, cave earth, rock stones, and
   snow/ice for map 7's icy area (by tile id, 452-493); plain
