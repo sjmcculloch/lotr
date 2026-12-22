@@ -623,6 +623,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   78, 30, 18, 24 + 0-3 walk, 4 attack, 5 stand; banks 228, 234, 240, 246
   axe, 270 bow. A mesh node `weapon_-1` shows whenever no weapon does:
   Gandalf's staff.
+  Barrow-wight 151 (shapes 156-161, no weapon), troll 154 (126-131; banks 456
+  + 6 * class: 486 mace, 492 club), ghosts 147, 207 (204-209, bank 528).
   Setting `hd_models` (on|off,
   settings row "HD 3D figures"); loaded lazily, freed by `hd_flush()`;
   a bad file is logged once and the pack is used. ~0.8 ms per figure

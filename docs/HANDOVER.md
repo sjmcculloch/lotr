@@ -6,6 +6,11 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- Barrow-wight, troll, ghost and Ghostking as 3D figures (2026-12-22, Meshy
+  84 credits of a 100 cap; the ghosts are the man of Bree recoloured).
+  `hd-source/3d/creatures-set/`, how in `3d/wight/README.txt`; seen in real
+  fights in the harness. Not installed yet. Left in 2D: spiders, tentacles,
+  Balrog, eagle.
 - F12 notes and a rehearsal of the whole game (2026-12-22). Harness
   `film/note.c` (F12) and `film/reh.c`: a bot that is put into every script
   spot it can stand in and clicks and types at random, fights, and must get
@@ -312,7 +317,7 @@ Blender 4.5.3 runs headless from `~/tools/blender-4.5.3-linux-x64/blender`.
 ## Services
 
 - Meshy: key in `~/.config/lotr/meshy_key`, read only by the client
-  script, never printed or committed. Balance 192 credits (after the
+  script, never printed or committed. Balance 108 credits (after the
   people of Bree). Every spend
   needs Scott's OK with a stated cap; check the balance before and after.
   Rough costs: a character about 42 credits, a prop model about 34, an
