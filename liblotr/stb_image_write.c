@@ -1,4 +1,4 @@
-/* stb_image_write implementation for the tools (public domain, see
+/* stb_image_write implementation (public domain, see
    stb_image_write.h); its own compile unit so its warnings stay here */
 
 #if defined(__GNUC__)

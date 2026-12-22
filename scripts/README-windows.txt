@@ -439,7 +439,16 @@ CONTROLS
   F8              HD map on/off
   F10             display: sharp pixels / smooth (hqx) / CRT scanlines
   Alt+Enter, F11  toggle fullscreen
+  F12             something looks wrong: keep a note of it (see below)
   Any key         skip a cutscene (ReelMagic movies)
+
+SOMETHING LOOKS WRONG?
+----------------------
+Press F12, at any time, in fights and movies too, and play on. "Noted"
+shows for a moment. The game keeps a folder for each press,
+saves\notes\<date and time>, with a picture of the window, a copy of the
+game at that moment and where you were. Your own saves are not touched.
+Delete the folders whenever you like.
 
 ABOUT THIS BUILD
 ----------------

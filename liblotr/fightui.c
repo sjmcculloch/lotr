@@ -2429,6 +2429,33 @@ hint_draw(void)
 }
 
 
+static char mark[64];           /* fight_ui_mark() */
+static int mark_time = 0;
+
+void
+fight_ui_mark(const char *text, int ticks)
+{
+    snprintf(mark, sizeof(mark), "%s", text);
+    mark_time = ticks;
+}
+
+static void
+mark_draw(void)
+{
+    int w;
+
+    if (mark_time + (between > 0) <= 0)
+        return;
+    if (between <= 0)
+        --mark_time;
+    if (letters_image == 0)
+        letters_make();
+    w = (int) text_width(mark, 64) + 20;
+    scroll_draw(1, 256 - w / 2.0f, 8, w, 29);
+    write_text(mark, 256, 18, 64, INK_DARK, 0.5f, 0);
+}
+
+
 static int notice_shown = 0;
 
 static void
@@ -2443,7 +2470,7 @@ present(void)
         if (gui_party_bar_setting() != 2)
             hud_flush();
         if (!gui_party_bar_setting()) {
-            if ((letters_image && !parchment_enabled) || bar_images[PARTY_ICON_OPTIONS][1])
+            if ((letters_image && !parchment_enabled && mark_time <= 0) || bar_images[PARTY_ICON_OPTIONS][1])
                 images_free();
             return;
         }
@@ -2505,6 +2532,7 @@ fight_ui_present(void)
         hud_big_draw(region);
     charsheet_draw();
     parchment_draw();
+    mark_draw();
 }
 
 

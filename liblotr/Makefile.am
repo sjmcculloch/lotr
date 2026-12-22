@@ -58,6 +58,8 @@ liblotr_la_SOURCES = \
 	map.h \
 	midi.c \
 	midi.h \
+	note.c \
+	note.h \
 	object.c \
 	object.h \
 	object_names.h \
@@ -80,6 +82,8 @@ liblotr_la_SOURCES = \
 	spot.h \
 	stb_image.c \
 	stb_image.h \
+	stb_image_write.c \
+	stb_image_write.h \
 	timing.c \
 	timing.h \
 	topics.c \

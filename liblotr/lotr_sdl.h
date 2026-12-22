@@ -195,6 +195,11 @@ extern void lotr_set_hd(int on);
 extern void lotr_show_hd(int on);       /* keeps the pack as it was read */
 extern int lotr_look_pressed(void);     /* F7: flip the look */
 
+/* F12: 1 once the window's picture was taken; it must then be written to a
+   PNG (in the background) or, with NULL, dropped */
+extern int lotr_note_pressed(void);
+extern void lotr_note_picture(const char *path);
+
 /* HD live 3D characters (hd/models/<character>.glb) on or off; on by
    default, remembered in settings.txt (hd_models) */
 extern int lotr_hd_models(void);

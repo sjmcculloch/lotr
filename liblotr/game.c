@@ -37,6 +37,7 @@
 #include "journal.h"
 #include "lotr_sdl.h"
 #include "map.h"
+#include "note.h"
 #include "object.h"
 #include "spot.h"
 #include "sound.h"
@@ -676,12 +677,10 @@ game_save_info(int n, int *map, int *leader_id, time_t *mtime)
   save game
 */
 
-int
-game_save(int n)
+static int
+game_save_path(const char *path, int backup)
 {
 
-    char name[20];
-    char path[1024];
     char tmp[1100];
     int i;
 
@@ -798,9 +797,7 @@ game_save(int n)
 
 
     /* write a temporary file first so a failed write never damages
-       the slot; the player's own slots also keep a .bak of the old save */
-    game_save_name(n, name, sizeof(name));
-    snprintf(path, sizeof(path), "%s", lotr_homedir_filename(name));
+       the slot */
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
 
     if (xmlSaveFormatFileEnc(tmp, doc, "ascii", 1) < 0) {
@@ -812,11 +809,41 @@ game_save(int n)
 
     xmlFreeDoc(doc);
 
-    if (!lotr_replace_file(tmp, path, n >= 1 && n <= GAME_SLOT_MAX))
+    if (!lotr_replace_file(tmp, path, backup))
         return 0;
 
     fprintf(stderr, "lotr: saved %s\n", path);
     return 1;
+}
+
+
+int
+game_save(int n)
+{
+    char name[20];
+    char path[1024];
+
+    game_save_name(n, name, sizeof(name));
+    snprintf(path, sizeof(path), "%s", lotr_homedir_filename(name));
+    /* the player's own slots also keep a .bak of the old save */
+    return game_save_path(path, n >= 1 && n <= GAME_SLOT_MAX);
+}
+
+
+/* to a file of its own, whatever goes on (F12) */
+int
+game_save_file(const char *path)
+{
+    if (leader == NULL || game_map_id < 0)
+        return 0;
+    return game_save_path(path, 0);
+}
+
+
+int
+game_script_runs(void)
+{
+    return game_spot_running;
 }
 
 
@@ -2184,6 +2211,7 @@ game_next_frame(void)
     int map_shown = 0;
 
     between_ok = 0;
+    note_frame();
     gui_look_frame();
     if (combat_get_mode())
         game_talk_cancel();

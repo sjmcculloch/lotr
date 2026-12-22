@@ -44,6 +44,12 @@ extern void game_new(void);
 /* save game */
 extern int game_save(int n);
 
+/* the same to a file of its own, during fights and scripts too */
+extern int game_save_file(const char *path);
+
+/* is a script running? */
+extern int game_script_runs(void);
+
 /* load game */
 extern int game_load(int n);
 

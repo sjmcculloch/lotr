@@ -93,4 +93,7 @@ extern void fight_ui_menu_picture(int k, Uint32 *argb);
 /* gui.c: a line of text on a small scroll at the bottom, for some ticks */
 extern void fight_ui_hint(const char *text, int ticks);
 
+/* note.c: at the top, over everything */
+extern void fight_ui_mark(const char *text, int ticks);
+
 #endif /* _FIGHTUI_H */

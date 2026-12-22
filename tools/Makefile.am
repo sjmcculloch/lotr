@@ -20,7 +20,7 @@ dendx_SOURCES = dendx.c
 
 dumpart_LDADD = ../liblotr/liblotr.la $(SDL_LIBS) -lm
 dumpart_CPPFLAGS = $(AM_CPPFLAGS) -DDUMPART_SRCDIR='"$(abs_top_srcdir)"'
-dumpart_SOURCES = dumpart.c stb_image_write.c stb_image_write.h
+dumpart_SOURCES = dumpart.c
 
 getbuildings_ttt_LDADD = ../liblotr/liblotr.la
 getbuildings_ttt_SOURCES = getbuildings_ttt.c

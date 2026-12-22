@@ -36,6 +36,7 @@
 #include "hd3d.h"
 #include "hdprops.h"
 #include "utils.h"
+#include "stb_image_write.h"
 #include <SDL.h>
 #ifdef HAVE_LIBSDL_MIXER
 #include <SDL_mixer.h>
@@ -67,6 +68,9 @@ static Uint32 *filter_pixels = NULL;
    picture is not shown at a whole scale with square pixels */
 static int hd_on = 0;
 static int look_pressed = 0;            /* lotr_look_pressed() */
+static int note_state = 0;      /* F12: 1 pressed, 2 picture taken */
+static SDL_Surface *note_shot = NULL;
+static SDL_Thread *note_thread = NULL;
 static int hd_between = 0;      /* lotr_show_screen_between() */
 static SDL_Texture *hd_texture = NULL;
 static int hd_texture_w, hd_texture_h;
@@ -338,6 +342,14 @@ lotr_system_close(void)
     if (!midi_disabled)
         Mix_CloseAudio();
 #endif
+
+    /* the last note's picture */
+    SDL_WaitThread(note_thread, NULL);
+    note_thread = NULL;
+    if (note_shot) {
+        SDL_FreeSurface(note_shot);
+        note_shot = NULL;
+    }
 
     hd_flush();
     overlay_close();
@@ -631,6 +643,13 @@ lotr_poll_events(void)
                 if (event.key.keysym.sym == SDLK_F7) {
                     if (!event.key.repeat)
                         look_pressed = !look_pressed;
+                    break;
+                }
+
+                /* F12 keeps a note of what is on the screen (note.c) */
+                if (event.key.keysym.sym == SDLK_F12) {
+                    if (!event.key.repeat && note_state == 0)
+                        note_state = 1;
                     break;
                 }
 
@@ -1381,6 +1400,88 @@ lotr_look_pressed(void)
 }
 
 
+/*
+  F12: the window's picture for note.c
+*/
+
+/* before it is presented, at the window's own resolution */
+static void
+lotr_note_take(void)
+{
+    int w, h, lw, lh;
+
+    note_state = 2;
+    if (SDL_GetRendererOutputSize(main_window_renderer, &w, &h) != 0)
+        return;
+    note_shot = SDL_CreateRGBSurfaceWithFormat(0, w, h, 24,
+                                               SDL_PIXELFORMAT_RGB24);
+    if (note_shot == NULL)
+        return;
+    /* all of the window, the bars beside the picture too */
+    SDL_RenderGetLogicalSize(main_window_renderer, &lw, &lh);
+    SDL_RenderSetLogicalSize(main_window_renderer, 0, 0);
+    if (SDL_RenderReadPixels(main_window_renderer, NULL,
+                             SDL_PIXELFORMAT_RGB24, note_shot->pixels,
+                             note_shot->pitch) != 0) {
+        fprintf(stderr, "lotr: note: no picture: %s\n", SDL_GetError());
+        SDL_FreeSurface(note_shot);
+        note_shot = NULL;
+    }
+    SDL_RenderSetLogicalSize(main_window_renderer, lw, lh);
+}
+
+
+int
+lotr_note_pressed(void)
+{
+    return note_state == 2;
+}
+
+
+typedef struct {
+    SDL_Surface *shot;
+    char path[1100];
+} NoteWrite;
+
+static int
+lotr_note_write(void *data)
+{
+    NoteWrite *n = data;
+
+    if (!stbi_write_png(n->path, n->shot->w, n->shot->h, 3, n->shot->pixels,
+                        n->shot->pitch))
+        fprintf(stderr, "lotr: note: can not write %s\n", n->path);
+    SDL_FreeSurface(n->shot);
+    free(n);
+    return 0;
+}
+
+
+void
+lotr_note_picture(const char *path)
+{
+    NoteWrite *n;
+    SDL_Surface *shot = note_shot;
+
+    note_state = 0;
+    note_shot = NULL;
+    if (shot == NULL)
+        return;
+    if (path == NULL || (n = malloc(sizeof(*n))) == NULL) {
+        SDL_FreeSurface(shot);
+        return;
+    }
+    n->shot = shot;
+    snprintf(n->path, sizeof(n->path), "%s", path);
+
+    /* a big window's takes a second: not while the game waits */
+    SDL_WaitThread(note_thread, NULL);
+    note_thread = SDL_CreateThread(lotr_note_write, "note", n);
+    if (note_thread == NULL)
+        lotr_note_write(n);
+}
+
+
 void
 lotr_set_hd(int on)
 {
@@ -1875,6 +1976,9 @@ lotr_show_screen(Uint8 *newscreen)
     /* over everything, at the window's resolution */
     overlay_draw(main_window_renderer, OVERLAY_TOP, 1,
                  (float)lotr_view_height() / fb_h);
+
+    if (note_state == 1)
+        lotr_note_take();
 
     SDL_RenderPresent(main_window_renderer);
 
