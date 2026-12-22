@@ -6,8 +6,8 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
-- Furnished rooms, Bag End only so far (2026-12-23, no credits; NOT installed
-  yet, waiting for Scott): `hd-source/3d/furniture/`, workspace
+- Furnished rooms, Bag End only so far (2026-12-23, no credits; installed the
+  same day, nothing was replaced; `whole.png` of map 1 still has the old ones): `hd-source/3d/furniture/`, workspace
   `~/.cache/lotr-fighttest/furn`. `rooms.py` paints walls, lamps, pictures and
   floors of tile set 10 exactly where the tiles have them (tile lists at its
   top; `PLAIN` says what is under a furnished tile); `models.py` makes 36
@@ -30,7 +30,8 @@ stand and where the things that are not in the repo live.
   harness, not in a whole fight. Houses and the mill left as they are:
   roofless plans whose walls are already drawn standing, low, in the same slant;
   higher ones would hide whoever is inside.
-- Harder late fights (2026-12-23), a setting, off (CLAUDE.md). Harness:
+- Harder late fights (2026-12-23), a setting, off (CLAUDE.md); installed the
+  same day, the exe before is `~/.cache/lotr-fighttest/lotr-before-late.exe`. Harness:
   `tune.sh` builds combat.o with the numbers from LL / LS, `sweep.sh LIFE STR
   TAG [PARTY] [GEAR]` runs all 65 late fights in ~4 s (nothing is drawn).
   Companions who turn hostile (13:55) are left as they were.
