@@ -6,18 +6,21 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
-- Furnished rooms, Bag End only so far (2026-12-23, no credits; installed the
-  same day, nothing was replaced; `whole.png` of map 1 still has the old ones): `hd-source/3d/furniture/`, workspace
-  `~/.cache/lotr-fighttest/furn`. `rooms.py` paints walls, lamps, pictures and
-  floors of tile set 10 exactly where the tiles have them (tile lists at its
-  top; `PLAIN` says what is under a furnished tile); `models.py` makes 36
-  pieces, `render.sh` renders them (5 s), `place.py` says which tile brings
-  which piece, `assemble.py 1 8 0 18 3` (Blender's python) writes the
-  `_clean` cells and `props/1/props.txt` to `new/`. Hearths are painted
-  into the cell; fires and lamps have clear holes where the original's palette
-  cycling shows. `near.sh` puts the leader next to every piece. The other
-  houses of maps 1, 3, 5, 7 use the same tiles and more (203 / 209 / 262 / 131
-  tile ids a map): extend the lists, run it per region.
+- Furnished rooms (2026-12-23, no credits): Bag End is installed (nothing was
+  replaced); the other twelve houses, six on map 1 and six on map 5, are made
+  and wait in `~/.cache/lotr-fighttest/furn/new` for Scott's OK. `whole.png`
+  of maps 1 and 5 still has the old furniture. Tools:
+  `hd-source/3d/furniture/`. `rooms.py [MAP:HOUSE ...]` (`HOUSES` lists them)
+  paints walls, lamps, pictures, rugs, stairs and floors of tile set 10
+  exactly where the tiles have them (tile lists at its top; `PLAIN` says what
+  is under a furnished tile); 4 processes, about 100 s for all, more at once
+  is slower (memory cache). `models.py` makes 42 pieces, `render.sh` renders
+  them, `place.py` says which tile brings which piece, `assemble.py MAP`
+  (Blender's python) writes the `_clean` cells and `props/MAP/props.txt` to
+  `new/`. Hearths are painted into the cell; fires and lamps have clear holes
+  where the original's palette cycling shows. `survey.py` finds houses and
+  tiles not handled (none left on maps 1, 3, 5, 7), `near2.sh OUT MAP` puts
+  the leader next to every piece.
 - Ruins, stone circles, Buckland gate, spider (2026-12-22, no credits; installed
   2026-12-23, the files replaced are in `~/.cache/lotr-fighttest/backup-before-ruins`):
   made in code. `hd-source/3d/ruins/`
