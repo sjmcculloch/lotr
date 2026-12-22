@@ -35,6 +35,7 @@
 #include "credit.h"
 #include "utils.h"
 #include "drawlist.h"
+#include "parchment.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -180,6 +181,7 @@ cartoon_play(char *name)
 
     /* a cartoon replaces whatever map was on screen */
     drawlist_invalidate();
+    parchment_clear();
     lotr_mouse_pointer(LOTR_POINTER_ARROW);
 
     if (showcredit) {

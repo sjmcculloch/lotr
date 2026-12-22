@@ -243,9 +243,22 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   the log and pause ~9 ticks instead of waiting for a key. Off is pixel
   identical to before (harness, HD on and off), except that closing Help
   no longer ends the turn.
+- **Parchment** (`parchment.c`, setting `scrolls` = original|parchment,
+  row "Scrolls"; without the key it goes with `menu_bar`): `draw_scroll()`
+  hands its text to `parchment_show()` and draws nothing into the 320x200
+  screen; `fight_ui_present()` lists the sheets last, over everything.
+  They live as long as the click map (`gui_clear()`), or until a cartoon
+  or film; a new sheet replaces those it overlaps. Letters are the menu
+  font's, smoothed and proportional, so a row is cut into pieces (two
+  blanks, `scroll_tabs`, after "1.") that start at their column, and
+  hotspots come from `parchment_letters()` / `parchment_row()`: never
+  assume 8 px columns for clicks. Over 40 columns or 28 rows (Ctrl+W):
+  the original scroll. The fight screen's scrolls use
+  `parchment_paper()`. Harness: every letter clicked on both scrolls does
+  the same.
 - **Flip the look (F7):** `gui_look_frame()` (gui.c, start of
   `game_next_frame()`) swaps the shown look with the other (`Look`: hd,
-  display, aspect, widescreen, menu_bar, fight_screen, hover_names, cursor,
+  display, aspect, widescreen, menu_bar, fight_screen, scrolls, hover_names, cursor,
   talk_topics; `look_1990`, or `look_new` if the player's own is already
   original). The backend only counts presses (`lotr_look_pressed()`); it
   happens in DIALOG_NONE, MAIN_MENU and DIALOG_SETTINGS, otherwise when the
@@ -534,7 +547,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `music` (on/off, also Options M), `music_volume` (overrides music.txt),
   `effects_volume`, `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
   `hover_names` (on|off), `cursor` (game|system), `menu_bar`
-  (original|party), `fight_screen` (original|new), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
+  (original|party), `fight_screen` (original|new),
+  `scrolls` (original|parchment), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
   Each is read where it is applied: `lotr_system_init()`
   (display, fullscreen, hd_models, cursor), `sound_init()` (effects), cdmusic `init()` (music),
   `gui_init()` (click_talk, here_menu, talk_topics, hover_names,

@@ -43,6 +43,7 @@
 #include "map.h"
 #include "object.h"
 #include "overlay.h"
+#include "parchment.h"
 #include "partybar.h"
 #include "shape.h"
 #include "spot.h"
@@ -669,6 +670,9 @@ letters_make(void)
                         if (x > right)
                             right = x;
                     }
+        /* a longer tail, or smoothing makes a comma a full stop */
+        if (LETTER_FIRST + i == ',' || LETTER_FIRST + i == ';')
+            a[7 * 8 + 2] = 1;
         letter_left[i] = right < 0 ? 0 : left;
         letter_width[i] = right < 0 ? 3 : right - left + 1;
         if (right < 0)
@@ -803,6 +807,25 @@ write_text(const char *text, float x, float y, float size, Uint32 ink,
             xx += (letter_width[i] + LETTER_GAP) * sx / 8;
         }
     }
+}
+
+
+float
+fight_ui_text_width(const char *text, float size)
+{
+    if (letters_image == 0)
+        letters_make();
+    return text_width(text, size * 5 / UNIT) * UNIT;
+}
+
+
+void
+fight_ui_text(const char *text, float x, float y, float size, Uint32 ink)
+{
+    if (letters_image == 0)
+        letters_make();
+    write_text(text, (x - origin_x()) / UNIT, y / UNIT, size * 5 / UNIT, ink,
+               0, 0);
 }
 
 
@@ -2124,6 +2147,11 @@ log_draw(void)
 static void
 scroll_draw(int which, float x, float y, int w, int h)
 {
+    if (parchment_enabled) {
+        parchment_paper(origin_x() + (x - 8) * UNIT, (y - 3) * UNIT,
+                        (w + 16) * UNIT, (h + 6) * UNIT);
+        return;
+    }
     if (scrolls[which].image == 0 || scrolls[which].w != w
         || scrolls[which].h != h) {
         overlay_image_free(scrolls[which].image);
@@ -2292,18 +2320,17 @@ images_free(void)
 }
 
 
-void
-fight_ui_present(void)
+static void
+present(void)
 {
     CombatReach reach;
     Character *c;
     Aim aim;
     int ox, oy;
 
-    overlay_clear();
     if (!fight_ui_on()) {
         if (!gui_party_bar_setting()) {
-            if (letters_image || bar_images[PARTY_ICON_OPTIONS][1])
+            if ((letters_image && !parchment_enabled) || bar_images[PARTY_ICON_OPTIONS][1])
                 images_free();
             return;
         }
@@ -2349,6 +2376,15 @@ fight_ui_present(void)
 
 
 void
+fight_ui_present(void)
+{
+    overlay_clear();
+    present();
+    parchment_draw();
+}
+
+
+void
 fight_ui_init(Pixmap **gui_components, Pixmap **gui_font)
 {
     components = gui_components;
@@ -2360,6 +2396,7 @@ void
 fight_ui_close(void)
 {
     images_free();
+    parchment_close();
     components = NULL;
     font = NULL;
 }

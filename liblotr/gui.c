@@ -38,6 +38,7 @@
 #include "lotr_sdl.h"
 #include "map.h"
 #include "object.h"
+#include "parchment.h"
 #include "partybar.h"
 #include "shape.h"
 #include "sound.h"
@@ -190,6 +191,10 @@ gui_init(void)
             gui_party_bar = !strcmp(v, "party");
         if (lotr_setting_get("fight_screen", v, sizeof(v)))
             fight_ui_enabled = !strcmp(v, "new");
+        /* until it is chosen, the scrolls go with the menu bar */
+        parchment_enabled = gui_party_bar;
+        if (lotr_setting_get("scrolls", v, sizeof(v)))
+            parchment_enabled = !strcmp(v, "parchment");
         if (lotr_setting_get("talk_topics", v, sizeof(v)))
             gui_talk_topics = !strcmp(v, "all") ? TALK_TOPICS_ALL
                 : !strcmp(v, "seen") ? TALK_TOPICS_SEEN : TALK_TOPICS_OFF;
@@ -361,8 +366,15 @@ static int clickmap_num = 0;
 /* graphics.c */
 extern int window_x, window_y;
 
-/* first text character of the last scroll drawn, and its width */
+/* first text character of the last scroll drawn, and its width; or it is
+   a sheet of parchment, which knows itself */
 static int scroll_last_x, scroll_last_y, scroll_last_width;
+static int scroll_last_sheet = 0;
+
+/* for the next scroll, if it becomes a sheet: columns of its table, and
+   whether its lines stand in the middle */
+static const int *scroll_tabs = NULL;
+static int scroll_centred = 0;
 
 static void gui_clickmap_add(int x, int y, int w, int h, int key);
 
@@ -379,6 +391,13 @@ static void gui_clickmap_add(int x, int y, int w, int h, int key);
 static void
 gui_clickmap_add_scroll_line(int line, int key)
 {
+    int x, y, w, h;
+
+    if (scroll_last_sheet) {
+        parchment_row(line, &x, &y, &w, &h);
+        gui_clickmap_add(x, y, w, h, key);
+        return;
+    }
     gui_clickmap_add(scroll_last_x, scroll_last_y + line * SCROLL_ELEMENT_SIZE,
                      scroll_last_width * SCROLL_ELEMENT_SIZE,
                      SCROLL_ELEMENT_SIZE, key);
@@ -389,6 +408,7 @@ static void
 gui_clickmap_clear(void)
 {
     clickmap_num = 0;
+    parchment_clear();
 }
 
 
@@ -472,13 +492,14 @@ gui_hotspot_key(const char *word, int len, int line_has_exit)
 
 
 /*
-  finds the hotspots of a scroll line drawn with its first character at
-  x, y and registers them; a hotspot reaches to the next one or the end
+  finds the hotspots of a scroll line, its characters from xs[0], xs[1]...
+  and y to y + h, and registers them; a hotspot reaches to the next one or the end
   of the line, so "L. Load Game" is clickable as a whole
 */
 
 static void
-gui_clickmap_scan_line(const char *line, int width, int x, int y)
+gui_clickmap_scan_line(const char *line, int width, const int *xs, int y,
+                       int h)
 {
     int keys[DEFAULT_SCROLL_WIDTH * 2], starts[DEFAULT_SCROLL_WIDTH * 2];
     int n = 0, len = 0, i, k, has_exit = 0;
@@ -491,16 +512,16 @@ gui_clickmap_scan_line(const char *line, int width, int x, int y)
     for (i = 0; i < len && line[i] == ' '; ++i)
         ;
     if (i < len && line[i] == '<' && line[len - 1] == '>') {
-        gui_clickmap_add(x + i * size, y, size, size, KEY_LEFT);
-        gui_clickmap_add(x + (len - 1) * size, y, size, size, KEY_RIGHT);
+        gui_clickmap_add(xs[i], y, size, h, KEY_LEFT);
+        gui_clickmap_add(xs[len - 1], y, size, h, KEY_RIGHT);
         return;
     }
 
     /* "(Y/N)" */
     for (i = 0; i + 4 < len; ++i)
         if (!strncmp(line + i, "(Y/N)", 5)) {
-            gui_clickmap_add(x + i * size, y, 2 * size, size, 'y');
-            gui_clickmap_add(x + (i + 3) * size, y, 2 * size, size, 'n');
+            gui_clickmap_add(xs[i], y, xs[i + 2] - xs[i], h, 'y');
+            gui_clickmap_add(xs[i + 3], y, xs[i + 5] - xs[i + 3], h, 'n');
             return;
         }
 
@@ -526,8 +547,8 @@ gui_clickmap_scan_line(const char *line, int width, int x, int y)
 
     for (i = 0; i < n; ++i) {
         int end = i + 1 < n ? starts[i + 1] : len;
-        gui_clickmap_add(x + starts[i] * size, y,
-                         (end - starts[i]) * size, size, keys[i]);
+        gui_clickmap_add(xs[starts[i]], y, xs[end] - xs[starts[i]], h,
+                         keys[i]);
     }
 }
 
@@ -603,6 +624,32 @@ draw_scroll(int x, int y, int width, int height, const char *text[])
     int size = SCROLL_ELEMENT_SIZE;
 
     int i, j;
+    int xs[256 + 1];
+    const int *tabs = scroll_tabs;
+    int centred = scroll_centred;
+
+    scroll_tabs = NULL;
+    scroll_centred = 0;
+    scroll_last_sheet = 0;
+
+    /* on parchment: shown at the window's resolution, not in here */
+    if (parchment_enabled
+        && parchment_show(width < 0 ? PARCHMENT_CORNER
+                          : centred ? PARCHMENT_CENTRE : PARCHMENT_FLOAT,
+                          window_x + x, window_y + y, abs(width), height,
+                          text, tabs)) {
+        int sx, sy, sw, sh;
+
+        scroll_last_sheet = 1;
+        parchment_area(&sx, &sy, &sw, &sh);
+        gui_clickmap_add(sx, sy, sw, sh, 0);
+        for (j = 0; j < height; ++j) {
+            parchment_letters(j, xs);
+            parchment_row(j, &sx, &sy, &sw, &sh);
+            gui_clickmap_scan_line(text[j], abs(width), xs, sy, sh);
+        }
+        return;
+    }
 
     /* if width<0 draw the scroll in SE corner */
 
@@ -653,9 +700,11 @@ draw_scroll(int x, int y, int width, int height, const char *text[])
        (positions are relative to the graphics window) */
     gui_clickmap_add(window_x + x, window_y + y, (width + 2) * size,
                      (height + 2) * size, 0);
+    for (i = 0; i <= width && i <= 256; ++i)
+        xs[i] = window_x + x + (i + 1) * size;
     for (j = 0; j < height; ++j)
-        gui_clickmap_scan_line(text[j], width, window_x + x + size,
-                               window_y + y + (j + 1) * size);
+        gui_clickmap_scan_line(text[j], width < 256 ? width : 256, xs,
+                               window_y + y + (j + 1) * size, size);
     scroll_last_x = window_x + x + size;
     scroll_last_y = window_y + y + size;
     scroll_last_width = width;
@@ -1111,6 +1160,16 @@ format_text(const char *_text, int *lines, int width,
 }
 
 
+/* a message goes from edge to edge, or in the middle on parchment */
+static int
+message_x(int width)
+{
+    return parchment_enabled
+        ? (screen_width - (width + 2) * SCROLL_ELEMENT_SIZE) / 2
+        : SCROLL_ELEMENT_SIZE;
+}
+
+
 /*
   shows a message
  */
@@ -1136,6 +1195,9 @@ gui_message(const char *text, int small_window)
             game_draw_map();
         }
         width = screen_width / SCROLL_ELEMENT_SIZE - 4;
+        if (parchment_enabled && width > PARCHMENT_COLS)
+            width = PARCHMENT_COLS;
+        scroll_centred = 1;
     }
 
     if (dialog_mode != DIALOG_BOOK)
@@ -1150,9 +1212,13 @@ gui_message(const char *text, int small_window)
         y = SCROLL_ELEMENT_SIZE;
 
     if (small_window) {
-        while (lines < 7)
+        /* a scroll is always as high; parchment as high as it needs */
+        while (lines > 1 && parchment_enabled && !formatted_text[lines - 1][0])
+            --lines;
+        while (lines < 7 && !parchment_enabled)
             formatted_text[lines++] = "";
-        draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, 7, formatted_text);
+        draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, min(lines, 7),
+                    formatted_text);
     } else if (gui_party_bar_shown()) {
         /* above the party bar's words */
         PartyBarRect bar;
@@ -1162,9 +1228,9 @@ gui_message(const char *text, int small_window)
             y = 128;
         if (y < SCROLL_ELEMENT_SIZE)
             y = SCROLL_ELEMENT_SIZE;
-        draw_scroll(SCROLL_ELEMENT_SIZE, y, width, lines, formatted_text);
+        draw_scroll(message_x(width), y, width, lines, formatted_text);
     } else {
-        draw_scroll(SCROLL_ELEMENT_SIZE, 128, width, lines, formatted_text);
+        draw_scroll(message_x(width), 128, width, lines, formatted_text);
     }
 
     free(tmptext);
@@ -1606,10 +1672,11 @@ gui_confirm_scroll(char *text)
 
     scroll_text[i++] = "Are you sure? (Y/N)";
 
+    lines = parchment_enabled ? i : 7;
     for (; i < 7; ++i)
         scroll_text[i] = "";
 
-    draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, 7, scroll_text);
+    draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, lines, scroll_text);
     free(tmptext);
 }
 
@@ -1700,6 +1767,7 @@ dialog_saveload_line(char *line, char key, int slot)
 static void
 dialog_saveload_draw(int load)
 {
+    static const int tabs[] = { 2, 13, 24, 0 };
     char lines[GAME_SLOT_MAX + 4][SAVELOAD_LINE_SIZE];
     const char *text[GAME_SLOT_MAX + 4];
     int n = 0;
@@ -1722,6 +1790,7 @@ dialog_saveload_draw(int load)
     for (i = 0; i < n; ++i)
         text[i] = lines[i];
 
+    scroll_tabs = tabs;
     draw_scroll(0, 0, -SAVELOAD_SCROLL_WIDTH, n, text);
 
     /* mouse: each slot line is clickable as a whole */
@@ -1852,6 +1921,7 @@ enum {
     SETTING_CURSOR,
     SETTING_MENU_BAR,
     SETTING_FIGHT_SCREEN,
+    SETTING_SCROLLS,
     SETTINGS_NUM
 };
 
@@ -1880,12 +1950,13 @@ dialog_settings_draw(void)
         "Pixel shape", "Widescreen", "HD map", "HD 3D figures",
         "HD props", "Click to talk", "Click leader",
         "Talk topics", "Names on hover", "Mouse pointer", "Menu bar",
-        "Fight screen"
+        "Fight screen", "Scrolls"
     };
     static const char *topics_names[3] = { "Off", "Seen", "All (spoilers)" };
     static const char *display_names[LOTR_DISPLAY_FILTERS] = {
         "Sharp", "Smooth", "CRT"
     };
+    static const int tabs[] = { 2, 18, 29, 0 };
     char lines[SETTINGS_NUM + 3][SETTINGS_LINE_SIZE];
     char value[24];
     const char *text[SETTINGS_NUM + 3];
@@ -1952,6 +2023,10 @@ dialog_settings_draw(void)
                 snprintf(value, sizeof(value), "%s",
                          fight_ui_enabled ? "New" : "Original");
                 break;
+            case SETTING_SCROLLS:
+                snprintf(value, sizeof(value), "%s",
+                         parchment_enabled ? "Parchment" : "Original");
+                break;
             case SETTING_HD_MODELS:
                 snprintf(value, sizeof(value), "%s",
                          lotr_hd_models() ? "On" : "Off");
@@ -1975,6 +2050,7 @@ dialog_settings_draw(void)
     for (i = 0; i < n; ++i)
         text[i] = lines[i];
 
+    scroll_tabs = tabs;
     draw_scroll(0, 0, -SETTINGS_SCROLL_WIDTH, n, text);
 
     /* mouse: click a line to choose it, click it again to change it */
@@ -2085,6 +2161,12 @@ dialog_settings_key(int key)
                 lotr_setting_set("fight_screen",
                                  fight_ui_enabled ? "new" : "original");
                 break;
+            case SETTING_SCROLLS:
+                parchment_enabled = !parchment_enabled;
+                lotr_setting_set("scrolls", parchment_enabled
+                                 ? "parchment" : "original");
+                dialog_settings_show();
+                return;
             case SETTING_ASPECT:
             case SETTING_WIDESCREEN:
                 /* both change the picture's shape; widescreen's width
@@ -5655,13 +5737,13 @@ gui_hover_end(void)
 typedef struct
 {
     int hd, filter, aspect_43, widescreen;
-    int party_bar, fight_screen, hover_names, cursor_game, topics;
+    int party_bar, fight_screen, parchment, hover_names, cursor_game, topics;
 } Look;
 
 static const Look look_1990 =
-    { 0, LOTR_DISPLAY_SHARP, 1, 0, 0, 0, 0, 0, TALK_TOPICS_OFF };
+    { 0, LOTR_DISPLAY_SHARP, 1, 0, 0, 0, 0, 0, 0, TALK_TOPICS_OFF };
 static const Look look_new =
-    { 1, LOTR_DISPLAY_SHARP, 1, 1, 1, 1, 1, 1, TALK_TOPICS_SEEN };
+    { 1, LOTR_DISPLAY_SHARP, 1, 1, 1, 1, 1, 1, 1, TALK_TOPICS_SEEN };
 
 static Look look_other;         /* the one not shown */
 static int look_flipped = 0;    /* the other one is shown */
@@ -5677,6 +5759,7 @@ look_get(Look *l)
     l->widescreen = lotr_widescreen();
     l->party_bar = gui_party_bar;
     l->fight_screen = fight_ui_enabled;
+    l->parchment = parchment_enabled;
     l->hover_names = gui_hover_names;
     l->cursor_game = lotr_cursor_game();
     l->topics = gui_talk_topics;
@@ -5695,6 +5778,8 @@ look_set(const Look *l)
     lotr_setting_set("menu_bar", gui_party_bar ? "party" : "original");
     fight_ui_enabled = l->fight_screen;
     lotr_setting_set("fight_screen", fight_ui_enabled ? "new" : "original");
+    parchment_enabled = l->parchment;
+    lotr_setting_set("scrolls", parchment_enabled ? "parchment" : "original");
     gui_hover_names = l->hover_names;
     lotr_setting_set("hover_names", gui_hover_names ? "on" : "off");
     lotr_set_cursor_game(l->cursor_game);

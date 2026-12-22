@@ -54,8 +54,9 @@ stand and where the things that are not in the repo live.
   (the original menu bar and the Tab map keep theirs). The pictures along
   the bottom are the fight screen's sharp ones too.
 - Followers find their way round walls (2026-12-22; Scott's party got split
-  in Bag End). Scott also finds the message scrolls dated: three mock-ups
-  shown (finer scroll, parchment sheet, words on the picture), his pick open.
+  in Bag End). Scott found the message scrolls dated and picked
+  the parchment sheet of three mock-ups: built (`parchment.c`, setting
+  `scrolls`), checked in the harness only, never on Windows.
 - F7 flips the whole look (1990 / the player's own), added 2026-12-22 for a
   video Scott wants later that switches between old and new UI; not yet
   tried on Windows.

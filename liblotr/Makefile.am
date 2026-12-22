@@ -27,6 +27,8 @@ liblotr_la_SOURCES = \
 	drawlist.h \
 	fightui.c \
 	fightui.h \
+	parchment.c \
+	parchment.h \
 	game.c \
 	game.h \
 	graphics.c \

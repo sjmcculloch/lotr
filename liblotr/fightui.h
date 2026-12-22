@@ -68,4 +68,10 @@ extern int fight_ui_row_area(int i, int *x, int *y, int *w, int *h);
    screen pixels (tests) */
 extern void fight_ui_icon_area(int i, int *x, int *y, int *w, int *h);
 
+/* parchment.c: the smoothed letters, dark on paper, at x, y; size: that of
+   the font's 8 pixels; all in screen pixels */
+extern float fight_ui_text_width(const char *text, float size);
+extern void fight_ui_text(const char *text, float x, float y, float size,
+                          Uint32 ink);
+
 #endif /* _FIGHTUI_H */
