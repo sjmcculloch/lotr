@@ -654,7 +654,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `_0`/`_2` turned 14.4 deg against the slant. Its bite has no frame of its
   own (`character_draw()` shows a walking frame, `drawlist_set_attack()` ->
   `DrawItem.attack`): hd3d plays Attack for it, to the end though the
-  game's attack lasts 2 ticks. Dogs (3, 132) share the sprite, no model.
+  game's attack lasts 2 ticks. Dogs (3, 132)
+  share the sprite; their model is the wolf's, repainted, ears flopped (`dog.py`).
   Hobbit townsfolk (34 ids: 129, 136-138, 169-176, 180, 181, 203-206...):
   two models, recoloured per id; shapes 0-5, 90-95 women, 96-101 the young,
   102-107 the old.

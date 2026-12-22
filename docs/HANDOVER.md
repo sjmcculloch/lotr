@@ -18,7 +18,11 @@ stand and where the things that are not in the repo live.
   houses). `bridge/small.py`
   put the bridges into `whole.png`. The dog's face is number 7 of
   PixelLab's collies (`dogface/pl/b`, 20 generations, picked by Scott;
-  installed, the exe before: `~/.cache/lotr-fighttest/lotr-before-collie.exe`). Next, promised, no credits: a 3D dog from the wolf model.
+  installed, the exe before: `~/.cache/lotr-fighttest/lotr-before-collie.exe`).
+- 3D dog (2026-12-23, no credits): made from the wolf's model
+  (`~/.cache/lotr-fighttest/dog3d`, README there; `hd/models/3.*` and `132.*`),
+  checked running and standing on a copy of Scott's save. Not installed yet.
+  No fight seen with it.
 - Furnished rooms (2026-12-23, no credits): Bag End and the other twelve
   houses, six on map 1 and six on map 5, are installed (only `props/1` was
   replaced: `~/.cache/lotr-fighttest/backup-before-houses`). `small.py MAP`
