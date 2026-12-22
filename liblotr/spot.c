@@ -2524,6 +2524,100 @@ spot_scan(CommandSpot *spot, int *flags, int *types, int *whats, int max)
 }
 
 
+int
+spot_is_door(CommandSpot *spot)
+{
+    int k, index, w, h, to, door = 0, action = 0;
+
+    if (spot == NULL)
+        return 0;
+#ifdef EXTENDED
+    if (spot->pythonspot)
+        return 0;
+#endif
+    /* one rectangle, narrow at least one way */
+    if (spot->headersize <= 11 || spot->headersize > 17)
+        return 0;
+    w = spot->data[9];
+    h = spot->data[10];
+    if (w == 0 || h == 0 || w > 56 || h > 56 || (w > 20 && h > 20))
+        return 0;
+
+    for (k = 0; k < spot->commands_num; ++k) {
+        index = spot->command_start[k];
+        switch (spot->data[index]) {
+            case COMMAND_COMBAT:
+                return 0;
+            case COMMAND_ACTION:
+                action = 1;
+                break;
+            case COMMAND_TELEPORT:
+                if (action || spot->data[index + 1] != 0
+                    || (spot->data[index + 4] == 0x80
+                        && spot->data[index + 6] == 0x80))
+                    break;
+                to = spot->data[index + 7];
+                if (to != spot->map || (spot->map != 13 && w <= 24
+                                        && h <= 24))
+                    door = 1;
+                break;
+        }
+    }
+    return door;
+}
+
+
+int
+spot_door_direction(CommandSpot *spot)
+{
+    int k, index, dir;
+
+    for (k = 0; k < spot->commands_num; ++k) {
+        index = spot->command_start[k];
+        if (spot->data[index] == COMMAND_TELEPORT)
+            break;
+        if (spot->data[index] != COMMAND_IF_DIRECTION)
+            continue;
+        dir = spot->data[index + 1];
+        if (dir == 0x14)        /* see COMMAND_IF_DIRECTION */
+            return CHARACTER_DOWN;
+#ifdef CD_VERSION
+        if (dir != 1 && dir != 2 && dir != 4 && dir != 8)
+            return -1;
+        dir = cddir_to_dir(dir);
+#endif
+        return dir;
+    }
+    return -1;
+}
+
+
+int
+spot_start_quiet(CommandSpot *spot)
+{
+    int k, op;
+
+    if (spot == NULL)
+        return 0;
+#ifdef EXTENDED
+    if (spot->pythonspot)
+        return 0;
+#endif
+    for (k = 0; k < spot->commands_num; ++k) {
+        op = spot->data[spot->command_start[k]];
+        if (op == COMMAND_ACTION) {
+            spot->pos = k;
+            spot_objects = NULL;
+            buy_objects = NULL;
+            return 1;
+        }
+        if (op != COMMAND_TEXT)
+            return 0;
+    }
+    return 0;
+}
+
+
 /*
   can do an action on this spot
 */

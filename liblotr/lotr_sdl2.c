@@ -137,7 +137,7 @@ static SDL_Cursor *lotr_cursor_current = NULL;    /* the one set */
 /* the game's own pointers (lotr_mouse_pointer(), setting cursor) */
 static int cursor_game = 1;             /* the setting */
 static int cursor_game_failed = 0;      /* SDL could not make them */
-static SDL_Cursor *cursor_game_made[2] = { NULL, NULL };
+static SDL_Cursor *cursor_game_made[LOTR_POINTERS] = { NULL, NULL };
 static int cursor_game_scale = 0;
 static void cursor_game_free(void);
 
@@ -927,7 +927,7 @@ lotr_mouse_position(int *x, int *y)
 #define CURSOR_ART_H 17
 #define CURSOR_MAX_SCALE 8
 
-static const char *const cursor_art[2][CURSOR_ART_H] = {
+static const char *const cursor_art[LOTR_POINTERS][CURSOR_ART_H] = {
     {                           /* LOTR_POINTER_ARROW */
      "K.............",
      "KK............",
@@ -966,10 +966,32 @@ static const char *const cursor_art[2][CURSOR_ART_H] = {
      "....KKKKKKKK..",
      "..............",
      },
+    {                           /* LOTR_POINTER_DOOR */
+     "..KKKKKKKKK...",
+     ".KDDDDDDDDDK..",
+     "KDDKKKKKKKDDK.",
+     "KDKLLLLLLLKDK.",
+     "KDKLGGDGGGKDK.",
+     "KDKLGGDGGGKDK.",
+     "KDKLGGDGGGKDK.",
+     "KDKLGGDGGGKDK.",
+     "KDKLGGDGKGKDK.",
+     "KDKLGGDGGGKDK.",
+     "KDKLGGDGGGKDK.",
+     "KDKLGGDGGGKDK.",
+     "KDKLGGDGGGKDK.",
+     "KDKLGGDGGGKDK.",
+     "KDKGGGGGGGKDK.",
+     "KKKKKKKKKKKKK.",
+     "..............",
+     },
 };
 
-/* hot spot in half art pixels: the arrow's tip, the finger's tip */
-static const int cursor_hot2[2][2] = { {0, 0}, {11, 1} };
+/* hot spot in half art pixels: the arrow's tip, the finger's tip,
+   the middle of the door */
+static const int cursor_hot2[LOTR_POINTERS][2] = {
+    {0, 0}, {11, 1}, {13, 16}
+};
 
 
 static int lotr_view_height(void);
@@ -1015,7 +1037,7 @@ cursor_game_free(void)
 {
     int i;
 
-    for (i = 0; i < 2; ++i) {
+    for (i = 0; i < LOTR_POINTERS; ++i) {
         if (cursor_game_made[i] == lotr_cursor_current)
             lotr_cursor_current = NULL;
         if (cursor_game_made[i])
@@ -1040,7 +1062,7 @@ cursor_game_ready(void)
         return 1;
     cursor_game_free();
 
-    for (i = 0; i < 2; ++i) {
+    for (i = 0; i < LOTR_POINTERS; ++i) {
         surface = SDL_CreateRGBSurfaceWithFormat(0, CURSOR_ART_W * s,
                                                  CURSOR_ART_H * s, 32,
                                                  SDL_PIXELFORMAT_ARGB8888);
@@ -1060,7 +1082,7 @@ cursor_game_ready(void)
         if (cursor_game_made[i] == NULL)
             break;
     }
-    if (i < 2) {
+    if (i < LOTR_POINTERS) {
         fprintf(stderr, "lotr: game pointer: %s; using the system's\n",
                 SDL_GetError());
         cursor_game_free();
@@ -1077,11 +1099,13 @@ lotr_mouse_pointer(int shape)
 {
     SDL_Cursor *cursor;
 
-    if (shape != LOTR_POINTER_HAND)
+    if (shape < 0 || shape >= LOTR_POINTERS)
         shape = LOTR_POINTER_ARROW;
     if (cursor_game_ready()) {
         cursor = cursor_game_made[shape];
     } else {
+        if (shape == LOTR_POINTER_DOOR)
+            shape = LOTR_POINTER_HAND;
         if (shape == LOTR_POINTER_HAND && lotr_cursor_hand == NULL)
             lotr_cursor_hand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
         if (shape == LOTR_POINTER_ARROW && lotr_cursor_arrow == NULL)

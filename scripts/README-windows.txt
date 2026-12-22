@@ -115,10 +115,10 @@ in your party can do what the place waits for, you are told so.
 In menus the pointer is a hand over every line and word you can click.
 The pointer also turns into a hand over such a thing (a sign, a shelf,
 a chest) when a click there would show its text or let your party do
-something; never over places that start a fight or lead elsewhere, so
-doors keep the arrow. "Click leader" in the settings turns the list and
-these hands off; "Click to talk" off also stops clicks from walking into
-places.
+something; never over places that start a fight. Over a door or a way
+out it is a small door: a click there takes you in or out. "Click leader"
+in the settings turns the list and these pointers off; "Click to talk" off
+also stops clicks from walking into places.
 
 "Talk topics" in the settings (off by default) lists topics under
 ABOUT WHAT? as 1.NEWS, 2.KID, ...: click one or press its number to ask

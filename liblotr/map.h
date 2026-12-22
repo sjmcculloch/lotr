@@ -308,6 +308,11 @@ extern int map_terrain_free(int x, int y);
    slack of character position x, y; rect gets that rectangle (x, y, w,
    h: x..x+w, y..y+h, as a character's x, y is tested). NULL if none */
 extern CommandSpot *map_spot_near(int x, int y, int slack, int rect[4]);
+
+/* mouse: the door (spot_is_door) whose picture is at character position x,
+   y, or NULL. A door's picture stands above its spot, so with blocked (the
+   party can not stand at x, y) it reaches up and a little to the sides */
+extern CommandSpot *map_door_near(int x, int y, int blocked, int rect[4]);
 extern CommandSpot *map_shop_spot(int id, int x, int y, int rect[4]);
 
 /* the box around a character as last displayed, in screen pixels; 0 if

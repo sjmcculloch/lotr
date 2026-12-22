@@ -935,8 +935,7 @@ gui_hud_shown(void)
 const char *
 gui_big_map(void)
 {
-    return big_map && dialog_mode == DIALOG_MAP ? game_map_name(map_get_id())
-        : NULL;
+    return big_map && dialog_mode == DIALOG_MAP ? game_place_name() : NULL;
 }
 
 int
@@ -2478,7 +2477,7 @@ dialog_map_show(void)
         overview_marker_x = overview_marker_y = -100;
     }
 
-    snprintf(region, sizeof(region), "%s", game_map_name(map_get_id()));
+    snprintf(region, sizeof(region), "%s", game_place_name());
     text[0] = region;
     text[1] = "";
     text[2] = "The cross";
@@ -5347,8 +5346,9 @@ gui_here_waits(void)
   object (HERE on): it leads into a spot (game_click_spot, the click's own
   rule) that the party stands in and HERE has rows for, or, elsewhere,
   whose script shows text or waits for something the party could do, and
-  never starts a fight or teleports on entry (no hand for ambushes,
-  doors and exits; a hole one climbs down by choice gets one)
+  never starts a fight or teleports on entry (no hand for ambushes;
+  a hole one climbs down by choice gets one). Doors and exits have a
+  pointer of their own (game_click_door)
 */
 static int
 gui_object_pointer(int x, int y)
@@ -6295,8 +6295,10 @@ gui_hover_begin(int map_shown)
     if (party_bar_hover(x, y))
         return;
     if ((id = map_character_hover(x, y, box)) < 0) {
-        /* a door, sign, chest or shelf a click would use */
-        lotr_mouse_pointer(gui_object_pointer(x, y) ? LOTR_POINTER_HAND
+        /* a door, or a sign, chest or shelf a click would use */
+        lotr_mouse_pointer(HERE_ON && gui_click_talk
+                           && game_click_door(x, y) != NULL
+                           ? LOTR_POINTER_DOOR : gui_object_pointer(x, y) ? LOTR_POINTER_HAND
                            : LOTR_POINTER_ARROW);
         return;
     }

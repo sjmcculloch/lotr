@@ -112,6 +112,8 @@ extern int lotr_mouse_position(int *x, int *y);
 /* pointer shape */
 #define LOTR_POINTER_ARROW 0
 #define LOTR_POINTER_HAND  1
+#define LOTR_POINTER_DOOR  2     /* the hand, with the system's pointers */
+#define LOTR_POINTERS      3
 extern void lotr_mouse_pointer(int shape);
 
 /* the game's own pointers (drawn arrow and hand) rather than the

@@ -124,6 +124,21 @@ extern int spot_has_action(CommandSpot *spot, int type, int what, int on_who);
 extern int spot_waiting_actions(CommandSpot *spot, int *types, int *whats,
                                 int max);
 
+/* is it a door or an exit: teleports on entry, by an absolute position, to
+   another map or (caves, stairs) elsewhere on this one, starts no fight and
+   has one narrow rectangle. Not in Dol Guldur within the map: its traps
+   look the same */
+extern int spot_is_door(CommandSpot *spot);
+
+/* the way one must face for a door to let one in (CHARACTER_UP, ...), or
+   -1 if its script does not ask */
+extern int spot_door_direction(CommandSpot *spot);
+
+/* start a spot without the plain message it opens with (what stands in
+   front of a door just clicked): it waits at its ACTION as after reading.
+   Returns 0, with nothing done, if its script does anything else first */
+extern int spot_start_quiet(CommandSpot *spot);
+
 /* the whole script, whatever path it takes: flags SPOT_SCAN_TEXT (shows
    text or a paragraph), SPOT_SCAN_DANGER (starts a fight, or teleports
    before its first ACTION, i.e. on entry);

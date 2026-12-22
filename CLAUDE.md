@@ -121,10 +121,21 @@ at a data folder.
   `game_click_spot()` gives (the click's own rule) is the one the party
   stands in and HERE has rows, or else its script (`spot_scan()`, cached
   for the last spot) shows text or has an ACTION entry the party could
-  do, and has no COMBAT and no TELEPORT before its first ACTION (doors
-  and exits get no hand; a hole climbed down by choice does). Vol. I:
+  do, and has no COMBAT and no TELEPORT before its first ACTION (a
+  hole climbed down by choice does get one). Vol. I:
   325 spots excluded, 262 with text, 6 with actions only, 169 empty.
   ~0.02 us per test.
+  Doors and exits (`spot_is_door()`: teleports on entry to another map, or
+  elsewhere on this one except on map 13, no COMBAT, one narrow rectangle)
+  have a pointer of their own, `LOTR_POINTER_DOOR` (`game_click_door()`),
+  and come first for clicks: `map_door_near()` reaches 18 units up over the
+  picture of a door in the open (one can stand on the hill behind it) and
+  10 over the light on the floor before an exit. On the way to a clicked
+  door (`walk_door`) a spot in front of it skips its opening TEXT
+  (`spot_start_quiet()`: "You are in front of the door to Bag End");
+  arrived sideways the leader is turned as the script asks
+  (`spot_door_direction()`) and it runs again; kept out by a locked door,
+  HERE opens for the spot in front (the key).
   HERE (setting `here_menu`, default on, settings row "Click leader"):
   a click on the leader while the current spot waits at an ACTION
   (`spot_waiting_actions()`) lists only what the party can do: Skill
@@ -636,6 +647,10 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   (`journal_add_topic()`, saved as `<topics>`; older saves rebuild them
   from the journal's conversations). `journal_epoch()` changes on
   clear/load; `topics.c` keeps an upper-case copy of everything read.
+- **Place names:** the map's title is `game_place_name()`: a table of the
+  houses and caves the indoor maps are made of (Bag End, Hobbit hole, Brandy
+  Hall...), else `game_map_name()` (the region; saves and journal use that).
+  Map 11 is Moria's lowest deep, though it is paired with Lothlorien.
 - **Map overview:** `map_display()` marks every large tile on screen as
   explored (`map_explored`, 64x64 bits per map, saved as `<explored>`;
   older saves start empty). `map_render_overview()` shrinks the current

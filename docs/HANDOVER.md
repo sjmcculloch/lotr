@@ -45,6 +45,12 @@ stand and where the things that are not in the repo live.
   Party pixel identical to before. Not tested: on Windows, by hand. Known:
   Dismiss has no click (T key). After painting a map again, also run
   `whole_map.py`.
+- Doors (2026-12-22): a door-shaped pointer over doors and exits, and a
+  click anywhere on the door's picture walks in; the map's title names the
+  house (Bag End), not the region. Checked by script on real data: every
+  door of maps 0-13 (those that do not open are locked by the story or on
+  cliffs that must be climbed), Bag End locked and unlocked. Not played on
+  Windows yet.
 - From Scott's play session (2026-12-22, later): shops say what came of a
   purchase; "See paragraph 54" in talk shows the paragraph; the HD houses
   of maps 0, 2 and 4 have their floors and furniture back

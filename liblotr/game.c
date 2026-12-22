@@ -429,12 +429,66 @@ game_map_name(int map)
         "Dol Guldur"
     };
 
+    if (map == 11)              /* the lowest deeps, left into Lothlorien */
+        return names[4];
     if (map >= 0 && map / 2 < (int)(sizeof(names) / sizeof(names[0])))
         return names[map / 2];
 #endif
 
     snprintf(unknown, sizeof(unknown), "Map %d", map);
     return unknown;
+}
+
+
+
+/*
+  the houses and caves the indoor maps are made of, by what stands in them
+  and where their doors lead (character positions). Only what the player
+  can tell on entering; elsewhere the region's name
+*/
+
+const char *
+game_place_name(void)
+{
+#ifndef TTT
+    static const struct {
+        int map, x0, y0, x1, y1;
+        const char *name;
+    } places[] = {
+        {1, 520, 0, 1080, 160, "Bag End"},
+        {1, 72, 256, 168, 384, "Hobbit hole"},
+        {1, 72, 512, 168, 640, "Hobbit hole"},
+        {1, 100, 736, 200, 1072, "Hobbit hole"},
+        {1, 1176, 68, 1584, 512, "Cave"},
+        {1, 196, 2240, 504, 2468, "Cave"},
+        {1, 1232, 2512, 1376, 2660, "Cave"},
+        {1, 2788, 2512, 2920, 2668, "Brandy Hall"},
+        {1, 2748, 2744, 2808, 2796, "Buckland Gate"},
+        {3, 72, 1220, 488, 1332, "Barrow"},
+        {3, 2456, 1668, 2760, 1892, "Barrow"},
+        {3, 72, 1924, 232, 2060, "Barrow"},
+        {3, 1596, 2240, 1776, 2388, "Old Man Willow"},
+        {3, 2492, 2448, 3216, 2836, "Withywindle's cavern"},
+        {5, 84, 0, 168, 160, "Tom Pickthorn's house"},
+        {5, 1412, 0, 1512, 128, "Willie Bank's house"},
+        {5, 1604, 0, 1704, 128, "Ned Bushdock's house"},
+        {5, 1828, 32, 1928, 176, "Rayf Brogan's house"},
+        {5, 2020, 32, 2104, 112, "Nick Underhill's house"},
+        {7, 456, 2628, 1192, 3124, "Barrow"},
+        {7, 1348, 136, 1888, 556, "Cave"},
+        {7, 3012, 1344, 3120, 1468, "Cave"},
+        {7, 2436, 1728, 2544, 2044, "Cave"}
+    };
+    int i;
+
+    for (i = 0; leader != NULL
+         && i < (int)(sizeof(places) / sizeof(places[0])); ++i)
+        if (places[i].map == game_map_id && leader->x >= places[i].x0
+            && leader->x <= places[i].x1 && leader->y >= places[i].y0
+            && leader->y <= places[i].y1)
+            return places[i].name;
+#endif
+    return game_map_name(game_map_id);
 }
 
 
@@ -999,6 +1053,7 @@ static int walk_goal_x, walk_goal_y;
 static int walk_spot = 0;       /* the goal is inside walk_spot_rect */
 static int walk_spot_rect[4];   /* x, y, w, h in character positions */
 static CommandSpot *walk_spot_target = NULL;    /* that spot: HERE there */
+static int walk_door = 0;       /* it is a door: go in */
 static int walk_shop_id = -1;   /* ... or talk to its seller */
 static int walk_shop_slot = -1;
 #define WALK_SPOT_SLACK 8       /* a blocked click this near a spot ... */
@@ -1024,6 +1079,7 @@ game_walk_cancel(void)
 {
     game_walk_stop();
     walk_spot_target = NULL;
+    walk_door = 0;
     walk_shop_id = -1;
     talk_target = -1;
     talk_slot = -1;
@@ -1310,6 +1366,19 @@ game_walk_goal(int sx, int sy, int *gx, int *gy)
 
 
 CommandSpot *
+game_click_door(int sx, int sy)
+{
+    int gx, gy, rect[4];
+
+    if (leader == NULL || combat_get_mode()
+        || !game_walk_goal(sx, sy, &gx, &gy))
+        return NULL;
+    return map_door_near(gx * 4 + 2, gy * 4 + 2, !map_terrain_free(gx, gy),
+                         rect);
+}
+
+
+CommandSpot *
 game_click_spot(int sx, int sy)
 {
     int gx, gy, rect[4];
@@ -1328,6 +1397,7 @@ game_walk_to(int sx, int sy, int spots)
     talk_slot = -1;
     talk_paused = 0;
     walk_spot = 0;
+    walk_door = 0;
     walk_shop_id = -1;
     walk_spot_target = NULL;
     if (leader == NULL || combat_get_mode()
@@ -1336,8 +1406,14 @@ game_walk_to(int sx, int sy, int spots)
     /* a click on something the party can not stand on (a sign, a door, a
        chest) next to a spot: into the spot, so its script runs as when
        walking in */
-    /* the same test as game_click_spot() */
-    if (spots && !map_terrain_free(walk_goal_x, walk_goal_y)
+    /* the same tests as game_click_door() and game_click_spot() */
+    if (spots
+        && (walk_spot_target =
+            map_door_near(walk_goal_x * 4 + 2, walk_goal_y * 4 + 2,
+                          !map_terrain_free(walk_goal_x, walk_goal_y),
+                          walk_spot_rect)) != NULL)
+        walk_spot = walk_door = 1;
+    else if (spots && !map_terrain_free(walk_goal_x, walk_goal_y)
         && (walk_spot_target =
             map_spot_near(walk_goal_x * 4 + 2, walk_goal_y * 4 + 2,
                           WALK_SPOT_SLACK, walk_spot_rect)) != NULL)
@@ -1364,6 +1440,7 @@ game_walk_step(int *left, int *right, int *up, int *down)
             if (game_walk_goal(sx, sy, &gx, &gy)
                 && (gx != walk_goal_x || gy != walk_goal_y)) {
                 walk_spot = 0;  /* dragged off it */
+                walk_door = 0;
                 walk_spot_target = NULL;
                 walk_goal_x = gx;
                 walk_goal_y = gy;
@@ -1562,6 +1639,21 @@ game_talk_arrival(void)
 }
 
 
+/* does the leader stand in front of the door just clicked, in spot */
+static int
+game_door_front(CommandSpot *spot)
+{
+    int w, h;
+
+    return map_is_in_spot(leader, spot, &w, &h)
+        && leader->x >= walk_spot_rect[0] - WALK_SPOT_SLACK
+        && leader->x <= walk_spot_rect[0] + walk_spot_rect[2] + WALK_SPOT_SLACK
+        && leader->y >= walk_spot_rect[1] - WALK_SPOT_SLACK
+        && leader->y <= walk_spot_rect[1] + walk_spot_rect[3]
+        + WALK_SPOT_SLACK;
+}
+
+
 /*
   a walk into a clicked spot (a bookshelf, a chest) ended: standing in it,
   with its script done or waiting, show what can be done there (HERE).
@@ -1571,12 +1663,13 @@ static void
 game_spot_arrival(void)
 {
     CommandSpot *spot = walk_spot_target;
+    int door = walk_door, dir, type, what;
 
     if (spot == NULL || walk_active || game_spot_running || leader == NULL
         || leader->action != CHARACTER_STAY || gui_mode())
         return;
     walk_spot_target = NULL;
-    walk_spot = 0;
+    walk_spot = walk_door = 0;
     if (walk_shop_id >= 0) {
         int id = walk_shop_id;
 
@@ -1588,7 +1681,21 @@ game_spot_arrival(void)
         return;
     }
     /* a script took the party elsewhere (a door): nothing more */
-    if (game_actual_spot == spot)
+    if (door && game_actual_spot == spot
+        && (dir = spot_door_direction(spot)) >= 0
+        && leader->direction != dir
+        && spot_waiting_actions(spot, &type, &what, 1) == 0) {
+        /* the last step into it was sideways: face the door */
+        leader->direction = dir;
+        walk_spot_target = spot;
+        walk_door = 1;
+        game_spot_running = spot_start(spot);
+    } else if (game_actual_spot == spot)
+        gui_here_arrived();
+    /* a locked door kept them out: what can be done in front of it (a
+       key) */
+    else if (door && game_actual_spot != NULL && spot->map == game_map_id
+             && game_door_front(game_actual_spot))
         gui_here_arrived();
 }
 
@@ -1662,7 +1769,14 @@ game_leader_movement(void)
             if (gui_if_show_spots())
                 spot_print(game_actual_spot);
 
-            game_spot_running = spot_start(game_actual_spot);
+            /* on the way in: no "You are in front of the door" */
+            if (walk_door && walk_spot_target != NULL && spot != NULL
+                && spot != walk_spot_target
+                && walk_spot_target->map == game_map_id
+                && game_door_front(spot) && spot_start_quiet(spot))
+                game_spot_running = 0;
+            else
+                game_spot_running = spot_start(game_actual_spot);
 
         }
 

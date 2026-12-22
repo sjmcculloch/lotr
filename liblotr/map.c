@@ -2010,6 +2010,56 @@ map_spot_near(int x, int y, int slack, int rect[4])
 }
 
 
+#define DOOR_UP     18          /* a door as high as the hobbit holes' */
+#define DOOR_SIDE   6
+#define DOOR_MAT    10          /* the light on the floor before an exit */
+
+CommandSpot *
+map_door_near(int x, int y, int blocked, int rect[4])
+{
+    CommandSpot *spot, *found = NULL;
+    int i, d, best = 0, side, up, sx, sy, sw, sh;
+
+    for (i = 0; i < map_num_spots; ++i) {
+        spot = map_spots[i];
+        if (!spot->flag || spot->map != map_id || spot->headersize <= 11)
+            continue;
+        sx = spot->data[5] + 0x100 * spot->data[6];
+        sy = spot->data[7] + 0x100 * spot->data[8];
+        sw = spot->data[9];
+        sh = spot->data[10];
+        side = blocked ? DOOR_SIDE : 0;
+        up = blocked ? DOOR_UP : 0;
+        if (sw > sh && sh <= 4) {
+            if (map_id % 2 == 0) {
+                /* in the open: what is behind the door is under its
+                   picture, whether one can stand there or not */
+                side = DOOR_SIDE;
+                up = DOOR_UP;
+            } else if (!blocked) {
+                side = 4;
+                up = DOOR_MAT;
+            }
+        }
+        if (x < sx - side || x > sx + sw + side || y < sy - up
+            || y > sy + sh + (blocked ? DOOR_SIDE : 0)
+            || !spot_is_door(spot))
+            continue;
+        /* of two next to each other the nearer */
+        d = abs(2 * x - 2 * sx - sw) + abs(2 * y - 2 * sy - sh);
+        if (found == NULL || d < best) {
+            found = spot;
+            best = d;
+            rect[0] = sx;
+            rect[1] = sy;
+            rect[2] = sw;
+            rect[3] = sh;
+        }
+    }
+    return found;
+}
+
+
 /* the spot where character id, standing at x, y (character position),
    sells something; NULL if none. *rect gets the part of it nearest them */
 CommandSpot *

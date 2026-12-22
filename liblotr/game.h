@@ -60,6 +60,9 @@ extern void game_walk_to(int x, int y, int spots);
    into, NULL if none: what game_walk_to() aims at */
 extern CommandSpot *game_click_spot(int x, int y);
 
+/* the door or exit a click at screen pixel x, y walks through, or NULL */
+extern CommandSpot *game_click_door(int x, int y);
+
 /* walk up to character id, the one in slot slot of the map's character
    list (map_character_slot_at), and talk to them (mouse): at once if they
    are near enough already; if no way leads near enough, the party stays
@@ -79,6 +82,9 @@ extern int game_can_save(void);
 
 /* name of the region map belongs to */
 extern const char *game_map_name(int map);
+
+/* where the party is: a house or cave by name, else game_map_name() */
+extern const char *game_place_name(void);
 
 /* activate party */
 extern void game_party_activate(int id);
