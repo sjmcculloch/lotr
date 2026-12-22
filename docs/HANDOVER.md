@@ -8,8 +8,10 @@ stand and where the things that are not in the repo live.
 
 - Furnished rooms (2026-12-23, no credits): Bag End and the other twelve
   houses, six on map 1 and six on map 5, are installed (only `props/1` was
-  replaced: `~/.cache/lotr-fighttest/backup-before-houses`). `whole.png`
-  of maps 1 and 5 still has the old furniture. Tools:
+  replaced: `~/.cache/lotr-fighttest/backup-before-houses`). `small.py MAP`
+  (Blender's python) puts the houses into the map picture `whole.png`; those of
+  maps 1 and 5 are made (`furn/new/maps/`), NOT installed yet. Running
+  `whole_map.py` on 1 or 5 again undoes it: run `small.py` after it. Tools:
   `hd-source/3d/furniture/`. `rooms.py [MAP:HOUSE ...]` (`HOUSES` lists them)
   paints walls, lamps, pictures, rugs, stairs and floors of tile set 10
   exactly where the tiles have them (tile lists at its top; `PLAIN` says what
