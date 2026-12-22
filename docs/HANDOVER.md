@@ -6,6 +6,20 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- F12 notes and a rehearsal of the whole game (2026-12-22). Harness
+  `film/note.c` (F12) and `film/reh.c`: a bot that is put into every script
+  spot it can stand in and clicks and types at random, fights, and must get
+  back to walking (`rehmk.sh` builds it with the sanitizers, `sh sweep.sh
+  NAME SEED MAP` does one map in ~11 s, `reh.sh NAME soak MAP SEED` /
+  `begin SEED` walk at random; needs `fastcd/`, the CD's files without
+  films and music). About 1500 visits on all 13 maps, new and 1990 look: no
+  crash, no dead end left. Found and fixed: a script that sends the party
+  to another pair of maps wrote to freed memory; closing a scroll in a
+  fight made End turn, Skill and Use act for the leader instead of whoever's
+  turn it was; a party all knocked out was asked to hand its things round
+  before the game was over. Films are skipped by the bot, HD was on for a
+  few runs only, and it cannot tell whether the story can be finished.
+  F12 not yet tried on Windows.
 - W A S D walk (F Attack, K Skill), and the party no longer stands on one
   spot (2026-12-22). Harnesses `film/wasd.c` / `wasd.sh` (all three bars,
   menus, typing, fights) and `film/apart.c` / `apart.sh` (60 random stops a

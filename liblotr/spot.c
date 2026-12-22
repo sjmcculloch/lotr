@@ -1919,6 +1919,8 @@ spot_continue(CommandSpot *spot)
                     character = spot_character_get(spot->data[i + 8]);
                 if (spot->data[i + 8] == 0xf0
                     || character == game_get_leader()) {
+                    /* first: with a map of other spots this one is gone */
+                    spot_if_result(spot, 1);
 #ifndef CD_VERSION
                     game_leader_teleport(spot->data[i + 1],
                                          readint(spot->data + i + 3),
@@ -1932,7 +1934,6 @@ spot_continue(CommandSpot *spot)
                                          cddir_to_dir(spot->data[i + 2]),
                                          spot->data[i + 7]);
 #endif
-                    spot_if_result(spot, 1);
                     return 1;
                 }
                 if (character != NULL) {

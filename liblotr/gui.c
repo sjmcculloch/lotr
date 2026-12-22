@@ -1131,6 +1131,12 @@ main_menu_show(void)
     if (dialog_mode == DIALOG_NONE && !combat_get_mode())
         choosed_character = game_get_leader();
 
+    /* in a fight whoever's turn it is, also after a scroll was closed: End
+       turn, Magic, Skill and Use are about them */
+    if (combat_get_mode() && combat_get_active() != NULL
+        && game_in_party(combat_get_active()))
+        choosed_character = combat_get_active();
+
     if (!choosed_character)
         choosed_character = game_get_leader();
 

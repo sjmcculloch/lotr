@@ -1308,6 +1308,11 @@ combat_character_finished()
                 break;
         if (i == combat_party_size) {
             fprintf(stderr, "lotr: combat - nobody left standing\n");
+            /* nobody escaped: no handing things on from one to the next */
+            if (combat_party_size == game_get_party(NULL)) {
+                combat_loosed();
+                return;
+            }
             while (combat_party_size > 0)
                 combat_character_killed(combat_party[0]);
             combat_done();

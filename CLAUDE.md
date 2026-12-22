@@ -346,6 +346,15 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   is fixed cells, not the window). Only the player's own look is written
   (`lotr_setting_hold()`). A new visual setting belongs in `Look`. Flipped
   to 1990 = started in it, pixel for pixel (harness: map, menu, fight).
+- **Notes (F12):** `note_frame()` (note.c, start of `game_next_frame()`)
+  writes `<saves>/notes/<date_time>/`: `picture.png` (the window before it
+  is presented, `lotr_note_take()`), `savegame.1` (`game_save_file()`; only
+  where one can save) and `note.txt` (map, party, dialog, fight, script,
+  look). It never touches the player's saves; "Noted" shows on a scroll.
+  When Scott says something looked wrong, read these first (copies).
+- **Scripts that change maps:** `game_leader_teleport()` to another pair of
+  maps frees every `CommandSpot`, also the one running: touch nothing of
+  `spot` after it.
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus
