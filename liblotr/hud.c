@@ -41,6 +41,8 @@ extern Uint8 *main_screen;      /* graphics.c */
 #define HUD_RADIUS  26.0f       /* of the map without its rim */
 #define HUD_RIM     2.0f
 #define HUD_BUTTON  9.25f
+#define HUD_SMALL   6.0f        /* the + */
+#define HUD_SCALE   16.0f       /* map pixels a game pixel shows */
 
 #define ARGB(r, g, b) (0xff000000u | (Uint32) (r) << 16 | (Uint32) (g) << 8 \
                        | (Uint32) (b))
@@ -76,6 +78,10 @@ hud_place(const PartyBarRect *faces)
         rounds[i].cy = y + k + 1;
         rounds[i].rx = HUD_BUTTON;
     }
+    /* the + at its upper right: the map opens */
+    rounds[HUD_PLUS].cx = x + k;
+    rounds[HUD_PLUS].cy = y - k + 1;
+    rounds[HUD_PLUS].rx = HUD_SMALL;
     for (i = 0; i < HUD_PARTS; ++i) {
         rounds[i].cy /= tall;
         rounds[i].ry = rounds[i].rx / tall;
@@ -156,27 +162,22 @@ screen_same(void)
 
 
 /*
-  the whole map small, WHOLE x WHOLE and each level half the one before:
+  the whole map small, WHOLE x WHOLE:
   the original's tiles, with HD the pack's hd/maps/<map>/whole.png over
   them (where it is clear, as on water, they show)
 */
 
 #define WHOLE  2048             /* 4 map pixels a pixel */
-#define LEVELS 7
 #define MAP_PIXELS (MAP_WIDTH * 128)
 
-static Uint32 *whole[LEVELS];
+static Uint32 *whole = NULL;
 static int whole_map = -1, whole_hd = 0;
 
 static void
 whole_free(void)
 {
-    int i;
-
-    for (i = 0; i < LEVELS; ++i) {
-        free(whole[i]);
-        whole[i] = NULL;
-    }
+    free(whole);
+    whole = NULL;
     whole_map = -1;
 }
 
@@ -202,14 +203,14 @@ whole_paint_hd(int map)
     }
     for (i = 0; i < WHOLE * WHOLE; ++i) {
         const unsigned char *p = data + 4 * i;
-        Uint32 o = whole[0][i], c = 0xff000000u;
+        Uint32 o = whole[i], c = 0xff000000u;
 
         for (k = 0; k < 3; ++k) {
             int s = 16 - 8 * k;
             c |= (Uint32) ((p[k] * p[3] + (int)(o >> s & 0xff)
                             * (255 - p[3])) / 255) << s;
         }
-        whole[0][i] = c;
+        whole[i] = c;
     }
     stbi_image_free(data);
 }
@@ -218,40 +219,25 @@ whole_paint_hd(int map)
 static void
 whole_make(void)
 {
-    int map = map_get_id(), l, x, y;
+    int map = map_get_id();
 
-    if (whole[0] != NULL && whole_map == map && whole_hd == lotr_hd())
+    if (whole != NULL && whole_map == map && whole_hd == lotr_hd())
         return;
     whole_free();
-    whole[0] = lotr_malloc(WHOLE * WHOLE * sizeof(Uint32));
-    map_render_whole(whole[0], WHOLE);
+    whole = lotr_malloc(WHOLE * WHOLE * sizeof(Uint32));
+    map_render_whole(whole, WHOLE);
     if (lotr_hd())
         whole_paint_hd(map);
-    for (l = 1; l < LEVELS; ++l) {
-        int n = WHOLE >> l;
-        const Uint32 *s = whole[l - 1];
-
-        whole[l] = lotr_malloc(n * n * sizeof(Uint32));
-        for (y = 0; y < n; ++y)
-            for (x = 0; x < n; ++x) {
-                const Uint32 *p = s + 2 * y * 2 * n + 2 * x;
-                /* four at once: the parts can't carry into each other */
-                Uint32 a = ((p[0] >> 2) & 0x3f3f3f) + ((p[1] >> 2) & 0x3f3f3f)
-                    + ((p[2 * n] >> 2) & 0x3f3f3f)
-                    + ((p[2 * n + 1] >> 2) & 0x3f3f3f);
-                whole[l][y * n + x] = 0xff000000u | a;
-            }
-    }
     whole_map = map;
     whole_hd = lotr_hd();
 }
 
 
-/* the colour at map pixel x, y of level l, between its pixels */
+/* the colour at map pixel x, y, between the picture's pixels */
 static void
-whole_at(int l, float x, float y, float rgb[3])
+whole_at(float x, float y, float rgb[3])
 {
-    int n = WHOLE >> l, ix, iy, i, j, k;
+    int n = WHOLE, ix, iy, i, j, k;
     float s = (float)n / MAP_PIXELS, fx, fy;
 
     x = x * s - 0.5f;
@@ -269,7 +255,7 @@ whole_at(int l, float x, float y, float rgb[3])
 
             px = px < 0 ? 0 : px >= n ? n - 1 : px;
             py = py < 0 ? 0 : py >= n ? n - 1 : py;
-            c = whole[l][py * n + px];
+            c = whole[py * n + px];
             for (k = 0; k < 3; ++k)
                 rgb[k] += f * (c >> (16 - 8 * k) & 0xff);
         }
@@ -298,16 +284,16 @@ known_at(int map, float x, float y)
 
 
 /*
-  the round map: near the party a map pixel is large, toward the rim they
-  crowd together, as in a fish's eye
+  the round map: the party in the middle, everything to one scale
 */
 
 #define EYE 320                 /* pixels across, rim too */
+#define EYE_REACH ((int) ((HUD_RADIUS + HUD_RIM) * HUD_SCALE) + 128)
 
 typedef struct {
     float dx, dy;               /* map pixels from the party */
-    float shade, glint, alpha;
-    int level;                  /* -1: the rim or outside, colour rim */
+    float alpha;
+    int rimmed;                 /* the rim or outside, colour rim */
     float rim[3];
 } Lens;
 
@@ -324,12 +310,6 @@ inside(float r, float edge)
     return a < 0 ? 0 : a > 1 ? 1 : a;
 }
 
-static float
-lens_way(float d)
-{
-    return 228.8f * d + 621.2f * powf(d, 3.2f);
-}
-
 static void
 lens_make(void)
 {
@@ -344,8 +324,7 @@ lens_make(void)
             static const float brown[3] = { 120, 80, 44 };
             Lens *l = &lens[y * EYE + x];
             float dx = x + 0.5f - EYE / 2, dy = y + 0.5f - EYE / 2;
-            float away = sqrtf(dx * dx + dy * dy), d = away / r, m, step;
-            float gx = (dx / r + 0.35f) / 0.45f, gy = (dy / r + 0.45f) / 0.28f;
+            float away = sqrtf(dx * dx + dy * dy), m;
 
             memset(l, 0, sizeof(*l));
             l->alpha = inside(away, EYE / 2 - 1);
@@ -356,19 +335,9 @@ lens_make(void)
             m = inside(away, r + 0.4f * unit);
             for (k = 0; k < 3; ++k)
                 l->rim[k] += (dark[k] - l->rim[k]) * m;
-            if (d >= 1) {
-                l->level = -1;
-                continue;
-            }
-            m = lens_way(d);
-            l->dx = away > 0 ? dx / away * m : 0;
-            l->dy = away > 0 ? dy / away * m : 0;
-            /* map pixels a pixel of the picture spans here */
-            step = (lens_way(d + 1 / r) - m) * 0.8f;
-            for (l->level = 0; l->level < LEVELS - 1
-                 && step > 4 * 1.5f * (1 << l->level); ++l->level) ;
-            l->shade = 1.12f - 0.45f * d * d * d;
-            l->glint = 0.14f * expf(-gx * gx - gy * gy);
+            l->rimmed = away >= r;
+            l->dx = dx / unit * HUD_SCALE;
+            l->dy = dy / unit * HUD_SCALE;
         }
 }
 
@@ -388,7 +357,7 @@ eye_draw(int px, int py, Uint32 *out)
             out[i] = 0;
             continue;
         }
-        if (l->level < 0) {
+        if (l->rimmed) {
             for (k = 0; k < 3; ++k)
                 rgb[k] = l->rim[k];
         } else {
@@ -397,14 +366,11 @@ eye_draw(int px, int py, Uint32 *out)
                 || y >= MAP_PIXELS ? 0 : known_at(map, x, y);
 
             if (known > 0)
-                whole_at(l->level, x, y, rgb);
+                whole_at(x, y, rgb);
             else
                 rgb[0] = rgb[1] = rgb[2] = 0;
-            for (k = 0; k < 3; ++k) {
-                rgb[k] = (unknown[k] + (rgb[k] - unknown[k]) * known)
-                    * l->shade;
-                rgb[k] += (255 - rgb[k]) * l->glint;
-            }
+            for (k = 0; k < 3; ++k)
+                rgb[k] = unknown[k] + (rgb[k] - unknown[k]) * known;
         }
         /* the party */
         away = hypotf(i % EYE + 0.5f - EYE / 2, i / EYE + 0.5f - EYE / 2);
@@ -434,8 +400,8 @@ eye_make(void)
     x = leader->x * 2 + 12;
     y = leader->y * 2 + 12;
     /* what is explored within its reach */
-    for (cy = (y - 850) / 128; cy <= (y + 850) / 128; ++cy)
-        for (cx = (x - 850) / 128; cx <= (x + 850) / 128; ++cx)
+    for (cy = (y - EYE_REACH) / 128; cy <= (y + EYE_REACH) / 128; ++cy)
+        for (cx = (x - EYE_REACH) / 128; cx <= (x + EYE_REACH) / 128; ++cx)
             known = known * 31 + map_is_explored(map, cx, cy);
 
     if (images[HUD_MAP] != 0 && eye_map == map && eye_x == x && eye_y == y
@@ -465,6 +431,7 @@ eye_make(void)
 
 #define BUTTON 148              /* pixels across */
 #define COG    17
+#define PLUS   5
 
 /* a cog wheel, in the browns of the scrolls */
 static void
@@ -547,6 +514,16 @@ buttons_make(void)
     if (images[HUD_OPTIONS] == 0) {
         cog_make(cog);
         images[HUD_OPTIONS] = button_make(cog, COG, COG, 6, 6, wood);
+    }
+    if (images[HUD_PLUS] == 0) {
+        Uint32 plus[PLUS * PLUS];
+        int x, y;
+
+        for (y = 0; y < PLUS; ++y)
+            for (x = 0; x < PLUS; ++x)
+                plus[y * PLUS + x] = x == PLUS / 2 || y == PLUS / 2
+                    ? ARGB(214, 170, 110) : 0;
+        images[HUD_PLUS] = button_make(plus, PLUS, PLUS, 15, 15, wood);
     }
 }
 

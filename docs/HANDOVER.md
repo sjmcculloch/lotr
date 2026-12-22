@@ -7,7 +7,8 @@ stand and where the things that are not in the repo live.
 ## Where it stands
 
 - Simple bar (2026-12-22, version A of Scott's mockups; `hud.c`, setting
-  `menu_bar = simple`): nothing along the bottom, a round fish-eye map with
+  `menu_bar = simple`): nothing along the bottom, a round map (flat since; the
+  fish-eye one distorted too much) with
   journal and options at its rim, everything else by clicking people,
   things and the leader. All 12 sellers of maps 0, 2 and 4 checked by
   clicking them (harness `t3.c`, modes `hud` and `sellers`); Original and

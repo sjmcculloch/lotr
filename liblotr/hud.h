@@ -25,7 +25,7 @@
 
 #include "partybar.h"
 
-enum { HUD_MAP, HUD_JOURNAL, HUD_OPTIONS, HUD_PARTS };
+enum { HUD_MAP, HUD_JOURNAL, HUD_OPTIONS, HUD_PLUS, HUD_PARTS };
 
 typedef struct {
     float cx, cy;               /* game pixels */

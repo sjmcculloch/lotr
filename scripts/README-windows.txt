@@ -175,8 +175,8 @@ SIMPLE BAR
 "Menu bar: Simple" in the settings leaves the bottom of the screen empty.
 The faces stay; the rest is done by clicking on things:
 
-  Round map    upper right: near things large, far ones small; brown is
-               where you have not been. Click it for the whole map (Tab)
+  Round map    upper right; brown is where you have not been. Click it,
+               or the + on its rim, for the whole map (Tab)
   Scroll       at its left foot: the journal (J)
   Cog          at its right foot: the options (O)
   A person     left click: walk up and talk. Someone who would join also

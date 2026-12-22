@@ -1009,9 +1009,9 @@ party_bar_show(void)
 
     /* the simple bar's round map, journal and options */
     if (gui_hud_shown()) {
-        static const int hud_keys[HUD_PARTS] = { KEY_TAB, 'j', 'o' };
+        static const int hud_keys[HUD_PARTS] = { KEY_TAB, 'j', 'o', KEY_TAB };
         static const char *hud_words[HUD_PARTS] =
-            { "Map", "Journal", "Options" };
+            { "Map", "Journal", "Options", "Map" };
         PartyBarRect r;
 
         hud_place(&bar_layout.row);
