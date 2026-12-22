@@ -47,8 +47,8 @@ stand and where the things that are not in the repo live.
   `whole_map.py`.
 - Hobbit townsfolk as 3D figures (2026-12-22, Meshy 88 credits of a 100
   cap, 276 left): 34 characters from two models in eleven colour schemes
-  (`hd-source/3d/town/`, README there). Seen in captures standing at their
-  places on maps 0, 1, 4, 5 and walking; attacks baked but not looked at.
+  (`hd-source/3d/town/`, README there). Installed in Scott's `hd/models`.
+  Seen in captures standing at their places on maps 0, 1, 4, 5 and walking; attacks baked but not looked at.
   Still sprites: Men of Bree, elves, dwarves other than Gimli, the rest.
 - Doors (2026-12-22): a door-shaped pointer over doors and exits, and a
   click anywhere on the door's picture walks in; the map's title names the
