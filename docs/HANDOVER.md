@@ -6,9 +6,9 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
-- Furnished rooms (2026-12-23, no credits): Bag End is installed (nothing was
-  replaced); the other twelve houses, six on map 1 and six on map 5, are made
-  and wait in `~/.cache/lotr-fighttest/furn/new` for Scott's OK. `whole.png`
+- Furnished rooms (2026-12-23, no credits): Bag End and the other twelve
+  houses, six on map 1 and six on map 5, are installed (only `props/1` was
+  replaced: `~/.cache/lotr-fighttest/backup-before-houses`). `whole.png`
   of maps 1 and 5 still has the old furniture. Tools:
   `hd-source/3d/furniture/`. `rooms.py [MAP:HOUSE ...]` (`HOUSES` lists them)
   paints walls, lamps, pictures, rugs, stairs and floors of tile set 10
