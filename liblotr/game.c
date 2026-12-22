@@ -366,6 +366,7 @@ game_new(void)
 
     for (i = 0; i < 256; ++i)
         game_registers[i] = 0;
+    spot_people_clear();
 
 #ifndef TTT
     /* Frodo is the leader */
@@ -685,6 +686,7 @@ game_save_path(const char *path, int backup)
     int i;
 
 
+    Uint8 people[SPOT_PEOPLE_SAVED];
     Uint8 buf[10];
 
     xmlDocPtr doc;
@@ -744,6 +746,8 @@ game_save_path(const char *path, int backup)
 
 
     lotr_save_prop_field(root, "game_registers", game_registers, 256);
+    lotr_save_prop_field(root, "spot_people", people,
+                         spot_people_save(people));
 
 
     node = xmlNewNode(NULL, (const xmlChar *)"party");
@@ -858,6 +862,7 @@ game_load(int n)
     int i;
     int exists;
 
+    Uint8 people[SPOT_PEOPLE_SAVED];
     Uint8 buf[LOTR_PARTY_SIZE];
 
     xmlDocPtr doc;
@@ -911,6 +916,13 @@ game_load(int n)
     else
         for (i = 0; i < 256; ++i)
             game_registers[i] = 0;
+
+    if (lotr_get_subnode(root, (const xmlChar *)"spot_people", 0))
+        spot_people_load(people,
+                         lotr_load_prop_field(root, "spot_people", people,
+                                              sizeof(people)));
+    else
+        spot_people_clear();
 
 
     node = lotr_get_subnode(root, (const xmlChar *)"party", 1);

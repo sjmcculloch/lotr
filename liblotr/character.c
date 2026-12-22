@@ -1133,6 +1133,10 @@ character_command_npc_init(Character *character, int type, int value)
                 character->spells[character->spells_num++] = value;
             break;
 
+        case 0x22:             /* skill */
+            character_add_skill(character, value);
+            break;
+
         case 0x0a:             /* direction */
             character->direction = value;
             map_character_update(character);

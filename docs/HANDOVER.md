@@ -11,6 +11,19 @@ stand and where the things that are not in the repo live.
   `hd-source/3d/creatures-set/`, how in `3d/wight/README.txt`; seen in real
   fights in the harness. Installed the same day. Left in 2D: spiders, tentacles,
   Balrog, eagle.
+- Story run-through, Bag End to the end (2026-12-22), in the harness
+  `~/.cache/lotr-fighttest`: `story/all.txt` all scripts, `story/need.py`
+  what they ask for against where it can be had (nothing is missing),
+  `film/reach.c` every spot that can be walked to (what is left are places
+  the original never joined up), `film/story.c` + `st.sh SEED` 13 scenes, no.
+  12 the main story with a save and reload at each stage, `sweep.sh` all
+  maps. It steps into the story's places one after the other; it does not
+  walk between them, and tops up everybody's life. Script commands the
+  engine had missed or guessed are fixed (CLAUDE.md, Script commands). Left
+  as in the original: GAME_REG 01, 0e, 14 are tested but never set (optional
+  lines only), the last picture (cart11) stays until Esc, then the game
+  closes. LORD.EXE without EXEPACK: `exe/lord.img`, `exe/d.sh OP` shows a
+  script command's handler.
 - F12 notes and a rehearsal of the whole game (2026-12-22). Harness
   `film/note.c` (F12) and `film/reh.c`: a bot that is put into every script
   spot it can stand in and clicks and types at random, fights, and must get

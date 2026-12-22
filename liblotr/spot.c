@@ -83,6 +83,7 @@
 #define COMMAND_SKILLS_HERE     0x37
 
 #define COMMAND_IF_PARTY        0x05
+#define IF_PARTY_CONDITION_STAT        0x00
 #define IF_PARTY_CONDITION_HAS_SKILL   0x01
 #define IF_PARTY_CONDITION_HAS_ITEM    0x02
 #define IF_PARTY_CONDITION_IN_PARTY    0x0a
@@ -93,6 +94,7 @@
 
 #define COMMAND_IF_GAME_REG     0x33
 #define COMMAND_GAME_REG_ON     0x35
+#define COMMAND_GAME_REG_OFF    0x34
 
 
 #define COMMAND_FALSE_THEN      0x13
@@ -142,7 +144,7 @@
 #define COMMAND_UNKNOWN42	0x42
 #endif
 
-#define COMMAND_02              0x02
+#define COMMAND_02              0x02    /* choose people, see spot_who() */
 #ifdef TTT
 #define COMMAND_43              0x43
 #define COMMAND_END_OF_GAME     0x4c
@@ -157,9 +159,8 @@
 #define COMMAND_UNKNOWN1        0x32
 #define COMMAND_UNKNOWN6        0x19    /* proceed frames */
 #define COMMAND_UNKNOWN7        0x4e
-#define COMMAND_UNKNOWN9        0x44
+#define COMMAND_PARAGRAPHS      0x44    /* several, one after the other */
 #define COMMAND_UNKNOWNc        0x49
-#define COMMAND_UNKNOWNd        0x34
 #define COMMAND_UNKNOWNe        0x4b
 #define COMMAND_UNKNOWNi        0x4a
 #define COMMAND_UNKNOWNl        0xff
@@ -330,7 +331,7 @@ new_parsing:
                 break;
 #endif
 
-            case COMMAND_UNKNOWN9:
+            case COMMAND_PARAGRAPHS:
                 i += 6;
                 break;
 
@@ -342,7 +343,7 @@ new_parsing:
                 i += 3;
                 break;
 
-            case COMMAND_UNKNOWNd:
+            case COMMAND_GAME_REG_OFF:
             case COMMAND_UNKNOWNc:
 #ifndef TTT
             case COMMAND_UNKNOWNg:
@@ -857,6 +858,225 @@ spot_character_get(int id)
 
 
 /*
+  The people a script means. Besides people by number (below 0xf0) the
+  original's interpreter knows groups, and command 0x02 sorts one of them
+  by a test: who passes is 0xfa from then on, who does not 0xfb (0xfc and
+  0xfd: one of these, by chance). The original takes the taken (inside Old
+  Man Willow, in the barrow) out of the party for a while; here they stay
+  in it, but on another map.
+*/
+
+static int spot_people[2][LOTR_PARTY_SIZE];     /* passed, did not */
+static int spot_people_num[2];
+static int spot_people_known;   /* 0x02 ran */
+static int spot_people_one;     /* it chose among people picked by chance */
+static int spot_doer = -1;      /* who did what the script waited for */
+
+void
+spot_people_clear(void)
+{
+    spot_people_known = 0;
+    spot_people_num[0] = spot_people_num[1] = 0;
+    spot_people_one = 0;
+    spot_doer = -1;
+}
+
+/* for the save game: known, one, doer, how many in each, their numbers */
+int
+spot_people_save(Uint8 buf[SPOT_PEOPLE_SAVED])
+{
+    int i, k, n = 0;
+
+    buf[n++] = spot_people_known;
+    buf[n++] = spot_people_one;
+    buf[n++] = spot_doer & 0xff;
+    buf[n++] = spot_people_num[0];
+    buf[n++] = spot_people_num[1];
+    for (k = 0; k < 2; ++k)
+        for (i = 0; i < spot_people_num[k]; ++i)
+            buf[n++] = spot_people[k][i];
+    return n;
+}
+
+void
+spot_people_load(const Uint8 *buf, int size)
+{
+    int i, k, n = 5;
+
+    spot_people_clear();
+    if (size < n || buf[3] > LOTR_PARTY_SIZE || buf[4] > LOTR_PARTY_SIZE
+        || size != n + buf[3] + buf[4])
+        return;
+    for (k = 0; k < 2; ++k)
+        for (i = 0; i < buf[3 + k]; ++i, ++n) {
+            if (!character_exists(buf[n])) {
+                spot_people_clear();
+                return;
+            }
+            spot_people[k][spot_people_num[k]++] = buf[n];
+        }
+    spot_people_known = buf[0];
+    spot_people_one = buf[1];
+    spot_doer = character_exists(buf[2]) ? buf[2] : -1;
+}
+
+
+static int
+spot_who(int id, Character *who[LOTR_PARTY_SIZE])
+{
+    Character *party[LOTR_PARTY_SIZE];
+    Character *leader = game_get_leader();
+    int i, k, n = 0, size, one = 0;
+
+    if (id < 0xf0) {
+        if (character_exists(id))
+            who[n++] = character_get(id);
+        return n;
+    }
+
+    size = game_get_party_characters(party);
+
+    if (id >= 0xfa && id <= 0xfd) {
+        k = (id == 0xfb || id == 0xfd);
+        one = id >= 0xfc;
+        if (spot_people_known) {
+            for (i = 0; i < spot_people_num[k]; ++i)
+                who[n++] = character_get(spot_people[k][i]);
+        } else {
+            /* an older save: those who are away, else all but the leader */
+            for (i = 0; i < size; ++i)
+                if (party[i] != leader && party[i]->map != leader->map)
+                    who[n++] = party[i];
+            if (n == 0)
+                for (i = 0; i < size; ++i)
+                    if (party[i] != leader)
+                        who[n++] = party[i];
+        }
+    } else {
+        for (i = 0; i < size; ++i) {
+            int here = party[i]->map == leader->map && party[i]->life > 0;
+            int ok = 0;
+
+            switch (id) {
+                case 0xf0:
+                    ok = 1;
+                    break;
+                case 0xf1:
+                    ok = here;
+                    one = 1;
+                    break;
+                case 0xf4:
+                    ok = party[i] == leader;
+                    break;
+                case 0xf6:
+                    one = 1;
+                    /* fall through */
+                case 0xf5:
+                    ok = here && party[i] != leader;
+                    break;
+                case 0xf7:
+                    break;
+                case 0xf9:
+                    one = 1;
+                    /* fall through */
+                case 0xf8:
+                    ok = here && !party[i]->ring_mode;
+                    break;
+                case 0xfe:
+                    ok = party[i]->id == spot_doer;
+                    break;
+                case 0xff:
+                    ok = here && party[i]->id != spot_doer;
+                    break;
+            }
+            if (ok)
+                who[n++] = party[i];
+        }
+        if (id == 0xf7) {
+            who[0] = spot_character_get(id);
+            n = who[0] != NULL;
+        }
+    }
+
+    if (one && n > 1) {
+        who[0] = who[lotr_rnd(n) - 1];
+        n = 1;
+    }
+    return n;
+}
+
+
+/* who leaves by a script or turns on the others must not take the Ring
+   along: nobody could go on */
+static void
+spot_keep_ring(Character *from)
+{
+    Character *party[LOTR_PARTY_SIZE];
+    int i, j, size;
+
+    for (i = 0; i < from->items_num; ++i)
+        if (object_is_ring(from->items[i]))
+            break;
+    if (i == from->items_num)
+        return;
+
+    size = game_get_party_characters(party);
+    for (j = 0; j < 2 * size; ++j) {
+        Character *to = party[j % size];
+
+        /* the living first */
+        if (to == from || (j < size && to->life <= 0))
+            continue;
+        if (character_add_item(to, from->items[i])) {
+            character_discard_item(from, i);
+            from->ring_mode = 0;
+            return;
+        }
+    }
+}
+
+
+/* what a leaver does not wear goes to the others, as much as they can
+   carry; the text for it, or "" */
+static void
+spot_hand_over(Character *from, char *text, int size)
+{
+    Character *party[LOTR_PARTY_SIZE];
+    int i, j, n;
+
+    text[0] = '\0';
+    n = game_get_party_characters(party);
+    for (i = 0; i < from->items_num;) {
+        for (j = 0; j < n; ++j)
+            if (!from->item_used[i] && party[j] != from
+                && party[j]->life > 0
+                && character_add_item(party[j], from->items[i]))
+                break;
+        if (j == n) {
+            ++i;
+            continue;
+        }
+        snprintf(text + strlen(text), size - strlen(text), "%s%s",
+                 text[0] ? ", " : "", object_name(from->items[i]));
+        character_discard_item(from, i);
+    }
+}
+
+
+/* leaves the party and fights it */
+static void
+spot_turn_hostile(Character *character)
+{
+    if (game_in_party(character)) {
+        spot_keep_ring(character);
+        game_dismiss(character);
+        character->willing_join = 0;
+    }
+    map_attacking_character(character->id);
+}
+
+
+/*
   Helper for printing spot strings to a resizeable buffer
  */
 static char *spot_string = 0;
@@ -1028,9 +1248,8 @@ spot_get_string(const CommandSpot *spot)
             case COMMAND_UNKNOWN1:
             case COMMAND_UNKNOWN6:
             case COMMAND_UNKNOWN7:
-            case COMMAND_UNKNOWN9:
+            case COMMAND_PARAGRAPHS:
             case COMMAND_UNKNOWNc:
-            case COMMAND_UNKNOWNd:
             case COMMAND_UNKNOWNe:
             case COMMAND_UNKNOWNi:
             case COMMAND_UNKNOWNm:
@@ -1290,6 +1509,10 @@ spot_get_string(const CommandSpot *spot)
 
             case COMMAND_END_OF_GAME:
                 spot_string_print("END_OF_GAME");
+                break;
+
+            case COMMAND_GAME_REG_OFF:
+                spot_string_print("GAME_REG_OFF: 0x%02x", spot->data[i + 1]);
                 break;
 
             case COMMAND_IF_REGISTER:
@@ -1640,6 +1863,33 @@ spot_if_party(Character *character, int a, int b, int c)
 
     switch (a) {
 
+        case IF_PARTY_CONDITION_STAT:  /* a stat, against chance: b is what
+                                           (as NPC_CHANGE_STAT's), c how
+                                           hard it is */
+            switch (b) {
+                case 0x10:
+                    i = character->dex;
+                    break;
+                case 0x11:
+                    i = character->life;
+                    break;
+                case 0x12:
+                    i = character->str;
+                    break;
+                case 0x13:
+                    i = character->will;
+                    break;
+                case 0x15:
+                    i = character->luck;
+                    break;
+                case 0x16:
+                    i = character->end;
+                    break;
+                default:
+                    return 0;
+            }
+            return i > c + lotr_rnd(101) - 1;
+
         case IF_PARTY_CONDITION_HAS_SKILL:     /* if has skill */
             for (i = 0; i < character->skills_num; ++i)
                 if (character->skills[i] == b)
@@ -1658,6 +1908,9 @@ spot_if_party(Character *character, int a, int b, int c)
 
             if (b == 0x20)
                 return game_in_party(character);
+
+            if (b == 0x80)      /* is there at all */
+                return 1;
 
             fprintf(stderr, "lotr: WARNING unknown IF_PARTY type=%02x %02x\n",
                     a, b);
@@ -1708,9 +1961,12 @@ spot_continue(CommandSpot *spot)
     Character *character = NULL;
     Character *leader;
     char name[20];
+    char text[300], message[400];
 
     Character *party[LOTR_PARTY_SIZE];
+    Character *who[LOTR_PARTY_SIZE];
     int party_size;
+    static int spot_paragraph;  /* of COMMAND_PARAGRAPHS: shown so far */
 
     if (spot == NULL)
         return 0;
@@ -1727,8 +1983,39 @@ spot_continue(CommandSpot *spot)
 
         switch (spot->data[i]) {
 
-            case COMMAND_02:
             case COMMAND_47:
+                spot->pos++;
+                break;
+
+            case COMMAND_02:
+                spot->pos++;
+                n = spot_who(spot->data[i + 1], who);
+                /* only one of them can be meant */
+                spot_people_one = spot->data[i + 1] == 0xf6
+                    || spot->data[i + 1] == 0xfc
+                    || spot->data[i + 1] == 0xfd;
+                spot_people_num[0] = spot_people_num[1] = 0;
+                for (j = 0; j < n; ++j) {
+                    int out;
+
+                    if (who[j]->map != game_get_leader()->map)
+                        continue;
+                    out = !spot_if_party(who[j], spot->data[i + 2],
+                                         spot->data[i + 3],
+                                         spot->data[i + 4]);
+                    spot_people[out][spot_people_num[out]++] = who[j]->id;
+                }
+                spot_people_known = 1;
+                break;
+
+            case COMMAND_PARAGRAPHS:
+                if (spot_paragraph < spot->data[i + 1]) {
+                    journal_add_paragraph(spot->data[i + 2 + spot_paragraph]);
+                    gui_paragraph(spot->data[i + 2 + spot_paragraph]);
+                    ++spot_paragraph;
+                    return 1;
+                }
+                spot_paragraph = 0;
                 spot->pos++;
                 break;
 
@@ -1741,6 +2028,10 @@ spot_continue(CommandSpot *spot)
 
             case COMMAND_UNKNOWN1:
             case COMMAND_UNKNOWN6:
+#ifndef TTT
+            case COMMAND_UNKNOWN42:
+            case COMMAND_UNKNOWNm:
+#endif
                 spot->pos++;
                 break;
 
@@ -1821,19 +2112,16 @@ spot_continue(CommandSpot *spot)
 
             case COMMAND_NPC_CHANGE_STAT:
                 spot->pos++;
-                if (spot->data[i + 1] == 0xf0) {
-                    for (j = 0; j < party_size; ++j)
-                        spot_change_stat(party[j], spot->data[i + 2],
-                                         spot->data[i + 3],
-                                         spot->data[i + 4]);
-                    break;
+                n = spot_who(spot->data[i + 1], who);
+                for (j = 0; j < n; ++j) {
+                    /* by chance between the two, for each anew */
+                    int most = spot->data[i + 4], least = spot->data[i + 5];
 
+                    if (least < most)
+                        most = least + lotr_rnd(most - least + 1) - 1;
+                    spot_change_stat(who[j], spot->data[i + 2],
+                                     spot->data[i + 3], most);
                 }
-                character = spot_character_get(spot->data[i + 1]);
-
-                if (character != NULL)
-                    spot_change_stat(character, spot->data[i + 2],
-                                     spot->data[i + 3], spot->data[i + 4]);
                 break;
 
             case COMMAND_NPC_MOVE:
@@ -1868,6 +2156,9 @@ spot_continue(CommandSpot *spot)
                 spot->pos++;
                 if (spot->data[i + 1] == 0xfa) {
                     game_set_follow(1);
+                    n = spot_who(0xfa, who);
+                    for (j = 0; j < n && spot_people_one; ++j)
+                        game_recruit(who[j], 1);
                     break;
                 }
                 if (spot->data[i + 1] < 0xf0) {
@@ -1880,16 +2171,38 @@ spot_continue(CommandSpot *spot)
             case COMMAND_NPC_DISMISS:
                 spot->pos++;
                 if (spot->data[i + 1] == 0xfa) {
-                    game_set_follow(0);
+                    if (!spot_people_known || !spot_people_one) {
+                        game_set_follow(0);
+                        break;
+                    }
+                    /* one who loses their mind */
+                    n = spot_who(0xfa, who);
+                    for (j = 0; j < n; ++j) {
+                        spot_keep_ring(who[j]);
+                        game_dismiss(who[j]);
+                    }
                     break;
                 }
                 character = spot_character_get(spot->data[i + 1]);
                 if (spot->data[i + 1] == 0xfb)
                     character = NULL;
                 if (character != NULL) {
-                    /* FIXME trade items if spot->data[i+2] */
+                    text[0] = '\0';
+                    if (spot->data[i + 1] != 0xf7
+                        && game_in_party(character)) {
+                        spot_keep_ring(character);
+                        /* the original let one choose what they give back */
+                        if (spot->data[i + 2])
+                            spot_hand_over(character, text, sizeof(text));
+                    }
                     game_dismiss(character);
                     character->willing_join = 0;
+                    if (text[0]) {
+                        snprintf(message, sizeof(message),
+                                 "%s leaves you: %s.", character->name, text);
+                        gui_message(message, 0);
+                        return 1;
+                    }
                 }
                 break;
 
@@ -1915,6 +2228,23 @@ spot_continue(CommandSpot *spot)
 
             case COMMAND_TELEPORT:
                 spot->pos++;
+                if (spot->data[i + 8] >= 0xfa) {
+                    n = spot_who(spot->data[i + 8], who);
+                    for (j = 0; j < n; ++j)
+                        map_character_teleport(who[j], spot->data[i + 1],
+                                               readint(spot->data + i + 3),
+                                               readint(spot->data + i + 5),
+#ifndef CD_VERSION
+                                               spot->data[i + 2],
+#else
+                                               cddir_to_dir(spot->data[i + 2]),
+#endif
+                                               spot->data[i + 7]);
+                    spot_if_result(spot, n > 0);
+                    if (n > 0)
+                        return 1;
+                    break;
+                }
                 if (spot->data[i + 8] != 0xf0)
                     character = spot_character_get(spot->data[i + 8]);
                 if (spot->data[i + 8] == 0xf0
@@ -1982,6 +2312,11 @@ spot_continue(CommandSpot *spot)
                 game_set_register(spot->data[i + 1], 1);
                 break;
 
+            case COMMAND_GAME_REG_OFF:
+                spot->pos++;
+                game_set_register(spot->data[i + 1], 0);
+                break;
+
             case COMMAND_IF_PARTY:
                 spot->pos++;
                 if (spot->data[i + 1] == 0xf0) {
@@ -2010,12 +2345,12 @@ spot_continue(CommandSpot *spot)
                 }
 
 
-                character = spot_character_get(spot->data[i + 1]);
-                spot_if_result(spot,
-                               spot_if_party(character, spot->data[i + 2],
-                                             spot->data[i + 3],
-                                             spot->data[i + 4]));
-
+                n = spot_who(spot->data[i + 1], who);
+                for (j = 0; j < n; ++j)
+                    if (spot_if_party(who[j], spot->data[i + 2],
+                                      spot->data[i + 3], spot->data[i + 4]))
+                        break;
+                spot_if_result(spot, j < n);
                 break;
 
             case COMMAND_IF_OBJECTS_HERE:
@@ -2294,10 +2629,18 @@ spot_continue(CommandSpot *spot)
                 break;
 
             case COMMAND_NPC_SET_FLAGS:
-                /* FIXME not fully understood */
-                if (spot->data[i + 2] == 0xff && spot->data[i + 3] == 0x4) {
+                /* the original: flags = flags & second | third (0x20 in
+                   the party, 0x10 willing to join, 0x08 leader, 0x04
+                   hostile). What the scripts need of it: */
+                if ((spot->data[i + 2] == 0xff && spot->data[i + 3] == 0x4)
+                    || (spot->data[i + 2] == 0 && spot->data[i + 3] == 0x84)) {
                     /* attack me */
-                    if (spot->data[i + 1])
+                    if (spot->data[i + 1] >= 0xf0
+                        || spot->data[i + 2] == 0) {
+                        n = spot_who(spot->data[i + 1], who);
+                        for (j = 0; j < n; ++j)
+                            spot_turn_hostile(who[j]);
+                    } else if (spot->data[i + 1])
                         map_attacking_character(spot->data[i + 1]);
                 }
                 if (spot->data[i + 2] == 0xff && spot->data[i + 3] == 0x10) {
@@ -2313,9 +2656,9 @@ spot_continue(CommandSpot *spot)
                 }
                 if (spot->data[i + 2] == 0xff && spot->data[i + 3] == 0x20) {
                     /* join */
-                    character = spot_character_get(spot->data[i + 1]);
-                    if (character != NULL)
-                        game_recruit(character, 1);
+                    n = spot_who(spot->data[i + 1], who);
+                    for (j = 0; j < n; ++j)
+                        game_recruit(who[j], 1);
                 }
                 spot->pos++;
                 break;
@@ -2339,6 +2682,25 @@ spot_continue(CommandSpot *spot)
                 return 0;
 
             case COMMAND_END:
+#ifndef TTT
+                /* The last fight of the game, won after using the wizard
+                   staff: the original's script stops there and nothing
+                   happens. Go on with the ending the other ways to win have. */
+                if (spot->map == 13 && spot->pos >= 2
+                    && spot->data[spot->command_start[spot->pos - 1]]
+                    == COMMAND_SOUND
+                    && spot->data[spot->command_start[spot->pos - 2]]
+                    == COMMAND_COMBAT) {
+                    for (j = 2; j < spot->commands_num; ++j)
+                        if (spot->data[spot->command_start[j]]
+                            == COMMAND_END_OF_GAME)
+                            break;
+                    if (j < spot->commands_num) {
+                        spot->pos = j - 2;      /* film and pictures first */
+                        break;
+                    }
+                }
+#endif
                 return 0;
 
             case COMMAND_END_OF_GAME:
@@ -2425,6 +2787,10 @@ spot_action(CommandSpot *spot, int type, int what, int on_who)
         if ((s_type == 0xff || s_type == type) &&
             (s_what == 0xff || s_what == what) &&
             (s_on_who == 0xff || s_on_who == on_who)) {
+            spot_doer = game_get_leader()->id;
+            if (type <= SPOT_ACTION_MAGIC && gui_choosed() != NULL
+                && game_in_party(gui_choosed()))
+                spot_doer = gui_choosed()->id;
             spot_goto(spot, readint(spot->data + index + 2 + i * 5 + 3));
 
             quit_menu();

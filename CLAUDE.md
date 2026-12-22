@@ -355,6 +355,17 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
 - **Scripts that change maps:** `game_leader_teleport()` to another pair of
   maps frees every `CommandSpot`, also the one running: touch nothing of
   `spot` after it.
+- **Script commands** (`spot.c`) follow LORD.EXE's own interpreter (read
+  with its EXEPACK removed): 0x34 GAME_REG_OFF; 0x44 n paragraphs in a row;
+  0x02 sorts people into 0xfa passed / 0xfb failed (0xfc / 0xfd one of them at
+  random), kept in `spot_people` (saved); `spot_who()` turns every "who" code
+  (f0 party, f1 one, f4 leader, f5 / f6 the others / one, f7 Ringbearer, f8 /
+  f9, fe who did it, ff all but them) into people; NPC_CHANGE_STAT is random
+  between its 5th and 4th byte, per person; SET_FLAGS (0),0x84 makes a member
+  leave and fight (`spot_turn_hostile()`); a leaver hands over the Ring
+  (`spot_keep_ring()`), and with DISMISS's second byte their things. REGISTER
+  is per pair of maps, GAME_REG global. Winning the last fight (13:9) after
+  the wizard staff goes on to the ending; the original stopped there.
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
   in the same screen pixels as clicks, 0 if it is outside, auto-hidden,
   or has not moved since a key press (or window leave / resize / focus

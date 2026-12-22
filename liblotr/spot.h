@@ -165,5 +165,12 @@ extern int spot_question_letter(Uint8 c);
   (including special characters like leader/ ringbearer, etc...) */
 extern Character *spot_character_get(int id);
 
+/* who the scripts' last choice of people were: forget (new game), and for
+   the save game (returns the size used) */
+#define SPOT_PEOPLE_SAVED (5 + 2 * LOTR_PARTY_SIZE)
+extern void spot_people_clear(void);
+extern int spot_people_save(Uint8 buf[SPOT_PEOPLE_SAVED]);
+extern void spot_people_load(const Uint8 *buf, int size);
+
 
 #endif /* _SPOT_H */
