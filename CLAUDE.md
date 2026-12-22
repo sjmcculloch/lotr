@@ -271,6 +271,13 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   all others do nothing there. Words ("!") cost no life. Nobody left
   standing = the
   fight is lost: the knocked out die, those who escaped live.
+- **Harder late fights** (setting `late_fights` = original|harder, default
+  original, row "Late fights"): `combat_harden()` gives each foe's copy, on
+  maps 9, 11, 12, 13, 15 life and 18 strength, times those of the party who
+  stand / 9; not dexterity (that is how often they act), not the Fellowship
+  (types 0xa0-0xa8). Tuned with the harness (`sweep.sh` in
+  `~/.cache/lotr-fighttest`): life lost 5 -> 12 % a fight, all 65 still won
+  by the bot, the worst (9:7b) 80 %. Rules in `tests/combat_rules.c`.
 - **Fight screen** (`fightui.c`, setting `fight_screen` = original|new,
   default original, row "Fight screen"; design "No Panel" picked by
   Scott): with new, a fight fills the screen, `main_menu_draw()` and the
@@ -694,7 +701,7 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `effects_volume`, `wasd` (on|off), `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
   `hover_names` (on|off), `cursor` (game|system), `menu_bar`
   (original|party|simple), `fight_screen` (original|new),
-  `scrolls` (original|parchment), `creature_sounds` (on|off), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
+  `scrolls` (original|parchment), `creature_sounds` (on|off), `late_fights` (original|harder), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
   Each is read where it is applied: `lotr_system_init()`
   (display, fullscreen, hd_models, cursor), `sound_init()` (effects), cdmusic `init()` (music),
   `gui_init()` (click_talk, here_menu, talk_topics, hover_names,

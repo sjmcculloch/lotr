@@ -183,5 +183,35 @@ main(void)
         check("not for a word", combat_can_cast(&a, 0x11), 1);
     }
 
+    /* harder late fights */
+    {
+        Character *foes[2];
+
+        foes[0] = &a;
+        foes[1] = &d;
+        fighter(&a, 48, 16, 30);
+        fighter(&d, 48, 16, 30);
+        a.type_id = 0x94;
+        a.life = a.end = 15;
+        d.type_id = 0xa7;       /* a friend who turned on the party */
+        combat_harden(foes, 2, 9, 9);
+        check("late fights off, life", a.life, 15);
+        combat_late_harder = 1;
+        combat_harden(foes, 2, 9, 2);
+        check("late fights, Old Forest, life", a.life, 15);
+        combat_harden(foes, 2, 9, 9);
+        check("late fights, Moria, life", a.life, 30);
+        check("late fights, Moria, most life", a.end, 30);
+        check("late fights, Moria, strength", a.str, 34);
+        check("late fights, Moria, dexterity", a.dex, 48);
+        check("late fights, a friend's life", d.life, 1000);
+        a.life = a.end = 15;
+        a.str = 16;
+        combat_harden(foes, 1, 3, 13);
+        check("late fights, three standing, life", a.life, 20);
+        check("late fights, three standing, strength", a.str, 22);
+        combat_late_harder = 0;
+    }
+
     return failed;
 }

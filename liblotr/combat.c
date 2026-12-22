@@ -60,6 +60,18 @@ Character *active_character;
 
 int combat_mode = 0;
 
+/* fights of the last third of the story are harder (setting late_fights =
+   original|harder) */
+int combat_late_harder = 0;
+
+/* what every foe there gains against a full party of nine, less with fewer:
+   life, and strength (12 is 9 percent to hit and 2 points of damage). The
+   same for all, so that the many small ones, no danger to anybody at this
+   point, gain most. */
+#define COMBAT_LATE_LIFE 15
+#define COMBAT_LATE_STR  18
+#define COMBAT_LATE_PARTY 9
+
 
 /* size of combat area */
 #define COMBAT_WIDTH  38
@@ -508,6 +520,41 @@ combat_move_to_area(Character *character)
 
 
 /*
+  harder late fights: the foes, copies made for this fight, are stronger in
+  Moria (maps 9 and 11) and Dol Guldur (12, 13). Not their dexterity, which
+  is also how often they act. Friends who turn on the party stay as they are.
+*/
+void
+combat_harden(Character **foes, int foes_num, int standing, int map_id)
+{
+#ifndef TTT
+    int i;
+
+    if (!combat_late_harder
+        || (map_id != 9 && map_id != 11 && map_id != 12 && map_id != 13))
+        return;
+    if (standing > COMBAT_LATE_PARTY)
+        standing = COMBAT_LATE_PARTY;
+
+    for (i = 0; i < foes_num; ++i) {
+        Character *c = foes[i];
+        if (c->willing_join || (c->type_id >= 0xa0 && c->type_id <= 0xa8))
+            continue;
+        c->life += COMBAT_LATE_LIFE * standing / COMBAT_LATE_PARTY;
+        c->end += COMBAT_LATE_LIFE * standing / COMBAT_LATE_PARTY;
+        c->str += COMBAT_LATE_STR * standing / COMBAT_LATE_PARTY;
+    }
+#else
+    (void) foes;
+    (void) foes_num;
+    (void) standing;
+    (void) map_id;
+#endif
+}
+
+
+
+/*
   start combat
 */
 
@@ -601,6 +648,10 @@ combat_start(void)
             }
 
     }
+
+    for (i = j = 0; i < combat_party_size; ++i)
+        j += combat_party[i]->life >= 6;
+    combat_harden(combat_enemies, combat_enemies_num, j, map_get_id());
 
     for (i = 0; i < combat_party_size; ++i)
         combat_party[i]->fight_style = combat_party[i]->fight_guard = 0;

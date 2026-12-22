@@ -219,6 +219,8 @@ gui_init(void)
             leader_hint = atoi(v);
         if (lotr_setting_get("fight_screen", v, sizeof(v)))
             fight_ui_enabled = !strcmp(v, "new");
+        if (lotr_setting_get("late_fights", v, sizeof(v)))
+            combat_late_harder = !strcmp(v, "harder");
         /* until it is chosen, the scrolls go with the menu bar */
         parchment_enabled = gui_party_bar;
         if (lotr_setting_get("scrolls", v, sizeof(v)))
@@ -2080,6 +2082,7 @@ enum {
     SETTING_FIGHT_SCREEN,
     SETTING_SCROLLS,
     SETTING_CREATURES,
+    SETTING_LATE_FIGHTS,
     SETTINGS_NUM
 };
 
@@ -2108,20 +2111,21 @@ dialog_settings_draw(void)
         "Pixel shape", "Widescreen", "HD map", "HD 3D figures",
         "HD props", "W A S D", "Click to talk", "Click leader",
         "Talk topics", "Names on hover", "Mouse pointer", "Menu bar",
-        "Fight screen", "Scrolls", "Creature sounds"
+        "Fight screen", "Scrolls", "Creature sounds",
+        "Late fights"
     };
     static const char *topics_names[3] = { "Off", "Seen", "All (spoilers)" };
     static const char *display_names[LOTR_DISPLAY_FILTERS] = {
         "Sharp", "Smooth", "CRT"
     };
     static const int tabs[] = { 2, 18, 29, 0 };
-    char lines[SETTINGS_NUM + 3][SETTINGS_LINE_SIZE];
+    char lines[SETTINGS_NUM + 2][SETTINGS_LINE_SIZE];
     char value[24];
-    const char *text[SETTINGS_NUM + 3];
+    const char *text[SETTINGS_NUM + 2];
     int n = 0;
     int i;
 
-    snprintf(lines[n++], SETTINGS_LINE_SIZE, "Settings");
+    snprintf(lines[n++], SETTINGS_LINE_SIZE, "Settings (arrows choose, change)");
 
     for (i = 0; i < SETTINGS_NUM; ++i) {
         switch (i) {
@@ -2194,6 +2198,10 @@ dialog_settings_draw(void)
                 snprintf(value, sizeof(value), "%s",
                          creature_sounds ? "On" : "Off");
                 break;
+            case SETTING_LATE_FIGHTS:
+                snprintf(value, sizeof(value), "%s",
+                         combat_late_harder ? "Harder" : "Original");
+                break;
             case SETTING_HD_MODELS:
                 snprintf(value, sizeof(value), "%s",
                          lotr_hd_models() ? "On" : "Off");
@@ -2211,7 +2219,6 @@ dialog_settings_draw(void)
                  i == settings_row ? '>' : ' ', labels[i], value);
     }
 
-    snprintf(lines[n++], SETTINGS_LINE_SIZE, "Arrows choose and change");
     snprintf(lines[n++], SETTINGS_LINE_SIZE, "X. Exit");
 
     for (i = 0; i < n; ++i)
@@ -2295,6 +2302,12 @@ dialog_settings_key(int key)
                                  creature_sounds ? "on" : "off");
                 if (creature_sounds)
                     sound_creature(145, CREATURE_ATTACKS);
+                break;
+            case SETTING_LATE_FIGHTS:
+                /* from the next fight on */
+                combat_late_harder = !combat_late_harder;
+                lotr_setting_set("late_fights", combat_late_harder
+                                 ? "harder" : "original");
                 break;
             case SETTING_HD_MODELS:
                 lotr_set_hd_models(!lotr_hd_models());

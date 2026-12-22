@@ -18,6 +18,10 @@ stand and where the things that are not in the repo live.
   harness, not in a whole fight. Houses and the mill left as they are:
   roofless plans whose walls are already drawn standing, low, in the same slant;
   higher ones would hide whoever is inside.
+- Harder late fights (2026-12-23), a setting, off (CLAUDE.md). Harness:
+  `tune.sh` builds combat.o with the numbers from LL / LS, `sweep.sh LIFE STR
+  TAG [PARTY] [GEAR]` runs all 65 late fights in ~4 s (nothing is drawn).
+  Companions who turn hostile (13:55) are left as they were.
 - Fight balance (2026-12-22), harness `balmk.sh`, `bal.sh TRIALS GEAR
   SPOT#n...` (`film/bal.c`, a simple bot, full life, the usual party; results
   `balout/`). Nothing changed. Hopeless by design and to run from: Black
