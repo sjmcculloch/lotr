@@ -27,6 +27,7 @@
 #include "lotr.h"
 #include "parchment.h"
 #include "fightui.h"
+#include "charsheet.h"
 #include "gui.h"
 #include "lotr_sdl.h"
 #include "overlay.h"
@@ -436,6 +437,7 @@ void
 parchment_clear(void)
 {
     sheets_n = 0;
+    charsheet_clear();
 }
 
 
@@ -453,8 +455,8 @@ row_top(const Sheet *s, int row, float *h)
 
 /* a choice's plate: the paper's edge colours round a darker or, under the
    pointer, lighter piece of it, the corners off */
-static void
-plate_draw(float x, float y, float w, float h, int lit)
+void
+parchment_plate(float x, float y, float w, float h, int lit)
 {
     const float u = UNIT;
 
@@ -496,7 +498,7 @@ parchment_draw(void)
                                + piece_width(buf, p[k].len, p[k].size)) - x;
                     y = floorf(y + 0.5f);
                     h = floorf(h + 0.5f);
-                    plate_draw(x, y, w, h, mouse && mx >= x && mx < x + w
+                    parchment_plate(x, y, w, h, mouse && mx >= x && mx < x + w
                                && my >= y && my < y + h);
                     fight_ui_text(buf, s->left + p[k].x,
                                   y + (h - LETTER * 0.8f) / 2, p[k].size,

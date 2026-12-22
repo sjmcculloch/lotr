@@ -172,6 +172,13 @@ still work from the keyboard.
 
 SIMPLE BAR
 
+CHARACTER SHEET: with "Scrolls: Parchment", V, I or a right click on a
+face opens one page with everything about somebody: life, strength and the
+rest, the party's silver, belongings and what each is good for, skills and
+spells. Click an item (or press its number, or the up and down arrows), then
+Equip, Use or Eat (E), Give (G) or Drop (D). < and > or the faces turn to
+the others. The words Skills and Spells open the lists to use them.
+
 "Menu bar: Simple" in the settings leaves the bottom of the screen empty.
 The faces stay; the rest is done by clicking on things:
 

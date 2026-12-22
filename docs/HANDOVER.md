@@ -11,8 +11,9 @@ stand and where the things that are not in the repo live.
   menus, typing, fights) and `film/apart.c` / `apart.sh` (60 random stops a
   place, parties of 3 to 9). Known: nine in a narrow passage can still
   overlap a little. Not yet tried on Windows.
-- Next: Scott wants one character sheet with stats, silver and inventory;
-  mockup first.
+- Character page (2026-12-22, version A of the mockups; `charsheet.c`):
+  harness `film/page.c` / `page.sh` (modes pics, check, fuzz; also under the
+  sanitizers, widths 320, 424, 864). Not yet tried on Windows.
 - The last three maps' ground (2026-12-22, `paint_lands.py`): Rivendell (6),
   Lothlorien (10), Dol Guldur (12), with moving water and overview pictures;
   now every map has painted ground. Output

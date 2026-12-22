@@ -59,6 +59,9 @@ extern void parchment_draw(void);
 /* an empty sheet of any size, in screen pixels (the fight screen's) */
 extern void parchment_paper(float x, float y, float w, float h);
 
+/* the plate a choice stands on; lit: under the pointer */
+extern void parchment_plate(float x, float y, float w, float h, int lit);
+
 extern void parchment_close(void);
 
 #endif /* _PARCHMENT_H */

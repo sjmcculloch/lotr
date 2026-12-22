@@ -36,6 +36,7 @@
 
 #include "lotr.h"
 #include "fightui.h"
+#include "charsheet.h"
 #include "combat.h"
 #include "game.h"
 #include "gui.h"
@@ -1406,6 +1407,23 @@ row_item(Row *row, const Character *c, int index)
     }
 }
 
+/* what an item is good for, for their sheet: without what the sheet says
+   itself, and nothing if it is no use in a fight */
+void
+fight_ui_item_text(const Character *c, int index, char *buf, size_t size)
+{
+    Row row;
+    char *end;
+
+    row_item(&row, c, index);
+    if (!strcmp(row.text, "No use in a fight"))
+        row.text[0] = 0;
+    end = strstr(row.text, " (");
+    if (end != NULL)
+        *end = 0;
+    snprintf(buf, size, "%s", row.text);
+}
+
 static int
 list_rows(Row *rows)
 {
@@ -1955,6 +1973,15 @@ tile_draw(const Character *c, float x, float y, float w, Uint32 edge,
 }
 
 
+void
+fight_ui_tile(const Character *c, float x, float y, float w)
+{
+    if (letters_image == 0)
+        letters_make();
+    tile_draw(c, x, y, w, 0xff301008, 1, 255, 1);
+}
+
+
 /* where each tile of the row is now: they slide to their places */
 static struct {
     int id;
@@ -2476,6 +2503,7 @@ fight_ui_present(void)
     present();
     if (region != NULL)
         hud_big_draw(region);
+    charsheet_draw();
     parchment_draw();
 }
 

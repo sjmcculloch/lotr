@@ -312,6 +312,18 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   the same. The last row, if it has only choices ("Skill Magic eXit",
   "UP DOWN eXit", "X. Exit"; `row_choices()`), gets each on a plate of its
   own (`plate_draw()`), lit under the pointer; the plate is what is clicked.
+- **Character page** (`charsheet.c`, with parchment scrolls only): V
+  (`dialog_view_show()`), I, right click on a face and Belongings all open
+  `gui_sheet_show()` -> `gui_sheet_page()`, one page in DIALOG_SHEET with the
+  chosen item in `sheet_item`; there is no DIALOG_SHEET_ITEM then. Keys
+  (`gui_sheet_page_key()`): digits / up / down choose, E G D, V or I close;
+  clicks are the spots of `charsheet_spots()`. Drawn by
+  `fight_ui_present()` before the scrolls, gone with `parchment_clear()` or
+  any scroll, except the give list and the drop / trade questions, which lie
+  on it (`gui_sheet_page(1)` between `main_menu_show()` and the scroll). Give
+  is only offered with somebody near. What items do: `row_item()` of the
+  fight screen (`fight_ui_item_text()`). Original scrolls: V and the sheet
+  as before.
 - **Flip the look (F7):** `gui_look_frame()` (gui.c, start of
   `game_next_frame()`) swaps the shown look with the other (`Look`: hd,
   display, aspect, widescreen, menu_bar, fight_screen, scrolls, hover_names, cursor,

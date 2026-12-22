@@ -30,6 +30,7 @@
 #include "game.h"
 #include "cartoon.h"
 #include "character.h"
+#include "charsheet.h"
 #include "combat.h"
 #include "fightui.h"
 #include "gui.h"
@@ -708,6 +709,7 @@ draw_scroll(int x, int y, int width, int height, const char *text[])
     scroll_tabs = NULL;
     scroll_centred = 0;
     scroll_last_sheet = 0;
+    charsheet_scroll();
 
     /* on parchment: shown at the window's resolution, not in here */
     if (parchment_enabled
@@ -897,7 +899,10 @@ static int bar_targets = 0;     /* faces the Give dialog offers */
 /* Drop / Give confirmations go back to the sheet */
 static int sheet_active = 0;
 static int big_map = 0;         /* Tab shows the round map, large */
+static int sheet_item = -1;      /* chosen */
+static Character *sheet_of = NULL;      /* by whom */
 static void gui_sheet_show(void);
+static void gui_sheet_page(int under);
 
 int
 gui_party_bar_setting(void)
@@ -2912,6 +2917,11 @@ dialog_view_show(void)
 
     int i;
 
+    if (parchment_enabled) {
+        gui_sheet_show();
+        return;
+    }
+
     main_menu_show();
     dialog_mode = DIALOG_VIEW;
 
@@ -3295,6 +3305,8 @@ dialog_discard_confirm_show(int what)
     dialog_mode = DIALOG_DISCARD_CONFIRM;
 
     dialog_what_discard = what;
+    if (sheet_active)
+        gui_sheet_page(1);
 
     snprintf(text, sizeof(text), "Discard %s?", object_name(choosed_character->items[what]));
     gui_confirm_scroll(text);
@@ -3535,6 +3547,8 @@ dialog_trade_confirm_show(int what)
     dialog_mode = DIALOG_TRADE_CONFIRM;
 
     dialog_what_trade = what;
+    if (sheet_active)
+        gui_sheet_page(1);
 
     snprintf(text, sizeof(text), "Trade %s to %s?",
              object_name(choosed_character->items[what]),
@@ -3596,7 +3610,6 @@ dialog_trade_confirm_key(int key)
   menu's Equip/Use, Trade and Discard do.
 */
 
-static int sheet_item = -1;
 static int sheet_give_codes[10];
 static int sheet_give_num = 0;
 
@@ -3619,13 +3632,70 @@ sheet_item_mark(Character *c, int index)
     return ' ';
 }
 
+/* what Equip/Use will do with an item */
+static const char *
+sheet_item_use(const Character *c, int index)
+{
+    int item = c->items[index];
+
+    return c->item_used[index] ? "Unequip"
+        : object_food_value(item) > 0 ? "Eat"
+        : object_is_weapon(item) || object_is_armour(item)
+        || object_is_shield(item) || object_is_ring(item)
+        ? "Equip" : "Use";
+}
+
+/* who could take something from them: as TRADE TO? */
+static void
+sheet_give_list(Character *c)
+{
+    int i, j;
+
+    if (c->life > 0)
+        sheet_give_num = map_npc_stay_near(c, sheet_give_codes, 1);
+    else {
+        sheet_give_num = game_get_party(sheet_give_codes);
+        for (i = 0, j = 0; i < sheet_give_num; ++i)
+            if (character_get(sheet_give_codes[i])->life > 0)
+                sheet_give_codes[j++] = sheet_give_codes[i];
+        sheet_give_num = j;
+    }
+}
+
+/* on parchment: all of it on one page (charsheet.c). under: a question or
+   a list will lie on it (after main_menu_show(), before the scroll) */
+static void
+gui_sheet_page(int under)
+{
+    Character *c = choosed_character;
+    CharsheetChoices choices = { NULL, 0, 0 };
+    int x, y, w, h;
+
+    if (!parchment_enabled || c == NULL)
+        return;
+    if (sheet_item >= 0 && sheet_item < c->items_num) {
+        int ring = object_is_ring(c->items[sheet_item]);
+
+        choices.use = sheet_item_use(c, sheet_item);
+        /* the Ring: never dropped, given only by the dead (as Trade) */
+        sheet_give_list(c);
+        choices.give = (!ring || c->life <= 0) && sheet_give_num > 0;
+        choices.drop = !ring;
+    }
+    charsheet_show(c, sheet_item, &choices, !combat_get_mode(), under);
+    if (under) {
+        charsheet_area(&x, &y, &w, &h);
+        gui_clickmap_add(x, y, w, h, 0);
+    }
+}
+
 static void
 gui_sheet_show(void)
 {
     char lines[13][32];
     const char *text[13];
     Character *c;
-    int n = 0, i, len;
+    int n = 0, i, len, opened = !sheet_active;
 
     if (choosed_character == NULL)
         choosed_character = game_get_leader();
@@ -3636,6 +3706,23 @@ gui_sheet_show(void)
     main_menu_show();
     dialog_mode = DIALOG_SHEET;
     sheet_active = 1;
+
+    if (parchment_enabled) {
+        CharsheetSpot spots[CHARSHEET_SPOTS];
+        int x, y, w, h;
+
+        if (opened || c != sheet_of || sheet_item >= c->items_num)
+            sheet_item = -1;
+        sheet_of = c;
+        gui_sheet_page(0);
+        charsheet_area(&x, &y, &w, &h);
+        gui_clickmap_new_sheet(x, y, w, h);
+        n = charsheet_spots(spots);
+        for (i = 0; i < n; ++i)
+            gui_clickmap_add(spots[i].x, spots[i].y, spots[i].w, spots[i].h,
+                             spots[i].key);
+        return;
+    }
 
     /* "<  Sam Gamgee  >": the arrows go to the next member */
     snprintf(lines[n], sizeof(lines[0]), combat_get_mode()
@@ -3686,11 +3773,7 @@ gui_sheet_item_show(int index)
     memcpy(lines[n++] + (DEFAULT_SCROLL_WIDTH - len) / 2, name, len);
     lines[n++][0] = 0;
     snprintf(lines[n++], sizeof(lines[0]), "1. %s",
-             c->item_used[index] ? "Unequip"
-             : object_food_value(item) > 0 ? "Eat"
-             : object_is_weapon(item) || object_is_armour(item)
-             || object_is_shield(item) || object_is_ring(item)
-             ? "Equip" : "Use");
+             sheet_item_use(c, index));
     /* the Ring: never dropped, given only by the dead (as Trade) */
     if (!object_is_ring(item) || c->life <= 0)
         snprintf(lines[n++], sizeof(lines[0]), "2. Give");
@@ -3715,18 +3798,12 @@ gui_sheet_give_show(void)
     if (c == NULL || sheet_item < 0 || sheet_item >= c->items_num)
         return;
 
-    /* who could take it: as TRADE TO? */
-    if (c->life > 0)
-        sheet_give_num = map_npc_stay_near(c, sheet_give_codes, 1);
-    else {
-        sheet_give_num = game_get_party(sheet_give_codes);
-        for (i = 0, j = 0; i < sheet_give_num; ++i)
-            if (character_get(sheet_give_codes[i])->life > 0)
-                sheet_give_codes[j++] = sheet_give_codes[i];
-        sheet_give_num = j;
-    }
+    sheet_give_list(c);
     if (sheet_give_num <= 0) {
-        gui_sheet_item_show(sheet_item);
+        if (parchment_enabled)
+            gui_sheet_show();
+        else
+            gui_sheet_item_show(sheet_item);
         return;
     }
     if (sheet_give_num > 10)
@@ -3742,6 +3819,7 @@ gui_sheet_give_show(void)
     dialog_mode = DIALOG_SHEET_GIVE;
     sheet_active = 1;
     main_menu_draw();           /* the faces that can take it, lit */
+    gui_sheet_page(1);
 
     snprintf(lines[n++], sizeof(lines[0]), "GIVE %s",
              object_name(c->items[sheet_item]));
@@ -3791,6 +3869,68 @@ gui_sheet_give_to(int id)
         gui_sheet_show();
 }
 
+static void gui_sheet_key(int key);
+
+/* what Equip/Use does with the chosen item */
+static void
+gui_sheet_use(void)
+{
+    Character *c = choosed_character;
+    int num = c->items_num;
+
+    if (spot_action(game_get_actual_spot(), SPOT_ACTION_OBJECT,
+                    c->items[sheet_item], 0xff))
+        return;
+    character_use(c, sheet_item);
+    if (c->items_num != num)
+        sheet_item = -1;        /* eaten */
+    gui_sheet_show();
+}
+
+/* keys of the page: 1 if it was one */
+static int
+gui_sheet_page_key(int key)
+{
+    Character *c = choosed_character;
+    int ring, i;
+
+    if (key >= '0' && key <= '9') {
+        i = key == '0' ? 9 : key - '1';
+        if (i < c->items_num) {
+            sheet_item = i;
+            gui_sheet_show();
+        }
+        return 1;
+    }
+    if (key == KEY_UP || key == KEY_DOWN) {
+        if (c->items_num > 0) {
+            if (key == KEY_DOWN)
+                sheet_item = sheet_item + 1 < c->items_num ? sheet_item + 1
+                    : c->items_num - 1;
+            else
+                sheet_item = sheet_item > 0 ? sheet_item - 1 : 0;
+            gui_sheet_show();
+        }
+        return 1;
+    }
+    if (key == 'v' || key == 'i') {     /* the keys that open it */
+        gui_sheet_key('x');
+        return 1;
+    }
+    if (sheet_item < 0 || sheet_item >= c->items_num)
+        return 0;
+    ring = object_is_ring(c->items[sheet_item]);
+    if (key == 'e' || key == 'u' || key == KEY_ENTER)
+        gui_sheet_use();
+    else if (key == 'g' && (!ring || c->life <= 0))
+        gui_sheet_give_show();
+    else if (key == 'd' && !ring)
+        dialog_discard_confirm_show(sheet_item);
+    else
+        return 0;
+    return 1;
+}
+
 static void
 gui_sheet_key(int key)
 {
@@ -3802,6 +3942,10 @@ gui_sheet_key(int key)
         return;
     }
 
+    if (parchment_enabled && dialog_mode == DIALOG_SHEET
+        && gui_sheet_page_key(key))
+        return;
+
     if (key >= '0' && key <= '9') {
         i = key == '0' ? 9 : key - '1';
         switch (dialog_mode) {
@@ -3811,15 +3955,9 @@ gui_sheet_key(int key)
             case DIALOG_SHEET_ITEM:
                 if (sheet_item < 0 || sheet_item >= c->items_num)
                     break;
-                if (key == '1') {
-                    /* what Equip/Use does */
-                    if (!spot_action(game_get_actual_spot(),
-                                     SPOT_ACTION_OBJECT,
-                                     c->items[sheet_item], 0xff)) {
-                        character_use(c, sheet_item);
-                        gui_sheet_show();
-                    }
-                } else if (key == '2' && (!object_is_ring(c->items[sheet_item])
+                if (key == '1')
+                    gui_sheet_use();
+                else if (key == '2' && (!object_is_ring(c->items[sheet_item])
                                           || c->life <= 0))
                     gui_sheet_give_show();
                 else if (key == '3' && !object_is_ring(c->items[sheet_item]))
@@ -3853,9 +3991,9 @@ gui_sheet_key(int key)
                 dialog_magic_show();
             break;
         case 'x':
-            if (dialog_mode == DIALOG_SHEET_GIVE)
+            if (dialog_mode == DIALOG_SHEET_GIVE && !parchment_enabled)
                 gui_sheet_item_show(sheet_item);
-            else if (dialog_mode == DIALOG_SHEET_ITEM)
+            else if (dialog_mode != DIALOG_SHEET)
                 gui_sheet_show();
             else if (combat_get_mode()) {
                 sheet_active = 0;
@@ -3904,6 +4042,15 @@ gui_party_bar_key(int key)
     if (dialog_mode == DIALOG_SHEET_GIVE) {
         if (bar_targets & (1 << i))
             gui_sheet_give_to(c->id);
+        return 0;
+    }
+
+    /* the page: turn to theirs */
+    if (dialog_mode == DIALOG_SHEET && parchment_enabled) {
+        if (!combat_get_mode()) {
+            choosed_character = c;
+            gui_sheet_show();
+        }
         return 0;
     }
 
@@ -5751,7 +5898,7 @@ main_menu_key(int key)
             break;
 
         case 'i':
-            if (gui_party_bar)
+            if (gui_party_bar || parchment_enabled)
                 gui_sheet_show();
             break;
 
@@ -5846,7 +5993,10 @@ gui_dialog_pointer(void)
     if (gui_party_bar_owns(key) && dialog_mode != MAIN_MENU
         && !(dialog_mode == DIALOG_SHEET_GIVE
              && key < GUI_MOUSE_KEY_FACE + PARTY_BAR_MEMBERS
-             && (bar_targets & (1 << (key - GUI_MOUSE_KEY_FACE)))))
+             && (bar_targets & (1 << (key - GUI_MOUSE_KEY_FACE))))
+        && !(dialog_mode == DIALOG_SHEET && charsheet_shown()
+             && key < GUI_MOUSE_KEY_FACE + PARTY_BAR_MEMBERS
+             && !combat_get_mode()))
         key = 0;
     if (gui_party_bar_owns(key) && key >= GUI_MOUSE_KEY_WORD
         && (bar_dim & (1 << (key - GUI_MOUSE_KEY_WORD))))
@@ -6532,7 +6682,7 @@ gui_frame(void)
 
             case 'i':
                 /* the leader's sheet (party bar) */
-                if (gui_party_bar)
+                if (gui_party_bar || parchment_enabled)
                     gui_sheet_show();
                 break;
 

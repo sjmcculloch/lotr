@@ -59,6 +59,12 @@ extern void fight_ui_back(void);
 /* is a list open, or a spell being aimed? letters choose there */
 extern int fight_ui_listing(void);
 
+/* for the character sheet: somebody's face and life, w game pixels wide;
+   what an item of theirs is good for */
+extern void fight_ui_tile(const Character *c, float x, float y, float w);
+extern void fight_ui_item_text(const Character *c, int index, char *buf,
+                               size_t size);
+
 /* would a click under the pointer do something? */
 extern int fight_ui_hand(void);
 
