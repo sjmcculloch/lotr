@@ -48,7 +48,8 @@ MOUSE
   sign, chest, shelf       shows as when you walk there yourself
   Left click on the        what can be done here (see HERE)
   leader
-  Right click on the map   main menu (nothing with the party bar)
+  Right click on the map   main menu (nothing with the party bar; on a
+                           person with the simple bar: Talk, Attack)
   Left click in a menu     the line or button clicked, e.g. a slot,
                            "eXit", "(Y/N)", the < > arrows
   Right click in a menu    back / exit
@@ -169,6 +170,26 @@ in the bottom right corner sit above the icons where they fit. Every key
 does what it did; the original menu's Use, View, Leader and Choose
 still work from the keyboard.
 
+SIMPLE BAR
+
+"Menu bar: Simple" in the settings leaves the bottom of the screen empty.
+The faces stay; the rest is done by clicking on things:
+
+  Round map    upper right: near things large, far ones small; brown is
+               where you have not been. Click it for the whole map (Tab)
+  Scroll       at its left foot: the journal (J)
+  Cog          at its right foot: the options (O)
+  A person     left click: walk up and talk. Someone who would join also
+               offers Recruit, a shopkeeper Buy
+               right click: Talk or Attack (and Recruit, Buy)
+  Your leader  what can be done here (Buy, Get, a skill, an item), Cast a
+               spell, and Belongings (items, to use, give or drop)
+  The others   Make leader, or Belongings
+  Shelves, chests, doors, signs: click them, as before
+
+To send someone away press T, then Dismiss. All other keys (A G T U S M I)
+work too. In fights nothing changes.
+
 FIGHT SCREEN
 ------------
 "Fight screen" in the settings (O, C, outside a fight) switches between
@@ -246,7 +267,7 @@ volume, effects volume, display filter, fullscreen, pixel shape,
 widescreen, HD map, HD 3D figures, HD props, Click to talk, Click
 leader, Talk
 topics (see TALKING), Names on hover and Mouse pointer (see MOUSE) and
-Menu bar (Original or Party, see PARTY BAR), Fight screen (Original or
+Menu bar (Original, Party or Simple, see PARTY BAR and SIMPLE BAR), Fight screen (Original or
 New, see FIGHT SCREEN),
 Scrolls (Original, or Parchment: messages and menus on a sheet with fine
 lettering; it goes with the menu bar until you choose).

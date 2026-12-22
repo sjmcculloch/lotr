@@ -138,6 +138,15 @@ extern void main_menu_draw();
    draws it again with every map */
 extern int gui_party_bar_shown(void);
 
+/* and its pictures along the bottom */
+extern int gui_party_strip_shown(void);
+
+/* the simple bar's round map (hud.c) belongs on the screen; a hint may be
+   shown now; a name is drawn over somebody in this frame only */
+extern int gui_hud_shown(void);
+extern int gui_hint_shown(void);
+extern int gui_hover_drawn(void);
+
 /* is it chosen (setting menu_bar), shown now or not? */
 extern int gui_party_bar_setting(void);
 

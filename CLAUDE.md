@@ -197,6 +197,28 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   steps they are taking (upstream put the new one on the old one's spot,
   where the old one stayed, stacked: it is already "at the leader").
   The original Leader menu gets this too.
+- **Simple bar** (`menu_bar` = simple, `gui_party_bar` 2 = BAR_SIMPLE;
+  `hud.c`): the party bar's faces, its strip only in fights
+  (`gui_party_strip_shown()`; use that, not `gui_party_bar_shown()`, to
+  keep clear of the strip), and in the upper right a round map (Tab),
+  journal scroll (J) and cog (O), drawn through `overlay.c`, listed by
+  `present()` while the 320x200 screen under them is as
+  `party_bar_show()` left it (`hud_note_screen()`), so original scrolls
+  and full screens hide them. Below the faces if those are too many.
+  Clicks: clickmap key GUI_MOUSE_KEY_HUD, then `hud_at()` ->
+  GUI_MOUSE_KEY_WORD + part. The map (`eye_make()`, 320 px, redone only
+  when the party moves, ~1-2 ms) samples a 2048x2048 picture of the whole
+  map with mip levels (`map_render_whole()`, HD: `hd/maps/<map>/whole.png`
+  over it, made by `tools/hdpack/whole_map.py`); unexplored is brown.
+  Only with this bar: the leader's scroll adds Cast a spell and Belongings
+  (`gui_here_leader_rows()`; not on arrival at a spot), right click on a
+  person (`person_click`) opens Talk / Attack once in range, party
+  members offer Belongings, and sellers offer Buy: `spot_seller()` guesses
+  who (scripts don't say: bartender 0x81, shopkeep 0x8a, blacksmith 0xd9,
+  else the last one named before OBJECTS_TO_BUY), `game_walk_to_shop()`
+  walks into the shop's spot first, where the goods are. A hint about
+  clicking the leader shows the first three starts (`leader_hint` in
+  settings.txt) or until it is done.
 - **Combat rules** (`combat_roll()` and the ratings in combat.c, item
   tables in object.c) are LORD.EXE's own, read from its attack routine:
   chance to hit in percent = 3 * (str/4 + dex/2 + weapon + 4 if skilled)
@@ -569,7 +591,7 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `music` (on/off, also Options M), `music_volume` (overrides music.txt),
   `effects_volume`, `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
   `hover_names` (on|off), `cursor` (game|system), `menu_bar`
-  (original|party), `fight_screen` (original|new),
+  (original|party|simple), `fight_screen` (original|new),
   `scrolls` (original|parchment), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
   Each is read where it is applied: `lotr_system_init()`
   (display, fullscreen, hd_models, cursor), `sound_init()` (effects), cdmusic `init()` (music),

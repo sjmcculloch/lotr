@@ -42,6 +42,8 @@ liblotr_la_SOURCES = \
 	hdprops.c \
 	hdprops.h \
 	hq4x.c \
+	hud.c \
+	hud.h \
 	hqx.h \
 	hqx_common.h \
 	init.c \

@@ -34,6 +34,7 @@
 #include "fightui.h"
 #include "gui.h"
 #include "graphics.h"
+#include "hud.h"
 #include "journal.h"
 #include "lotr_sdl.h"
 #include "map.h"
@@ -111,10 +112,21 @@ int gui_talk_topics = TALK_TOPICS_OFF;
    on|off) */
 int gui_hover_names = 1;
 
-/* the bottom bar: the original (0) or the party bar (1): a face per
-   member, life under each, action words (setting menu_bar =
-   original|party) */
-int gui_party_bar = 0;
+/* the bottom bar: the original (0), the party bar (1): a face per member,
+   life under each, action words, or the simple one (2): the faces, a round
+   map with journal and options at its rim (hud.c), all else by clicking
+   people, things and the leader; in fights as 1 (setting menu_bar =
+   original|party|simple) */
+#define BAR_ORIGINAL 0
+#define BAR_PARTY    1
+#define BAR_SIMPLE   2
+int gui_party_bar = BAR_ORIGINAL;
+
+static const char *bar_values[] = { "original", "party", "simple" };
+
+/* so often still the simple bar says what a click on the leader is for */
+static int leader_hint = 3;
+static int leader_hint_given = 0;       /* this time */
 
 /* Show cart10 after DIALOG_DIED */
 static int dialog_died_show_cartoon = FALSE;
@@ -194,7 +206,10 @@ gui_init(void)
         if (lotr_setting_get("hover_names", v, sizeof(v)))
             gui_hover_names = strcmp(v, "off") != 0;
         if (lotr_setting_get("menu_bar", v, sizeof(v)))
-            gui_party_bar = !strcmp(v, "party");
+            gui_party_bar = !strcmp(v, "party") ? BAR_PARTY
+                : !strcmp(v, "simple") ? BAR_SIMPLE : BAR_ORIGINAL;
+        if (lotr_setting_get("leader_hint", v, sizeof(v)))
+            leader_hint = atoi(v);
         if (lotr_setting_get("fight_screen", v, sizeof(v)))
             fight_ui_enabled = !strcmp(v, "new");
         /* until it is chosen, the scrolls go with the menu bar */
@@ -392,6 +407,7 @@ static void gui_clickmap_add(int x, int y, int w, int h, int key);
 #define GUI_MOUSE_KEY_FACE  0x20200
 #define GUI_MOUSE_KEY_SHEET 0x20300
 #define GUI_MOUSE_KEY_WORD  0x20400
+#define GUI_MOUSE_KEY_HUD   0x20500     /* hud.c's, then _WORD + part */
 
 /* one of the party bar's? (the arrow keys' codes are higher still) */
 static int
@@ -461,7 +477,17 @@ gui_clickmap_hit(int x, int y)
     for (i = clickmap_num - 1; i >= 0; --i)
         if (x >= clickmap[i].x && x < clickmap[i].x + clickmap[i].w
             && y >= clickmap[i].y && y < clickmap[i].y + clickmap[i].h)
+        {
+            /* the round map and its buttons fill only part of theirs */
+            if (clickmap[i].key == GUI_MOUSE_KEY_HUD) {
+                int part = hud_at(x, y);
+
+                if (part < 0)
+                    continue;
+                return GUI_MOUSE_KEY_WORD + part;
+            }
             return clickmap[i].key;
+        }
     return -1;
 }
 
@@ -700,7 +726,7 @@ draw_scroll(int x, int y, int width, int height, const char *text[])
         x = screen_width - 8 - size * (2 + width);
         y = screen_height - size * (2 + height);
         /* the party bar's words stay in sight: above them if it fits */
-        if (gui_party_bar_shown()) {
+        if (gui_party_strip_shown()) {
             PartyBarRect bar;
             int h = size * (2 + height);
             party_bar_area(&bar);
@@ -874,6 +900,27 @@ gui_party_bar_shown(void)
         && dialog_mode != DIALOG_BOOK && dialog_mode != DIALOG_DIED;
 }
 
+/* its pictures along the bottom: with the simple bar only in fights */
+int
+gui_party_strip_shown(void)
+{
+    return gui_party_bar_shown()
+        && (gui_party_bar != BAR_SIMPLE || combat_get_mode());
+}
+
+int
+gui_hud_shown(void)
+{
+    return gui_party_bar == BAR_SIMPLE && gui_party_bar_shown()
+        && !combat_get_mode();
+}
+
+int
+gui_hint_shown(void)
+{
+    return gui_hud_shown() && dialog_mode == DIALOG_NONE;
+}
+
 /* 1 if the action of this key has nothing to do now: the same lists
    its dialog would show (for choosed_character, else the leader, as
    main_menu_show() picks) are empty */
@@ -932,7 +979,7 @@ party_bar_show(void)
     state.leader = game_get_leader();
     state.turn = combat ? choosed_character : NULL;
     state.targets = dialog_mode == DIALOG_SHEET_GIVE ? bar_targets : 0;
-    state.nwords = combat ? 5 : 9;
+    state.nwords = combat ? 5 : gui_party_bar == BAR_SIMPLE ? 0 : 9;
     for (i = 0; i < state.nwords; ++i) {
         state.words[i] = combat ? combat_words[i] : map_words[i];
         state.icons[i] = combat ? combat_icons[i] : map_icons[i];
@@ -959,6 +1006,23 @@ party_bar_show(void)
         gui_clickmap_add(bar_layout.slots[i].x, bar_layout.slots[i].y,
                          bar_layout.slots[i].w, bar_layout.slots[i].h,
                          GUI_MOUSE_KEY_FACE + i);
+
+    /* the simple bar's round map, journal and options */
+    if (gui_hud_shown()) {
+        static const int hud_keys[HUD_PARTS] = { KEY_TAB, 'j', 'o' };
+        static const char *hud_words[HUD_PARTS] =
+            { "Map", "Journal", "Options" };
+        PartyBarRect r;
+
+        hud_place(&bar_layout.row);
+        for (i = 0; i < HUD_PARTS; ++i) {
+            bar_word_keys[i] = hud_keys[i];
+            bar_words[i] = hud_words[i];
+            hud_part(i, &r);
+            gui_clickmap_add(r.x, r.y, r.w, r.h, GUI_MOUSE_KEY_HUD);
+        }
+        hud_note_screen();
+    }
 }
 
 /* the face under x, y (screen pixels), -1 if none */
@@ -1272,7 +1336,7 @@ gui_message(const char *text, int small_window)
             formatted_text[lines++] = "";
         draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, min(lines, 7),
                     formatted_text);
-    } else if (gui_party_bar_shown()) {
+    } else if (gui_party_strip_shown()) {
         /* above the party bar's words */
         PartyBarRect bar;
         party_bar_area(&bar);
@@ -2079,7 +2143,8 @@ dialog_settings_draw(void)
                 break;
             case SETTING_MENU_BAR:
                 snprintf(value, sizeof(value), "%s",
-                         gui_party_bar ? "Party" : "Original");
+                         gui_party_bar == BAR_SIMPLE ? "Simple"
+                         : gui_party_bar ? "Party" : "Original");
                 break;
             case SETTING_FIGHT_SCREEN:
                 snprintf(value, sizeof(value), "%s",
@@ -2212,9 +2277,8 @@ dialog_settings_key(int key)
                 break;
             case SETTING_MENU_BAR:
                 /* the map window changes height at 320 */
-                gui_party_bar = !gui_party_bar;
-                lotr_setting_set("menu_bar",
-                                 gui_party_bar ? "party" : "original");
+                gui_party_bar = (gui_party_bar + 1) % 3;
+                lotr_setting_set("menu_bar", bar_values[gui_party_bar]);
                 party_bar_flush();
                 dialog_settings_show();
                 return;
@@ -3990,6 +4054,19 @@ gui_can_recruit(int id)
 
 /* character the Talk / Recruit choice is about */
 static int talk_choice_id = -1;
+static int person_click = 0;    /* 1: with the right button (simple bar) */
+
+/* the spot has goods and id is who sells them */
+static int
+gui_person_sells(int id)
+{
+    CommandSpot *spot = game_get_actual_spot();
+    int buy = 0;
+
+    return gui_party_bar == BAR_SIMPLE && spot != NULL
+        && spot_get_objects(spot, &buy) != NULL && buy
+        && spot_seller(spot, id) != 0;
+}
 
 static void
 dialog_talk_choice_show(int id)
@@ -4005,11 +4082,21 @@ dialog_talk_choice_show(int id)
     choosed_character = tmpcharacter;
     dialog_mode = DIALOG_TALK_CHOICE;
 
-    dialog_list_num = 2;
-    dialog_list_codes[0] = 1;
-    dialog_list_names[0] = "Talk";
-    dialog_list_codes[1] = 2;
-    dialog_list_names[1] = "Recruit";
+    dialog_list_num = 0;
+    dialog_list_codes[dialog_list_num] = 1;
+    dialog_list_names[dialog_list_num++] = "Talk";
+    if (gui_person_sells(id)) {
+        dialog_list_codes[dialog_list_num] = 4;
+        dialog_list_names[dialog_list_num++] = "Buy";
+    }
+    if (gui_can_recruit(id)) {
+        dialog_list_codes[dialog_list_num] = 2;
+        dialog_list_names[dialog_list_num++] = "Recruit";
+    }
+    if (person_click) {
+        dialog_list_codes[dialog_list_num] = 5;
+        dialog_list_names[dialog_list_num++] = "Attack";
+    }
 
     dialog_list_name = character->name;
     dialog_list_offset = 0;
@@ -4075,6 +4162,11 @@ gui_party_choice(int id)
     dialog_list_num = 1;
     dialog_list_codes[0] = 3;
     dialog_list_names[0] = "Make leader";
+    if (gui_party_bar == BAR_SIMPLE) {
+        dialog_list_num = 2;
+        dialog_list_codes[1] = 6;
+        dialog_list_names[1] = "Belongings";
+    }
 
     dialog_list_name = character->name;
     dialog_list_offset = 0;
@@ -4091,7 +4183,8 @@ gui_talk_to(int id)
         return;
     /* a script waiting for this talk comes first; then, for someone who
        would join, a choice between talking and recruiting */
-    if (!gui_talk_script_waits(id) && gui_can_recruit(id)) {
+    if ((!gui_talk_script_waits(id) && gui_can_recruit(id))
+        || person_click || gui_person_sells(id)) {
         dialog_talk_choice_show(id);
         return;
     }
@@ -4837,7 +4930,10 @@ gui_cast_spell(Character *character, int index)
 #define HERE_USE   1
 #define HERE_CAST  2
 #define HERE_GET   3
+#define HERE_SPELL 4            /* the simple bar: MAGIC, the sheet */
+#define HERE_SHEET 5
 #define HERE_MAX   10
+#define HERE_ON (gui_here_menu || gui_party_bar == BAR_SIMPLE)
 
 static int here_num;
 static int here_kind[HERE_MAX];
@@ -4902,7 +4998,7 @@ gui_here_rows(void)
     const char *name;
 
     here_num = 0;
-    if (!gui_here_menu || combat_get_mode()
+    if (!HERE_ON || combat_get_mode()
         || (spot = game_get_actual_spot()) == NULL)
         return 0;
 
@@ -4960,17 +5056,49 @@ gui_here_rows(void)
 static int
 gui_here_available(void)
 {
-    return gui_here_rows() > 0;
+    return gui_here_rows() > 0
+        || (gui_party_bar == BAR_SIMPLE && !combat_get_mode());
+}
+
+/* the simple bar: what the leader can do anywhere */
+static void
+gui_here_leader_rows(void)
+{
+    Character *party[LOTR_PARTY_SIZE], *who = NULL;
+    Character *leader = game_get_leader();
+    int i, n = game_get_party_characters(party);
+
+    for (i = 0; i < n; ++i)
+        if (party[i]->spells_num > 0 && (who == NULL || party[i] == leader))
+            who = party[i];
+    if (who != NULL && here_num < HERE_MAX - 1) {
+        here_kind[here_num] = HERE_SPELL;
+        here_who[here_num] = who->id;
+        strcpy(here_names[here_num++], "Cast a spell");
+    }
+    if (here_num < HERE_MAX) {
+        here_kind[here_num] = HERE_SHEET;
+        here_who[here_num] = leader->id;
+        strcpy(here_names[here_num++], "Belongings");
+    }
 }
 
 /* the leader clicked: show HERE; 0 if there is nothing to do */
 static int
-gui_here_show(void)
+gui_here_show(int clicked)
 {
-    int i;
+    int i, simple = clicked && gui_party_bar == BAR_SIMPLE;
 
-    if (gui_here_rows() == 0)
+    gui_here_rows();
+    if (simple && !combat_get_mode())
+        gui_here_leader_rows();
+    if (here_num == 0)
         return 0;
+    if (simple && leader_hint > 0) {
+        leader_hint = 0;        /* they know */
+        lotr_setting_set("leader_hint", "0");
+        fight_ui_hint("", 0);
+    }
 
     game_walk_cancel();
     main_menu_show();
@@ -4982,7 +5110,7 @@ gui_here_show(void)
         dialog_list_names[i] = here_names[i];
     }
 
-    dialog_list_name = "HERE";
+    dialog_list_name = simple ? game_get_leader()->name : "HERE";
     dialog_list_offset = 0;
 
     dialog_list_draw(FALSE);
@@ -5022,7 +5150,7 @@ gui_object_pointer(int x, int y)
     CommandSpot *spot;
     int i, kind, index;
 
-    if (!gui_here_menu || !gui_click_talk
+    if (!HERE_ON || !gui_click_talk
         || (spot = game_click_spot(x, y)) == NULL)
         return 0;
     if (spot == game_get_actual_spot())
@@ -5054,7 +5182,7 @@ gui_object_pointer(int x, int y)
 void
 gui_here_arrived(void)
 {
-    if (!gui_here_menu || dialog_mode != DIALOG_NONE || gui_here_show())
+    if (!HERE_ON || dialog_mode != DIALOG_NONE || gui_here_show(0))
         return;
     if (gui_here_waits())
         gui_message("There is nothing your party can do here.", 1);
@@ -5087,6 +5215,14 @@ gui_here_do(int i)
         case HERE_GET:
             choosed_character = c;
             dialog_get_show();
+            break;
+        case HERE_SPELL:
+            choosed_character = c;
+            dialog_magic_show();
+            break;
+        case HERE_SHEET:
+            choosed_character = c;
+            gui_sheet_show();
             break;
     }
 }
@@ -5416,6 +5552,26 @@ dialog_list_key(int key)
                 game_set_leader(character_get(talk_choice_id));
                 quit_menu();
             }
+            if (code == 4) {
+                choosed_character = game_get_leader();
+                dialog_get_show();
+            }
+            if (code == 5) {
+                /* what DIALOG_ATTACK does */
+                char text[64];
+
+                quit_menu();
+                if (spot_action(game_get_actual_spot(), SPOT_ACTION_ATTACK,
+                                0xff, talk_choice_id))
+                    break;
+                snprintf(text, sizeof(text), "Your party will not attack %s.",
+                         character_get(talk_choice_id)->name);
+                gui_message(text, 1);
+            }
+            if (code == 6) {
+                choosed_character = character_get(talk_choice_id);
+                gui_sheet_show();
+            }
             break;
 
         case DIALOG_RECRUIT:
@@ -5660,7 +5816,7 @@ gui_mouse_key(void)
 
                     /* the leader: what can be done here (HERE) */
                     if (who >= 0 && character_get(who) == game_get_leader()
-                        && gui_here_show())
+                        && gui_here_show(1))
                         return 0;
                     /* a party member (not the leader): Make leader */
                     if (gui_click_talk && gui_party_choice(who))
@@ -5668,6 +5824,10 @@ gui_mouse_key(void)
                     id = gui_click_talk
                         ? map_character_slot_at(x, y, &slot) : -1;
 
+                    person_click = 0;
+                    if (id >= 0 && gui_party_bar == BAR_SIMPLE
+                        && game_walk_to_shop(id, slot))
+                        return 0;
                     /* not on the map after all: walk there */
                     if (id < 0 || !game_walk_to_character_at(id, slot))
                         game_walk_to(x, y, gui_click_talk);
@@ -5689,8 +5849,19 @@ gui_mouse_key(void)
                 if (hit >= GUI_MOUSE_KEY_FACE
                     && hit < GUI_MOUSE_KEY_FACE + PARTY_BAR_MEMBERS)
                     return GUI_MOUSE_KEY_SHEET + hit - GUI_MOUSE_KEY_FACE;
-                if (dialog_mode == DIALOG_NONE)
+                if (dialog_mode == DIALOG_NONE) {
+                    int slot = -1, id;
+
+                    /* the simple bar: what can be done with somebody */
+                    if (gui_party_bar == BAR_SIMPLE && gui_click_talk
+                        && hit < 0
+                        && (id = map_character_slot_at(x, y, &slot)) >= 0) {
+                        person_click = 1;
+                        if (!game_walk_to_shop(id, slot))
+                            game_walk_to_character_at(id, slot);
+                    }
                     return 0;
+                }
             }
             /* back out; on the map it opens the menu */
             switch (dialog_mode) {
@@ -5787,6 +5958,27 @@ party_bar_hover(int x, int y)
     PartyBarRect *r = &bar_layout.row, *st = &bar_layout.strip;
     int i, len, w, h, lx, ly;
 
+    if (gui_hud_shown() && (i = hud_at(x, y)) >= 0) {
+        PartyBarRect p, low;
+
+        lotr_mouse_pointer(LOTR_POINTER_HAND);
+        label = hover_label_new(bar_words[i], strlen(bar_words[i]),
+                                HOVER_PARTY);
+        hud_part(i, &p);
+        hud_part(HUD_OPTIONS, &low);
+        lx = p.x + p.w / 2 - label->width / 2;
+        if (lx > screen_width - 4 - label->width)
+            lx = screen_width - 4 - label->width;
+        ly = low.y + low.h + HOVER_GAP;
+        if (graphics_overlay_begin(lx, ly, label->width, label->height)) {
+            gui_set_full_window();
+            pixmap_draw(label, lx, ly);
+            hover_drawn = 1;
+        }
+        pixmap_free(label);
+        return 1;
+    }
+
     if (!gui_party_bar_shown()
         || !((x >= r->x && x < r->x + r->w && y >= r->y && y < r->y + r->h)
              || (x >= st->x && x < st->x + st->w && y >= st->y
@@ -5857,6 +6049,12 @@ party_bar_hover(int x, int y)
     }
     pixmap_free(label);
     return 1;
+}
+
+int
+gui_hover_drawn(void)
+{
+    return hover_drawn;
 }
 
 void
@@ -5945,6 +6143,7 @@ gui_hover_begin(int map_shown)
 void
 gui_hover_end(void)
 {
+    /* (hud.c asks while the frame is shown) */
     if (hover_drawn)
         graphics_overlay_end();
     hover_drawn = 0;
@@ -6000,7 +6199,7 @@ look_set(const Look *l)
     lotr_set_aspect_43(l->aspect_43);
     lotr_set_widescreen(l->widescreen);
     gui_party_bar = l->party_bar;
-    lotr_setting_set("menu_bar", gui_party_bar ? "party" : "original");
+    lotr_setting_set("menu_bar", bar_values[gui_party_bar]);
     fight_ui_enabled = l->fight_screen;
     lotr_setting_set("fight_screen", fight_ui_enabled ? "new" : "original");
     parchment_enabled = l->parchment;
@@ -6142,6 +6341,17 @@ gui_frame(void)
         menu_keep = 0;
     else if (gui_menu_hidden() && !menu_keep)
         quit_menu();
+
+    if (leader_hint > 0 && !leader_hint_given && gui_hint_shown()) {
+        char text[64], v[16];
+
+        snprintf(text, sizeof(text), "Click %s for spells and belongings",
+                 game_get_leader()->name);
+        fight_ui_hint(text, 160);
+        leader_hint_given = 1;
+        snprintf(v, sizeof(v), "%d", --leader_hint);
+        lotr_setting_set("leader_hint", v);
+    }
 
     key = lotr_get_key();
     if (key == 0)

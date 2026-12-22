@@ -136,6 +136,9 @@ extern int spot_scan(CommandSpot *spot, int *flags, int *types, int *whats,
 /* return objects on spot */
 extern Uint8 *spot_get_objects(CommandSpot *spot, int *to_buy);
 
+/* does character id sell there: 1, 0, or -1 if the script names nobody */
+extern int spot_seller(CommandSpot *spot, int id);
+
 
 /* set if result */
 extern void spot_if_result(CommandSpot *spot, int result);

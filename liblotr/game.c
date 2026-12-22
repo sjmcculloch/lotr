@@ -998,6 +998,8 @@ static int walk_goal_x, walk_goal_y;
 static int walk_spot = 0;       /* the goal is inside walk_spot_rect */
 static int walk_spot_rect[4];   /* x, y, w, h in character positions */
 static CommandSpot *walk_spot_target = NULL;    /* that spot: HERE there */
+static int walk_shop_id = -1;   /* ... or talk to its seller */
+static int walk_shop_slot = -1;
 #define WALK_SPOT_SLACK 8       /* a blocked click this near a spot ... */
 static int walk_path[WALK_MAX_PATH];    /* directions */
 static int walk_path_len, walk_path_pos;
@@ -1021,6 +1023,7 @@ game_walk_cancel(void)
 {
     game_walk_stop();
     walk_spot_target = NULL;
+    walk_shop_id = -1;
     talk_target = -1;
     talk_slot = -1;
     talk_paused = 0;
@@ -1324,6 +1327,7 @@ game_walk_to(int sx, int sy, int spots)
     talk_slot = -1;
     talk_paused = 0;
     walk_spot = 0;
+    walk_shop_id = -1;
     walk_spot_target = NULL;
     if (leader == NULL || combat_get_mode()
         || !game_walk_goal(sx, sy, &walk_goal_x, &walk_goal_y))
@@ -1477,6 +1481,35 @@ game_walk_to_character_at(int id, int slot)
 }
 
 
+/* someone who sells what a spot offers: into that spot, where their goods
+   are, then talk to them. Returns 0 if they sell nothing or the party is
+   there already */
+int
+game_walk_to_shop(int id, int slot)
+{
+    CommandSpot *spot;
+    int x, y, rect[4];
+
+    if (leader == NULL || combat_get_mode() || game_spot_running
+        || !map_slot_position(slot, id, &x, &y)
+        || (spot = map_shop_spot(id, x, y, rect)) == NULL
+        || spot == game_actual_spot)
+        return 0;
+    game_walk_cancel();
+    walk_spot = 1;
+    memcpy(walk_spot_rect, rect, sizeof(walk_spot_rect));
+    walk_spot_target = spot;
+    walk_shop_id = id;
+    walk_shop_slot = slot;
+    walk_goal_x = (rect[0] + rect[2] / 2) / 4;
+    walk_goal_y = (rect[1] + rect[3] / 2) / 4;
+    walk_active = 1;
+    walk_follow = 0;
+    walk_path_len = walk_path_pos = 0;
+    return 1;
+}
+
+
 /*
   walking to someone, once no script runs and the party stands still:
   talk when the walk is done (or was interrupted) near enough, go on after
@@ -1543,6 +1576,16 @@ game_spot_arrival(void)
         return;
     walk_spot_target = NULL;
     walk_spot = 0;
+    if (walk_shop_id >= 0) {
+        int id = walk_shop_id;
+
+        walk_shop_id = -1;
+        if (game_actual_spot == spot)
+            gui_talk_to(id);
+        else                    /* no way in: up to them, then */
+            game_walk_to_character_at(id, walk_shop_slot);
+        return;
+    }
     /* a script took the party elsewhere (a door): nothing more */
     if (game_actual_spot == spot)
         gui_here_arrived();

@@ -74,4 +74,12 @@ extern float fight_ui_text_width(const char *text, float size);
 extern void fight_ui_text(const char *text, float x, float y, float size,
                           Uint32 ink);
 
+/* hud.c: picture k (PARTY_ICON_*, but the map) of the original menu bar */
+#define FIGHT_UI_PICTURE_W 32
+#define FIGHT_UI_PICTURE_H 26
+extern void fight_ui_menu_picture(int k, Uint32 *argb);
+
+/* gui.c: a line of text on a small scroll at the bottom, for some ticks */
+extern void fight_ui_hint(const char *text, int ticks);
+
 #endif /* _FIGHTUI_H */

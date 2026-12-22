@@ -306,7 +306,7 @@ parchment_show(int kind, int x, int y, int width, int rows,
 
     /* above the party bar's pictures, over them if there is no room */
     bottom = screen_height - EDGE;
-    if (gui_party_bar_shown()) {
+    if (gui_party_strip_shown()) {
         party_bar_area(&bar);
         if (bar.y - 2 - EDGE - pads >= shown * PITCH_MIN)
             bottom = bar.y - 2;

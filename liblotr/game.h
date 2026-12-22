@@ -66,6 +66,7 @@ extern CommandSpot *game_click_spot(int x, int y);
    and is told so. 0 if they are not there or in the party (then nothing
    is done) */
 extern int game_walk_to_character_at(int id, int slot);
+extern int game_walk_to_shop(int id, int slot);
 
 /* stop walking to a clicked spot or character */
 extern void game_walk_cancel(void);

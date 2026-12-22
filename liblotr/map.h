@@ -63,6 +63,9 @@
 
 #define MAP_NEAR_DISTANCE 0x11
 
+/* a seller stands at most so far from the spot their goods are in */
+#define MAP_SHOP_REACH 40
+
 
 /* terrain types */
 
@@ -305,6 +308,7 @@ extern int map_terrain_free(int x, int y);
    slack of character position x, y; rect gets that rectangle (x, y, w,
    h: x..x+w, y..y+h, as a character's x, y is tested). NULL if none */
 extern CommandSpot *map_spot_near(int x, int y, int slack, int rect[4]);
+extern CommandSpot *map_shop_spot(int id, int x, int y, int rect[4]);
 
 /* the box around a character as last displayed, in screen pixels; 0 if
    it was not (or is not to be seen) */
@@ -329,6 +333,9 @@ extern int map_is_explored(int map, int x, int y);   /* large tiles */
 /* the whole current map shrunk to w x h map colours, unexplored parts in
    colour unexplored */
 extern void map_render_overview(Uint8 *out, int w, int h, int unexplored);
+
+/* the whole map in true colours, size x size (2048: 4 map pixels each) */
+extern void map_render_whole(Uint32 *out, int size);
 
 /* tile set of the current map graphics (stable id, also used to find
    replacement art); -1 before any map is loaded */

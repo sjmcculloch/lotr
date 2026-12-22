@@ -39,6 +39,7 @@
 #include "combat.h"
 #include "game.h"
 #include "gui.h"
+#include "hud.h"
 #include "lotr_sdl.h"
 #include "map.h"
 #include "object.h"
@@ -2006,6 +2007,16 @@ party_draw(void)
 }
 
 
+void
+fight_ui_menu_picture(int k, Uint32 *argb)
+{
+    Canvas c = icon_component(124 + 39 * (k % 5), k < 5 ? 6 : 37);
+
+    memcpy(argb, c.p, ICON_W * ICON_H * sizeof(Uint32));
+    free(c.p);
+}
+
+
 static float
 glide(float from, float to)
 {
@@ -2320,6 +2331,34 @@ images_free(void)
 }
 
 
+static char hint[64];           /* fight_ui_hint() */
+static int hint_time = 0;
+
+void
+fight_ui_hint(const char *text, int ticks)
+{
+    snprintf(hint, sizeof(hint), "%s", text);
+    hint_time = ticks;
+}
+
+static void
+hint_draw(void)
+{
+    int w;
+
+    if (hint_time <= 0)
+        return;
+    --hint_time;
+    if (!gui_hint_shown())
+        return;                 /* a dialog: it waits below */
+    if (letters_image == 0)
+        letters_make();
+    w = (int)text_width(hint, 64) + 20;
+    scroll_draw(1, 256 - w / 2.0f, 280, w, 29);
+    write_text(hint, 256, 290, 64, INK_DARK, 0.5f, 0);
+}
+
+
 static void
 present(void)
 {
@@ -2329,6 +2368,8 @@ present(void)
     int ox, oy;
 
     if (!fight_ui_on()) {
+        if (gui_party_bar_setting() != 2)
+            hud_flush();
         if (!gui_party_bar_setting()) {
             if ((letters_image && !parchment_enabled) || bar_images[PARTY_ICON_OPTIONS][1])
                 images_free();
@@ -2338,6 +2379,9 @@ present(void)
         if (faces_n > PARTY_BAR_MEMBERS + 2 || ring_image)
             images_free();
         party_draw();
+        if (gui_hud_shown())
+            hud_draw(gui_hover_drawn());
+        hint_draw();
         return;
     }
     if (!fight_ui_shown() || (c = combat_get_active()) == NULL)
@@ -2396,6 +2440,7 @@ void
 fight_ui_close(void)
 {
     images_free();
+    hud_flush();
     parchment_close();
     components = NULL;
     font = NULL;

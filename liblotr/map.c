@@ -1018,6 +1018,51 @@ map_render_overview(Uint8 *out, int w, int h, int unexplored)
 
 
 
+/* the whole current map in true colours (0xffRRGGBB), size x size, each
+   pixel the average of the map pixels it covers; size divides the map's
+   pixels, at most one tile's 32 a pixel */
+void
+map_render_whole(Uint32 *out, int size)
+{
+    int side = MAP_WIDTH * 4;                   /* tiles across the map */
+    int n = size / side, k = 4 * TILESIZE / n;  /* pixels of out a tile */
+    Uint32 *small = lotr_malloc(TILENUM * n * n * sizeof(Uint32));
+    int t, x, y, i, j;
+
+    for (t = 0; t < TILENUM; ++t)
+        for (y = 0; y < n; ++y)
+            for (x = 0; x < n; ++x) {
+                int sum[3] = { 0, 0, 0 };
+
+                for (j = y * k; j < (y + 1) * k; ++j)
+                    for (i = x * k; i < (x + 1) * k; ++i) {
+                        const Uint8 *rgb =
+                            map_color(basictiles[tiles[t][i / TILESIZE]
+                                                 [j / TILESIZE]
+                                                 % BASICTILENUM]->data
+                                      [j % TILESIZE * TILESIZE
+                                       + i % TILESIZE]);
+                        sum[0] += rgb[0];
+                        sum[1] += rgb[1];
+                        sum[2] += rgb[2];
+                    }
+                small[(t * n + y) * n + x] = 0xff000000u
+                    | (Uint32) (sum[0] * 4 / (k * k)) << 16
+                    | (Uint32) (sum[1] * 4 / (k * k)) << 8
+                    | (Uint32) (sum[2] * 4 / (k * k));
+            }
+
+    for (y = 0; y < size; ++y)
+        for (x = 0; x < side; ++x) {
+            t = largetiles[map_desc[x / 4][y / n / 4] % LARGETILENUM]
+                [x % 4][y / n % 4] % TILENUM;
+            memcpy(out + y * size + x * n, small + (t * n + y % n) * n,
+                   n * sizeof(Uint32));
+        }
+    free(small);
+}
+
+
 /*
   draws tile
  */
@@ -1956,6 +2001,41 @@ map_spot_near(int x, int y, int slack, int rect[4])
                 rect[2] = sw;
                 rect[3] = sh;
             }
+        }
+    }
+    return found;
+}
+
+
+/* the spot where character id, standing at x, y (character position),
+   sells something; NULL if none. *rect gets the part of it nearest them */
+CommandSpot *
+map_shop_spot(int id, int x, int y, int rect[4])
+{
+    CommandSpot *found = NULL;
+    int i, j, best = MAP_SHOP_REACH + 1;
+
+    for (i = 0; i < map_num_spots; ++i) {
+        CommandSpot *spot = map_spots[i];
+
+        if (!spot->flag || spot->map != map_id || spot_seller(spot, id) <= 0)
+            continue;
+        for (j = 5; j + 6 < spot->headersize; j += 6) {
+            int sx = spot->data[j] + 0x100 * spot->data[j + 1];
+            int sy = spot->data[j + 2] + 0x100 * spot->data[j + 3];
+            int sw = spot->data[j + 4], sh = spot->data[j + 5];
+            int dx = x < sx ? sx - x : x > sx + sw ? x - sx - sw : 0;
+            int dy = y < sy ? sy - y : y > sy + sh ? y - sy - sh : 0;
+            int d = dx > dy ? dx : dy;
+
+            if (sw == 0 || sh == 0 || d >= best)
+                continue;
+            best = d;
+            found = spot;
+            rect[0] = sx;
+            rect[1] = sy;
+            rect[2] = sw;
+            rect[3] = sh;
         }
     }
     return found;

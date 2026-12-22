@@ -2575,6 +2575,40 @@ spot_has_action(CommandSpot *spot, int type, int what, int on_who)
   return objects on spot
 */
 
+/* does character id sell what this spot offers? -1 if its script names
+   nobody. Scripts do not say who sells: a bartender, shopkeeper or
+   blacksmith if there is one, else whoever is named last before the goods
+   (or, if nobody is, after them) */
+int
+spot_seller(CommandSpot *spot, int id)
+{
+    int i, k, who, goods = 0, last = -1, keeper = 0, sells = 0;
+
+    if (spot == NULL || spot->pythonspot)
+        return -1;
+    for (k = 0; k < spot->commands_num; ++k) {
+        i = spot->command_start[k];
+        if (spot->data[i] == COMMAND_OBJECTS_TO_BUY)
+            goods = 1;
+        if (spot->data[i] != COMMAND_NPC_INIT
+            && spot->data[i] != COMMAND_NPC_QUESTIONS)
+            continue;
+        who = spot->data[i + 1];
+        if (who == 0 || who >= 0xf0)
+            continue;           /* the party, whoever was chosen, ... */
+        if (who == 0x81 || who == 0x8a || who == 0xd9) {
+            keeper = 1;
+            sells |= who == id;
+        }
+        if (!goods || last < 0)
+            last = who;
+    }
+    if (!goods)
+        return 0;
+    return keeper ? sells : last < 0 ? -1 : last == id;
+}
+
+
 Uint8 *
 spot_get_objects(CommandSpot *spot, int *to_buy)
 {

@@ -6,6 +6,14 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- Simple bar (2026-12-22, version A of Scott's mockups; `hud.c`, setting
+  `menu_bar = simple`): nothing along the bottom, a round fish-eye map with
+  journal and options at its rim, everything else by clicking people,
+  things and the leader. All 12 sellers of maps 0, 2 and 4 checked by
+  clicking them (harness `t3.c`, modes `hud` and `sellers`); Original and
+  Party pixel identical to before. Not tested: on Windows, by hand. Known:
+  Dismiss has no click (T key). After painting a map again, also run
+  `whole_map.py`.
 - From Scott's play session (2026-12-22, later): shops say what came of a
   purchase; "See paragraph 54" in talk shows the paragraph; the HD houses
   of maps 0, 2 and 4 have their floors and furniture back
