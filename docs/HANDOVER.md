@@ -49,9 +49,9 @@ stand and where the things that are not in the repo live.
 - Fight screen, 2026-12-22 (Scott's request, before the video): no gold
   chain round the turn order and the portrait; both are party bar tiles
   now, top left, and the party bar's faces slide into the turn order.
-  The party bar's faces are as sharp as those (same tiles). Open: the
-  walking screen's gold chain and gold box round the pictures, which the
-  fight screen does not have; ask Scott.
+  The party bar's faces are as sharp as those (same tiles, same places),
+  and its map fills the screen: no chain, no gold box round the pictures
+  (the original menu bar and the Tab map keep theirs).
 - F7 flips the whole look (1990 / the player's own), added 2026-12-22 for a
   video Scott wants later that switches between old and new UI; not yet
   tried on Windows.

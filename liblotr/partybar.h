@@ -24,6 +24,8 @@
 #include "character.h"
 
 #define PARTY_BAR_MEMBERS   10
+#define PARTY_BAR_EDGE      4   /* faces and icons from the screen's edges;
+                                   the fight screen's are there too */
 #define PARTY_BAR_WORDS     10
 #define PARTY_BAR_ICONS     11  /* the original bar's ten pictures, Map */
 

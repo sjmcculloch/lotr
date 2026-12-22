@@ -133,14 +133,15 @@ at a data folder.
   draws it instead (`party_bar_show()` in gui.c) and `map_display()`
   draws it with every map while `gui_party_bar_shown()` (not in BOOK /
   DIED); the map window keeps its full height in every mode
-  (`gui_set_map_area()`). Layout H of Scott's mockups (after Solasta):
+  (`gui_set_map_area()`), and it has the whole screen: no chain round it
+  (the Tab overview keeps its chain). Layout H of Scott's mockups (after Solasta):
   over the map, no frame of its own, two pixmaps with transparent gaps
-  (0xff). Faces in a row from the top left (11, 11): the whole portrait
+  (0xff). Faces in a row from the top left
+  (`PARTY_BAR_EDGE`, 4, where the fight screen has its own): the whole portrait
   area-averaged to 24x19 (a third), a 7-row life bar with the life
   (green, gold at half, red under 6, grey "--"); frames gold leader,
   light parchment Give target, red combat turn. Icons centred along the
-  bottom in a gold-edged box (`party_bar_area()`, 25 px, ends at y
-  190): the original bar's own pictures (GUI_MENU, 32x26 at x 124+39i,
+  bottom on black (`party_bar_area()`, 19 px, ends at y 196): the original bar's own pictures (GUI_MENU, 32x26 at x 124+39i,
   y 6 / 37) shrunk to 21x17 and mapped to the interface colours
   0x40-0x5f: Attack Get Talk Use Skill Magic Journal (View's scroll)
   Map (pixel art drawn in partybar.c, `map_art`, interface colours)

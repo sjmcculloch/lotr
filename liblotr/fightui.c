@@ -1079,12 +1079,9 @@ icon_usable(int i, const Character *c)
 #define TILE_GAP   2.0f
 #define TILE_FACE_W 24
 #define TILE_FACE_H 19
-#define ORDER_X    4.0f
-#define ORDER_Y    4.0f
+#define ORDER_X    ((float) PARTY_BAR_EDGE)     /* as the party bar's */
+#define ORDER_Y    ((float) PARTY_BAR_EDGE)
 #define ORDER_BOTTOM ((ORDER_Y + TILE_H) / UNIT)        /* units */
-
-/* where the party bar has its first slot */
-#define PARTY_ROW  11.0f
 
 #define ORDER_MAX  32
 #define ORDER_LEAST 14.0f       /* a tile's least width */
@@ -1878,7 +1875,7 @@ tiles_start(Character **enemies, int n)
     tiles_n = 0;
     if (gui_party_bar_setting())
         for (i = 0; i < party; ++i)
-            tile_at(codes[i], PARTY_ROW + i * (TILE_W + TILE_GAP), PARTY_ROW,
+            tile_at(codes[i], ORDER_X + i * (TILE_W + TILE_GAP), ORDER_Y,
                     TILE_W);
     for (i = 0; i < n; ++i)
         tile_at(enemies[i]->id, screen_width + i * (TILE_W + TILE_GAP),

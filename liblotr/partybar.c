@@ -52,7 +52,7 @@
 #define ICON_W     21           /* the menu's pictures at two thirds */
 #define ICON_H     17
 #define ICON_STEP  (ICON_W + 2)
-#define STRIP_H    (ICON_H + 8) /* black edge, gold edge, black, icons */
+#define STRIP_H    (ICON_H + 2) /* icons, black round them */
 #define FACE_W     24           /* the portraits at a third */
 #define FACE_H     19
 #define SLOT_GAP    2           /* between two slots */
@@ -566,10 +566,10 @@ void
 party_bar_area(PartyBarRect *r)
 {
     /* the most icons a strip has (the map's nine) */
-    r->w = 9 * ICON_STEP + 4 + 2;
+    r->w = 9 * ICON_STEP;
     r->h = STRIP_H;
     r->x = (screen_width - r->w) / 2;
-    r->y = screen_height - 9 - STRIP_H;
+    r->y = screen_height - PARTY_BAR_EDGE - STRIP_H;
 }
 
 
@@ -586,8 +586,8 @@ party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
         make_faces(s, fw, fh);
         l->row.w = s->n * step - SLOT_GAP;
         l->row.h = fh + 12;
-        l->row.x = 11;
-        l->row.y = 11;
+        l->row.x = PARTY_BAR_EDGE;
+        l->row.y = PARTY_BAR_EDGE;
         canvas(&row, l->row.w, l->row.h);
         for (i = 0; i < s->n; ++i) {
             l->slots[i].x = l->row.x + i * step;
@@ -606,22 +606,20 @@ party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
         pixmap_draw(row, l->row.x, l->row.y);
     }
 
-    /* the icons, centred along the bottom in a box edged gold */
+    /* the icons, centred along the bottom */
     make_icons();
     if (icons[0] == NULL || s->nwords == 0)
         return;
-    l->strip.w = s->nwords * ICON_STEP + 4 + 2;
+    l->strip.w = s->nwords * ICON_STEP;
     l->strip.h = STRIP_H;
     l->strip.x = (screen_width - l->strip.w) / 2;
-    l->strip.y = screen_height - 9 - STRIP_H;
+    l->strip.y = screen_height - PARTY_BAR_EDGE - STRIP_H;
     w = l->strip.w;
     x = l->strip.x;
     canvas(&strip, w, STRIP_H);
     fill(0, 0, w, STRIP_H, C_BLACK);
-    fill(1, 1, w - 2, STRIP_H - 2, C_GOLD);
-    fill(2, 2, w - 4, STRIP_H - 4, C_BLACK);
     for (i = 0; i < s->nwords; ++i) {
-        int ix = 4 + i * ICON_STEP, k = s->icons[i], j;
+        int ix = 1 + i * ICON_STEP, k = s->icons[i], j;
         if (k < 0 || k >= PARTY_BAR_ICONS)
             continue;
         for (j = 0; j < ICON_W * ICON_H; ++j) {
@@ -632,7 +630,7 @@ party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
                 int g = (c[0] * 30 + c[1] * 59 + c[2] * 11) / 100;
                 v = g < 12 ? C_BLACK : g < 28 ? 0x54 : g < 44 ? 0x55 : 0x56;
             }
-            fill(ix + j % ICON_W, 4 + j / ICON_W, 1, 1, v);
+            fill(ix + j % ICON_W, 1 + j / ICON_W, 1, 1, v);
         }
         l->words[i].x = x + ix - 1;
         l->words[i].y = l->strip.y;

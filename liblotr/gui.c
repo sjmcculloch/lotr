@@ -676,15 +676,16 @@ void
 gui_set_map_area(int *width, int *height)
 {
 
-    /* the fight screen has no frame */
-    if (fight_ui_on()) {
+    /* the fight screen has no frame, nor has the party bar's map: it lies
+       over the chain gui_clear() draws */
+    if (fight_ui_on() || gui_party_bar_shown()) {
         *width = screen_width;
         *height = screen_height;
         graphics_set_window(0, 0, screen_width - 1, screen_height - 1);
         return;
     }
 
-    if (dialog_mode < MAIN_MENU || gui_party_bar_shown()
+    if (dialog_mode < MAIN_MENU
         || screen_width > 320 /* Draw whole map for large screens */ ) {
 
 #if PIXEL_PRECISE
