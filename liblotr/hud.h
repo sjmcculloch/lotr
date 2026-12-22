@@ -50,6 +50,11 @@ extern void hud_note_screen(void);
    (a name over somebody), so no looking at the screen */
 extern void hud_draw(int steady);
 
+/* the map opened over the whole screen, name on top; its button to close
+   it is where HUD_PLUS is. Closing frees its pictures */
+extern void hud_big_draw(const char *name);
+extern void hud_big_close(void);
+
 /* frees its pictures */
 extern void hud_flush(void);
 

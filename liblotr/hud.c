@@ -30,6 +30,7 @@
 #include "lotr_sdl.h"
 #include "map.h"
 #include "overlay.h"
+#include "parchment.h"
 #include "stb_image.h"
 #include "utils.h"
 
@@ -41,7 +42,6 @@ extern Uint8 *main_screen;      /* graphics.c */
 #define HUD_RADIUS  26.0f       /* of the map without its rim */
 #define HUD_RIM     2.0f
 #define HUD_BUTTON  9.25f
-#define HUD_SMALL   6.0f        /* the + */
 #define HUD_SCALE   16.0f       /* map pixels a game pixel shows */
 
 #define ARGB(r, g, b) (0xff000000u | (Uint32) (r) << 16 | (Uint32) (g) << 8 \
@@ -81,7 +81,7 @@ hud_place(const PartyBarRect *faces)
     /* the + at its upper right: the map opens */
     rounds[HUD_PLUS].cx = x + k;
     rounds[HUD_PLUS].cy = y - k + 1;
-    rounds[HUD_PLUS].rx = HUD_SMALL;
+    rounds[HUD_PLUS].rx = HUD_BUTTON;
     for (i = 0; i < HUD_PARTS; ++i) {
         rounds[i].cy /= tall;
         rounds[i].ry = rounds[i].rx / tall;
@@ -123,9 +123,15 @@ hud_note_screen(void)
     int j, bottom;
 
     /* out to the screen's edge, where the other screens have a chain */
+    hud_part(HUD_JOURNAL, &r);
+    under_rect.x = r.x;
     hud_part(HUD_MAP, &r);
-    under_rect.x = r.x < 0 ? 0 : r.x;
-    under_rect.y = r.y < 0 ? 0 : r.y;
+    under_rect.x = r.x < under_rect.x ? r.x : under_rect.x;
+    under_rect.y = r.y;
+    hud_part(HUD_PLUS, &r);
+    under_rect.y = r.y < under_rect.y ? r.y : under_rect.y;
+    under_rect.x = under_rect.x < 0 ? 0 : under_rect.x;
+    under_rect.y = under_rect.y < 0 ? 0 : under_rect.y;
     under_rect.w = screen_width - under_rect.x;
     hud_part(HUD_OPTIONS, &r);
     bottom = r.y + r.h < screen_height ? r.y + r.h : screen_height;
@@ -233,11 +239,12 @@ whole_make(void)
 }
 
 
-/* the colour at map pixel x, y, between the picture's pixels */
+/* the colour at map pixel x, y, between the pixels of the whole map's
+   picture (n x n) */
 static void
-whole_at(float x, float y, float rgb[3])
+whole_at(const Uint32 *picture, int n, float x, float y, float rgb[3])
 {
-    int n = WHOLE, ix, iy, i, j, k;
+    int ix, iy, i, j, k;
     float s = (float)n / MAP_PIXELS, fx, fy;
 
     x = x * s - 0.5f;
@@ -255,7 +262,7 @@ whole_at(float x, float y, float rgb[3])
 
             px = px < 0 ? 0 : px >= n ? n - 1 : px;
             py = py < 0 ? 0 : py >= n ? n - 1 : py;
-            c = whole[py * n + px];
+            c = picture[py * n + px];
             for (k = 0; k < 3; ++k)
                 rgb[k] += f * (c >> (16 - 8 * k) & 0xff);
         }
@@ -342,11 +349,27 @@ lens_make(void)
 }
 
 
+static const float unknown[3] = { 92, 68, 44 };
+
+/* the party's dot, away from its middle, unit pixels a game pixel */
+static void
+dot_draw(float rgb[3], float away, float unit)
+{
+    static const float dark[3] = { 16, 8, 4 }, gold[3] = { 250, 200, 60 };
+    float a = inside(away, 2.45f * unit), b = inside(away, 1.75f * unit);
+    int k;
+
+    for (k = 0; k < 3; ++k) {
+        rgb[k] += (dark[k] - rgb[k]) * a;
+        rgb[k] += (gold[k] - rgb[k]) * b;
+    }
+}
+
+
 static void
 eye_draw(int px, int py, Uint32 *out)
 {
-    static const float unknown[3] = { 92, 68, 44 };
-    static const float gold[3] = { 250, 200, 60 };
+    const float unit = EYE / 2.0f / (HUD_RADIUS + HUD_RIM);
     int map = map_get_id(), i, k;
 
     for (i = 0; i < EYE * EYE; ++i) {
@@ -366,7 +389,7 @@ eye_draw(int px, int py, Uint32 *out)
                 || y >= MAP_PIXELS ? 0 : known_at(map, x, y);
 
             if (known > 0)
-                whole_at(x, y, rgb);
+                whole_at(whole, WHOLE, x, y, rgb);
             else
                 rgb[0] = rgb[1] = rgb[2] = 0;
             for (k = 0; k < 3; ++k)
@@ -374,13 +397,7 @@ eye_draw(int px, int py, Uint32 *out)
         }
         /* the party */
         away = hypotf(i % EYE + 0.5f - EYE / 2, i / EYE + 0.5f - EYE / 2);
-        if (away < 16) {
-            float a = inside(away, 14), b = inside(away, 10);
-            for (k = 0; k < 3; ++k) {
-                rgb[k] += ((k == 0 ? 16 : k == 1 ? 8 : 4) - rgb[k]) * a;
-                rgb[k] += (gold[k] - rgb[k]) * b;
-            }
-        }
+        dot_draw(rgb, away, unit);
         for (k = 0; k < 3; ++k)
             rgb[k] = rgb[k] < 0 ? 0 : rgb[k] > 255 ? 255 : rgb[k];
         out[i] = (ARGB((int)rgb[0], (int)rgb[1], (int)rgb[2]) & 0xffffff)
@@ -426,19 +443,39 @@ eye_make(void)
 
 
 /*
-  the two round buttons
+  the round buttons
 */
 
 #define BUTTON 148              /* pixels across */
 #define COG    17
-#define PLUS   5
+#define PLUS   15
 
-/* a cog wheel, in the browns of the scrolls */
+/* the browns of the scrolls */
+static const Uint32 light = ARGB(214, 170, 110), mid = ARGB(184, 136, 82),
+    shade = ARGB(150, 104, 60), line = ARGB(16, 8, 4);
+
+/* a dark line round what art, n x n, has so far */
+static void
+art_outline(Uint32 *art, int n)
+{
+    int x, y;
+
+#define TAKEN(v) (art[v] != 0 && art[v] != line)
+    for (y = 0; y < n; ++y)
+        for (x = 0; x < n; ++x)
+            if (art[y * n + x] == 0
+                && ((x > 0 && TAKEN(y * n + x - 1))
+                    || (x < n - 1 && TAKEN(y * n + x + 1))
+                    || (y > 0 && TAKEN((y - 1) * n + x))
+                    || (y < n - 1 && TAKEN((y + 1) * n + x))))
+                art[y * n + x] = line;
+#undef TAKEN
+}
+
+/* a cog wheel */
 static void
 cog_make(Uint32 *art)
 {
-    static const Uint32 light = ARGB(214, 170, 110), mid = ARGB(184, 136, 82),
-        shade = ARGB(150, 104, 60), line = ARGB(16, 8, 4);
     int x, y;
 
     memset(art, 0, COG * COG * sizeof(Uint32));
@@ -452,17 +489,29 @@ cog_make(Uint32 *art)
                 art[y * COG + x] = dx + dy < -3 ? light : dx + dy > 4
                     ? shade : mid;
         }
-    for (y = 0; y < COG; ++y)
-        for (x = 0; x < COG; ++x) {
-            Uint32 *p = &art[y * COG + x];
-#define TAKEN(v) (art[v] != 0 && art[v] != line)
-            if (*p == 0 && ((x > 0 && TAKEN(y * COG + x - 1))
-                            || (x < COG - 1 && TAKEN(y * COG + x + 1))
-                            || (y > 0 && TAKEN((y - 1) * COG + x))
-                            || (y < COG - 1 && TAKEN((y + 1) * COG + x))))
-                *p = line;
-#undef TAKEN
+    art_outline(art, COG);
+}
+
+/* a plus, or a minus */
+static void
+plus_make(Uint32 *art, int minus)
+{
+    const int c = PLUS / 2, reach = 6;
+    int x, y;
+
+    memset(art, 0, PLUS * PLUS * sizeof(Uint32));
+    for (y = 0; y < PLUS; ++y)
+        for (x = 0; x < PLUS; ++x) {
+            int dx = abs(x - c), dy = abs(y - c);
+
+            if (dy <= 1 && dx <= reach)
+                art[y * PLUS + x] = y < c && (minus || dx > 1) ? light
+                    : y > c && (minus || dx > 1) ? shade : mid;
+            else if (!minus && dx <= 1 && dy <= reach)
+                art[y * PLUS + x] = x < c || y == c - reach ? light
+                    : x > c ? shade : mid;
         }
+    art_outline(art, PLUS);
 }
 
 
@@ -500,10 +549,12 @@ button_make(const Uint32 *art, int w, int h, float kx, float ky,
 }
 
 
+static const float wood[3] = { 58, 34, 20 };
+
 static void
 buttons_make(void)
 {
-    static const float black[3] = { 0, 0, 0 }, wood[3] = { 58, 34, 20 };
+    static const float black[3] = { 0, 0, 0 };
     Uint32 cog[COG * COG], scroll[FIGHT_UI_PICTURE_W * FIGHT_UI_PICTURE_H];
 
     if (images[HUD_JOURNAL] == 0) {
@@ -517,13 +568,9 @@ buttons_make(void)
     }
     if (images[HUD_PLUS] == 0) {
         Uint32 plus[PLUS * PLUS];
-        int x, y;
 
-        for (y = 0; y < PLUS; ++y)
-            for (x = 0; x < PLUS; ++x)
-                plus[y * PLUS + x] = x == PLUS / 2 || y == PLUS / 2
-                    ? ARGB(214, 170, 110) : 0;
-        images[HUD_PLUS] = button_make(plus, PLUS, PLUS, 15, 15, wood);
+        plus_make(plus, 0);
+        images[HUD_PLUS] = button_make(plus, PLUS, PLUS, 6, 6, wood);
     }
 }
 
@@ -546,11 +593,157 @@ hud_draw(int steady)
 }
 
 
+/*
+  the map opened: the round map grown to the whole screen, showing all the
+  party knows of the region
+*/
+
+#define BIG_EDGE   3.0f         /* free round it, game pixels */
+#define BIG_ROUND  9.0f         /* its corners */
+#define BIG_NAME   18.0f        /* kept free at the top */
+#define BIG_SCALE  6.0f         /* never closer: map pixels a game pixel */
+
+static int big_image = 0, big_minus = 0, big_hd = 0;
+
+void
+hud_big_close(void)
+{
+    overlay_image_free(big_image);
+    overlay_image_free(big_minus);
+    big_image = big_minus = 0;
+}
+
+/* w x h game pixels (tall ones made square), unit pixels each */
+static void
+big_make(float w, float h, int unit)
+{
+    static const float dark[3] = { 18, 10, 6 }, brown[3] = { 120, 80, 44 };
+    Character *leader = game_get_leader();
+    int map = map_get_id(), iw = (int)(w * unit), ih = (int)(h * unit);
+    int px = leader->x * 2 + 12, py = leader->y * 2 + 12;
+    int x0 = px / 128, x1 = x0, y0 = py / 128, y1 = y0, x, y, k, n = WHOLE;
+    Uint32 *p = lotr_malloc(iw * ih * sizeof(Uint32)), *half = NULL;
+    const Uint32 *from;
+    float scale, step, mx, my;
+
+    whole_make();
+
+    /* all that is explored, and a bit */
+    for (y = 0; y < MAP_HEIGHT; ++y)
+        for (x = 0; x < MAP_WIDTH; ++x)
+            if (map_is_explored(map, x, y)) {
+                x0 = x < x0 ? x : x0;
+                x1 = x > x1 ? x : x1;
+                y0 = y < y0 ? y : y0;
+                y1 = y > y1 ? y : y1;
+            }
+    scale = (x1 - x0 + 2) * 128 / (w - 2 * HUD_RIM);
+    step = (y1 - y0 + 2) * 128 / (h - 2 * HUD_RIM - BIG_NAME);
+    scale = step > scale ? step : scale;
+    scale = scale < BIG_SCALE ? BIG_SCALE : scale;
+    step = scale / unit;
+    mx = (x0 + x1 + 1) * 64 - iw / 2 * step;
+    my = (y0 + y1 + 1) * 64 - (ih + BIG_NAME * unit) / 2 * step;
+
+    /* far out: from a picture half as large, or it would sparkle */
+    from = whole;
+    if (step > 6) {
+        n = WHOLE / 2;
+        half = lotr_malloc(n * n * sizeof(Uint32));
+        for (y = 0; y < n; ++y)
+            for (x = 0; x < n; ++x) {
+                const Uint32 *q = whole + 2 * y * WHOLE + 2 * x;
+                Uint32 c = 0xff000000u;
+
+                for (k = 0; k < 24; k += 8)
+                    c |= (((q[0] >> k & 0xff) + (q[1] >> k & 0xff)
+                           + (q[WHOLE] >> k & 0xff)
+                           + (q[WHOLE + 1] >> k & 0xff)) / 4) << k;
+                half[y * n + x] = c;
+            }
+        from = half;
+    }
+
+    for (y = 0; y < ih; ++y)
+        for (x = 0; x < iw; ++x) {
+            float rgb[3], known, away, a, m;
+            float gx = mx + (x + 0.5f) * step, gy = my + (y + 0.5f) * step;
+            /* how far inside the rounded edge */
+            float ax = BIG_ROUND * unit - (x + 0.5f < iw / 2.0f ? x + 0.5f
+                                           : iw - x - 0.5f);
+            float ay = BIG_ROUND * unit - (y + 0.5f < ih / 2.0f ? y + 0.5f
+                                           : ih - y - 0.5f);
+
+            away = ax > 0 && ay > 0 ? hypotf(ax, ay) : ax > ay ? ax : ay;
+            a = inside(away, BIG_ROUND * unit - 0.5f);
+            if (away >= (BIG_ROUND - HUD_RIM) * unit) {
+                /* the round map's rim */
+                m = inside(away, (BIG_ROUND - 0.75f) * unit);
+                for (k = 0; k < 3; ++k)
+                    rgb[k] = dark[k] + (brown[k] - dark[k]) * m;
+                m = inside(away, (BIG_ROUND - HUD_RIM + 0.4f) * unit);
+                for (k = 0; k < 3; ++k)
+                    rgb[k] += (dark[k] - rgb[k]) * m;
+            } else {
+                known = gx < 0 || gy < 0 || gx >= MAP_PIXELS
+                    || gy >= MAP_PIXELS ? 0 : known_at(map, gx, gy);
+                if (known > 0)
+                    whole_at(from, n, gx, gy, rgb);
+                else
+                    rgb[0] = rgb[1] = rgb[2] = 0;
+                for (k = 0; k < 3; ++k)
+                    rgb[k] = unknown[k] + (rgb[k] - unknown[k]) * known;
+                dot_draw(rgb, hypotf(gx - px, gy - py) / step, unit);
+            }
+            p[y * iw + x] = (ARGB((int)rgb[0], (int)rgb[1], (int)rgb[2])
+                             & 0xffffff) | (Uint32) (a * 255) << 24;
+        }
+    big_image = overlay_image_new(iw, ih, p, 1);
+    free(half);
+    free(p);
+}
+
+
+void
+hud_big_draw(const char *name)
+{
+    const HudRound *o = &rounds[HUD_PLUS];
+    float tall = lotr_aspect_43() ? 1.2f : 1;
+    float w = screen_width - 2 * BIG_EDGE;
+    float h = screen_height * tall - 2 * BIG_EDGE, tw;
+
+    if (game_get_leader() == NULL)
+        return;
+    if (big_image == 0 || big_hd != lotr_hd()) {
+        hud_big_close();
+        big_hd = lotr_hd();
+        big_make(w, h, screen_width > 480 ? 3 : 5);
+    }
+    if (big_minus == 0) {
+        Uint32 minus[PLUS * PLUS];
+
+        plus_make(minus, 1);
+        big_minus = button_make(minus, PLUS, PLUS, 6, 6, wood);
+    }
+    overlay_picture(OVERLAY_TOP, big_image, 0, 0, 0, 0, BIG_EDGE,
+                    BIG_EDGE / tall, w, h / tall, 0xffffffff);
+    /* where the + was */
+    overlay_picture(OVERLAY_TOP, big_minus, 0, 0, 0, 0, o->cx - o->rx,
+                    o->cy - o->ry, 2 * o->rx, 2 * o->ry, 0xffffffff);
+
+    /* the region, on a slip of parchment */
+    tw = fight_ui_text_width(name, 7.25f);
+    parchment_paper((screen_width - tw) / 2 - 12, 2, tw + 24, 20);
+    fight_ui_text(name, (screen_width - tw) / 2, 9, 7.25f, 0xff301008);
+}
+
+
 void
 hud_flush(void)
 {
     int i;
 
+    hud_big_close();
     for (i = 0; i < HUD_PARTS; ++i) {
         overlay_image_free(images[i]);
         images[i] = 0;

@@ -237,6 +237,9 @@ screen. Only the parts you have seen are drawn; a blinking red cross
 marks your party. Tab, X or Esc closes it. What you have explored is
 part of each saved game; games saved before this version start with
 nothing explored. At night the map is drawn as dark as the game.
+With the simple menu bar it is the round map grown to the whole screen,
+close enough to show just what you have seen; the - where the + was
+closes it, and a gold dot is your party.
 
 THE PARAGRAPH BOOK
 ------------------

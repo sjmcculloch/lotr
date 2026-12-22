@@ -2417,7 +2417,7 @@ present(void)
         if (faces_n > PARTY_BAR_MEMBERS + 2 || ring_image)
             images_free();
         party_draw();
-        if (gui_hud_shown())
+        if (gui_hud_shown() && !gui_big_map())
             hud_draw(gui_hover_drawn());
         hint_draw();
         return;
@@ -2463,8 +2463,12 @@ present(void)
 void
 fight_ui_present(void)
 {
+    const char *region = gui_big_map();
+
     overlay_clear();
     present();
+    if (region != NULL)
+        hud_big_draw(region);
     parchment_draw();
 }
 

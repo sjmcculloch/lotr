@@ -890,6 +890,7 @@ static int bar_targets = 0;     /* faces the Give dialog offers */
 
 /* Drop / Give confirmations go back to the sheet */
 static int sheet_active = 0;
+static int big_map = 0;         /* Tab shows the round map, large */
 static void gui_sheet_show(void);
 
 int
@@ -918,6 +919,13 @@ gui_hud_shown(void)
 {
     return gui_party_bar == BAR_SIMPLE && gui_party_bar_shown()
         && !combat_get_mode();
+}
+
+const char *
+gui_big_map(void)
+{
+    return big_map && dialog_mode == DIALOG_MAP ? game_map_name(map_get_id())
+        : NULL;
 }
 
 int
@@ -2405,8 +2413,26 @@ dialog_map_show(void)
     char region[13];
     Character *leader = game_get_leader();
 
-    dialog_mode = DIALOG_MAP;
     dialog_confirm = 0;
+
+    /* the simple bar: its round map grown over the screen, in the same
+       look (hud_big_draw()) */
+    dialog_mode = DIALOG_NONE;
+    big_map = gui_hud_shown();
+    if (big_map) {
+        PartyBarRect r;
+
+        gui_clear();
+        game_draw_map();
+        dialog_mode = DIALOG_MAP;
+        gui_clickmap_clear();
+        gui_clickmap_add(0, 0, screen_width, screen_height, 0);
+        hud_part(HUD_PLUS, &r);
+        gui_clickmap_add(r.x, r.y, r.w, r.h, KEY_TAB);
+        hud_big_close();
+        return;
+    }
+    dialog_mode = DIALOG_MAP;
 
     if (overview_map == NULL) {
         overview_map = pixmap_new(OVERVIEW_SIZE, OVERVIEW_SIZE);
@@ -2454,6 +2480,8 @@ dialog_map_show(void)
 static void
 dialog_map_frame(void)
 {
+    if (big_map)
+        return;
     overview_frame = (overview_frame + 1) % 8;
     if (overview_frame == 0 || overview_frame == 5)
         dialog_map_draw_marker(overview_frame == 0);

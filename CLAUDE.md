@@ -211,6 +211,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   when the party moves) samples a 2048x2048 picture of the whole
   map (`map_render_whole()`, HD: `hd/maps/<map>/whole.png`
   over it, made by `tools/hdpack/whole_map.py`); unexplored is brown.
+  Tab with this bar opens the same map over the whole screen
+  (`hud_big_draw()`, `gui_big_map()`): zoomed to what is explored, a - to
+  close it where the + was. The other bars keep the original overview.
   Only with this bar: the leader's scroll adds Cast a spell and Belongings
   (`gui_here_leader_rows()`; not on arrival at a spot), right click on a
   person (`person_click`) opens Talk / Attack once in range, party

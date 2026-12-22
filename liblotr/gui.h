@@ -144,6 +144,9 @@ extern int gui_party_strip_shown(void);
 /* the simple bar's round map (hud.c) belongs on the screen; a hint may be
    shown now; a name is drawn over somebody in this frame only */
 extern int gui_hud_shown(void);
+
+/* the round map opened over the screen: its region, NULL if it is not */
+extern const char *gui_big_map(void);
 extern int gui_hint_shown(void);
 extern int gui_hover_drawn(void);
 

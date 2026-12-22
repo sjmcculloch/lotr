@@ -6,6 +6,8 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- Simple bar: Tab / + opens the round map over the whole screen in the
+  same look (was the blocky overview); the + is as large as the other two.
 - Choices at the foot of a parchment scroll are buttons now, each on its
   own plate (2026-12-22; "Skill Magic eXit" read as one phrase to Scott).
 - Rivers, stones, Fellowship, Moria (2026-12-22, last), installed the same
