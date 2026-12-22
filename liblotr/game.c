@@ -1821,7 +1821,7 @@ game_follow_leader(void)
         if (game_party[i]->action == CHARACTER_STAY
             && (game_party[i]->x != leader->x
                 || game_party[i]->y != leader->y)) {
-            int far = abs(game_party[i]->x - leader->x) > 8
+            int away = abs(game_party[i]->x - leader->x) > 8
                 || abs(game_party[i]->y - leader->y) > 8;
             int steps;
 
@@ -1832,7 +1832,7 @@ game_follow_leader(void)
                                       game_party[i]->y / 4);
 
             /* near, but round a wall, counts as far */
-            if ((far || (steps > FOLLOW_ROUND && steps != FOLLOW_FAR))
+            if ((away || (steps > FOLLOW_ROUND && steps != FOLLOW_FAR))
                 && !game_follow_step(game_party[i])
                 && (abs(game_party[i]->x - leader->x) > 4 * 16
                     || abs(game_party[i]->y - leader->y) > 4 * 8)) {
