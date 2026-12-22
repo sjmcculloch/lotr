@@ -57,6 +57,9 @@
 #define FACE_H     19
 #define SLOT_GAP    2           /* between two slots */
 
+extern Uint8 *main_screen;             /* graphics.c */
+extern Uint8 main_palette[0x300];
+
 static Pixmap **menu_font = NULL;
 static Pixmap *menu_pixmap = NULL;
 static Palette *menu_palette = NULL;
@@ -73,6 +76,10 @@ static int faces_n = -1;
 static int faces_w = 0, faces_h = 0;
 static Pixmap *faces[PARTY_BAR_MEMBERS];
 static Palette face_palette;
+
+/* the row as last drawn, for party_bar_slot_shown() */
+static PartyBarSlot shown[PARTY_BAR_MEMBERS];
+static int shown_n = 0;
 
 
 void
@@ -114,6 +121,7 @@ party_bar_close(void)
     if (strip)
         pixmap_free(strip);
     row = strip = NULL;
+    shown_n = 0;
 }
 
 
@@ -532,6 +540,28 @@ slot(const PartyBarState *s, int i, int x, int y, int fw, int fh)
 }
 
 
+int
+party_bar_slot_shown(int i, PartyBarSlot *out)
+{
+    int j, at, w = FACE_W + 4, h = FACE_H + 12;
+
+    if (i < 0 || i >= shown_n || row == NULL || main_screen == NULL
+        || row->width < (i + 1) * (w + SLOT_GAP) - SLOT_GAP
+        || shown[i].x + w > screen_width
+        || memcmp(main_palette + 3 * PARTY_BAR_COLORS,
+                  face_palette.colors + 3 * PARTY_BAR_COLORS,
+                  3 * PARTY_BAR_NCOLORS))
+        return 0;
+    at = i * (w + SLOT_GAP);
+    for (j = 0; j < h; ++j)
+        if (memcmp(main_screen + (shown[i].y + j) * screen_width
+                   + shown[i].x, row->data + j * row->width + at, w))
+            return 0;
+    *out = shown[i];
+    return 1;
+}
+
+
 void
 party_bar_area(PartyBarRect *r)
 {
@@ -551,6 +581,7 @@ party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
     memset(l, 0, sizeof(*l));
 
     /* the faces, in a row from the top left of the map */
+    shown_n = 0;
     if (s->n > 0) {
         make_faces(s, fw, fh);
         l->row.w = s->n * step - SLOT_GAP;
@@ -564,7 +595,14 @@ party_bar_draw(const PartyBarState *s, PartyBarLayout *l)
             l->slots[i].w = fw + 4;
             l->slots[i].h = fh + 12;
             slot(s, i, i * step, 0, fw, fh);
+            shown[i].x = l->slots[i].x;
+            shown[i].y = l->slots[i].y;
+            shown[i].who = *s->members[i];
+            shown[i].leader = s->members[i] == s->leader;
+            shown[i].turn = s->members[i] == s->turn;
+            shown[i].target = s->targets >> i & 1;
         }
+        shown_n = s->n;
         pixmap_draw(row, l->row.x, l->row.y);
     }
 

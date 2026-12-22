@@ -43,6 +43,7 @@
 #include "map.h"
 #include "object.h"
 #include "overlay.h"
+#include "partybar.h"
 #include "shape.h"
 #include "spot.h"
 #include "utils.h"
@@ -78,6 +79,8 @@ int fight_ui_enabled = 0;
 #define COLOUR_GOLD  0x42
 #define COLOUR_DGREY 0x54
 #define COLOUR_GREY  0x56
+#define COLOUR_PAPER 0x53
+#define COLOUR_RED   0x5e
 
 static Pixmap **components = NULL;
 static Pixmap **font = NULL;
@@ -885,7 +888,8 @@ fighter_name(const Character *c, char *buf, size_t size)
 static Uint32
 life_ink(const Character *c)
 {
-    if (!game_in_party((Character *) c) || c->life < 6)
+    /* (c may be the party bar's copy of a member) */
+    if (combat_get_enemy(c->id) != NULL || c->life < 6)
         return 0xffd93a24;
     return 2 * c->life <= c->end ? 0xfff0a000 : 0xff5fae2c;
 }
@@ -1839,7 +1843,7 @@ tile_draw(const Character *c, float x, float y, float w, Uint32 edge,
         snprintf(number, sizeof(number), "%d of %d",
                  c->life > 0 ? c->life : 0, c->end);
     else
-        snprintf(number, sizeof(number), "%d", c->life > 0 ? c->life : 0);
+        snprintf(number, sizeof(number), c->life > 0 ? "%d" : "--", c->life);
     write_text(number, (x + w / 2 - origin_x()) / UNIT,
                (ly + (most ? 1.3f : -0.3f) * k) / UNIT, (most ? 33 : 60) * k,
                INK_WHITE, 0.5f, 1);
@@ -1880,6 +1884,31 @@ tiles_start(Character **enemies, int n)
         tile_at(enemies[i]->id, screen_width + i * (TILE_W + TILE_GAP),
                 ORDER_Y, TILE_W);
 }
+
+/* outside the fight screen: the party bar's slots on the same tiles, over
+   its own, where nothing (a scroll, a book) covers them */
+static void
+party_draw(void)
+{
+    PartyBarSlot slot;
+    int i;
+
+    for (i = 0; i < PARTY_BAR_MEMBERS; ++i) {
+        if (!party_bar_slot_shown(i, &slot)
+            || slot.who.portrait == PORTRAIT_NOT_DRAWN
+            || portrait_get(slot.who.portrait) == NULL)
+            continue;
+        if (letters_image == 0)
+            letters_make();
+        tile_draw(&slot.who, slot.x, slot.y, TILE_W,
+                  colour(main_palette + 3 * (slot.turn ? COLOUR_RED
+                      : slot.target ? COLOUR_PAPER
+                      : slot.leader ? COLOUR_GOLD : COLOUR_GREY)),
+                  slot.turn || slot.leader ? 1.5f : 1,
+                  slot.who.life < 6 ? 77 : 255, 0);
+    }
+}
+
 
 static float
 glide(float from, float to)
@@ -2195,14 +2224,22 @@ fight_ui_present(void)
 
     overlay_clear();
     if (!fight_ui_on()) {
-        if (letters_image)
+        if (!gui_party_bar_setting()) {
+            if (letters_image)
+                images_free();
+            return;
+        }
+        /* the last fight's */
+        if (faces_n > PARTY_BAR_MEMBERS + 2 || ring_image)
             images_free();
+        party_draw();
         return;
     }
     if (!fight_ui_shown() || (c = combat_get_active()) == NULL)
         return;
-    if (letters_image == 0) {
+    if (letters_image == 0)
         letters_make();
+    if (ring_image == 0) {
         icons_make();
         ring_make();
     }

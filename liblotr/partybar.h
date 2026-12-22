@@ -74,6 +74,16 @@ extern void party_bar_area(PartyBarRect *r);
 extern void party_bar_draw(const PartyBarState *state,
                            PartyBarLayout *layout);
 
+/* slot i as last drawn: 0 if there is none or anything on the screen now
+   covers part of it; its colours and frame are the caller's to choose */
+typedef struct {
+    int x, y;
+    Character who;              /* as it was then */
+    int leader, turn, target;
+} PartyBarSlot;
+
+extern int party_bar_slot_shown(int i, PartyBarSlot *slot);
+
 /* sets the faces' colours again (after something replaced the palette) */
 extern void party_bar_set_palette(void);
 
