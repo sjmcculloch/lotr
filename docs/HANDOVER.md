@@ -9,7 +9,7 @@ stand and where the things that are not in the repo live.
 - Barrow-wight, troll, ghost and Ghostking as 3D figures (2026-12-22, Meshy
   84 credits of a 100 cap; the ghosts are the man of Bree recoloured).
   `hd-source/3d/creatures-set/`, how in `3d/wight/README.txt`; seen in real
-  fights in the harness. Not installed yet. Left in 2D: spiders, tentacles,
+  fights in the harness. Installed the same day. Left in 2D: spiders, tentacles,
   Balrog, eagle.
 - F12 notes and a rehearsal of the whole game (2026-12-22). Harness
   `film/note.c` (F12) and `film/reh.c`: a bot that is put into every script
