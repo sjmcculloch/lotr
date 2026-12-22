@@ -157,6 +157,9 @@ at a data folder.
   `party_bar_idle()`: the lists their dialogs would show are empty, for
   choosed_character else the leader (Attack: nobody near / in bow
   range; Get: no spot objects; Use: no items; Skill, Magic: none).
+MAIN_MENU out of combat would look just like the map with the bar and
+  take no clicks, so `gui_frame()` leaves it at once (`gui_menu_hidden()`),
+  except after C (`menu_keep`), where a click on the map leaves it.
 On the window the row is shown sharp: `party_draw()` (fightui.c)
   puts the fight screen's tiles (`tile_draw()`) over every slot of which
   each pixel is still as the bar drew it (`party_bar_slot_shown()`), so

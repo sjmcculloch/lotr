@@ -975,6 +975,12 @@ main_menu_show(void)
    back to the map instead of to TALK TO WHO */
 static int talk_direct = 0;
 
+/* the main menu with the party bar: nothing on the screen shows it, so
+   nobody may be left in it (after TALK's eXit, say): the map would stand
+   still and take no clicks. Only a character just chosen (C) keeps it, for
+   what they are to do next */
+static int menu_keep = 0;
+
 void
 quit_menu()
 {
@@ -5176,6 +5182,7 @@ dialog_list_key(int key)
         case DIALOG_CHOOSE:
             choosed_character = character_get(code);
             main_menu_show();
+            menu_keep = 1;
             break;
 
         case DIALOG_LEADER:
@@ -5320,6 +5327,14 @@ main_menu_key(int key)
 */
 
 static int
+gui_menu_hidden(void)
+{
+    return dialog_mode == MAIN_MENU && gui_party_bar_shown()
+        && !combat_get_mode();
+}
+
+
+static int
 gui_mouse_key(void)
 {
     int x, y, hit;
@@ -5331,6 +5346,8 @@ gui_mouse_key(void)
             hit = gui_clickmap_hit(x, y);
             if (hit > 0)
                 return hit;
+            if (hit < 0 && gui_menu_hidden())
+                quit_menu();
             if (dialog_mode == DIALOG_NONE) {
                 if (hit < 0) {
                     int slot = -1, box[4];
@@ -5811,6 +5828,11 @@ gui_frame(void)
 
     if (dialog_mode == DIALOG_MAP)
         dialog_map_frame();
+
+    if (dialog_mode != MAIN_MENU)
+        menu_keep = 0;
+    else if (gui_menu_hidden() && !menu_keep)
+        quit_menu();
 
     key = lotr_get_key();
     if (key == 0)
