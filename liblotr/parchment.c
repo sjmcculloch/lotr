@@ -18,12 +18,17 @@
   of them tables. Here the letters are narrower and of different widths,
   so a row is cut into pieces (at two or more blanks, the tabs, and after
   "1.") and each piece starts where its column does.
+
+  The choices at the foot of a scroll ("Skill Magic eXit", "UP DOWN eXit",
+  "X. Exit") would read as one sentence: each is a plate of its own,
+  lighter while the pointer is on it.
 */
 
 #include "lotr.h"
 #include "parchment.h"
 #include "fightui.h"
 #include "gui.h"
+#include "lotr_sdl.h"
 #include "overlay.h"
 #include "partybar.h"
 #include "utils.h"
@@ -43,10 +48,15 @@ int parchment_enabled = 0;
 #define PAD_Y    10.5f
 #define EDGE     3              /* free round the sheet */
 #define INK      0xff301008
+#define PLATE_PAD  4            /* a plate: beside its word, */
+#define PLATE_GAP  4            /* to the next one */
+#define PLATE_ROOM 4            /* and more room for its row */
 
 typedef struct {
     float x, y, w, h;
     float left, top, pitch;     /* the first letter */
+    float room;                 /* above the plates' row */
+    int plates;                 /* that row, or -1 */
     int kind, width, rows;
     int tabs[4];
     char text[PARCHMENT_ROWS][PARCHMENT_COLS + 1];
@@ -188,6 +198,66 @@ piece_starts(const Sheet *s, const char *t, int from, int i)
     return !(i - from > 6 && t[i - 3] != ' ' && strchr(".!?\"'", t[i - 3]));
 }
 
+/* the choices in a row, if it has nothing else and one of them leaves or
+   scrolls: how many, 0 if it is no such row */
+static int
+row_choices(const char *t, Piece *p)
+{
+    int n = 0, sure = 0, i = 0, k, len;
+
+    while (t[i += strspn(t + i, " ")]) {
+        len = strcspn(t + i, " ");
+        if (n == 6)
+            return 0;
+        p[n].from = i;
+        k = i + len;
+        if ((len == 2 && isupper((unsigned char) t[i]) && t[i + 1] == '.')
+            || (len == 4 && !strncmp(t + i, "Tab.", 4))) {
+            /* "X. Exit": the key and one word */
+            if (t[k] != ' ' || !isalpha((unsigned char) t[k + 1]))
+                return 0;
+            if (t[i] == 'X' || t[i] == 'T')
+                sure = 1;
+            k += 1 + strcspn(t + k + 1, " ");
+        } else if ((len == 4 && (!strncmp(t + i, "eXit", 4)
+                                 || !strncmp(t + i, "DOWN", 4)))
+                   || (len == 2 && !strncmp(t + i, "UP", 2)))
+            sure = 1;
+        else if (strcspn(t + i, ".,:;!?()*0123456789") < (size_t) len
+                 || len < 2 || !isupper((unsigned char) t[i])
+                 || !islower((unsigned char) t[i + 1]))
+            return 0;
+        p[n++].len = k - i;
+        i = k;
+    }
+    return sure ? n : 0;
+}
+
+/* the plates' row: its pieces evenly spaced, in the middle */
+static int
+plate_pieces(const Sheet *s, int row, Piece *p)
+{
+    float width = s->width * COLUMN, w = 0, x, size = LETTER;
+    int n = row_choices(s->text[row], p), i;
+
+    for (i = 0; i < n; ++i)
+        w += piece_width(s->text[row] + p[i].from, p[i].len, LETTER);
+    x = width + 6 - n * 2 * PLATE_PAD - (n - 1) * PLATE_GAP;
+    if (w > x) {
+        size *= x / w;
+        w = x;
+    }
+    x = (width - w - n * 2 * PLATE_PAD - (n - 1) * PLATE_GAP) / 2;
+    for (i = 0; i < n; ++i) {
+        x += PLATE_PAD;
+        p[i].x = x;
+        p[i].size = size;
+        x += piece_width(s->text[row] + p[i].from, p[i].len, size)
+            + PLATE_PAD + PLATE_GAP;
+    }
+    return n;
+}
+
 /* cuts a row into pieces, x from the left of the text */
 static int
 row_pieces(const Sheet *s, int row, Piece *p)
@@ -196,6 +266,8 @@ row_pieces(const Sheet *s, int row, Piece *p)
     int len = strlen(t), n = 0, i = 0, k, end;
     float width = s->width * COLUMN, w, room;
 
+    if (row == s->plates)
+        return plate_pieces(s, row, p);
     while (len > 0 && t[len - 1] == ' ')
         --len;
     while (i < len && t[i] == ' ')
@@ -281,6 +353,15 @@ parchment_show(int kind, int x, int y, int width, int rows,
     for (i = 0; tabs != NULL && tabs[i] && i < 4; ++i)
         s->tabs[i] = tabs[i];
 
+    s->plates = -1;
+    for (i = rows - 1; i > 0 && row_blank(s->text[i]); --i)
+        ;
+    if (i > 0 && row_choices(s->text[i], p)) {
+        s->plates = i;
+        s->room = PLATE_ROOM;
+        pads += PLATE_ROOM;
+    }
+
     s->w = width * COLUMN;
     if (kind != PARCHMENT_CORNER) {
         while (first < rows - 1 && row_blank(s->text[first]))
@@ -294,7 +375,7 @@ parchment_show(int kind, int x, int y, int width, int rows,
                 float w = piece_width(s->text[i] + p[k].from, p[k].len,
                                       p[k].size);
                 if (kind != PARCHMENT_CENTRE)
-                    w += p[k].x;
+                    w += p[k].x + (i == s->plates ? PLATE_PAD : 0);
                 wide = w > wide ? w : wide;
             }
         }
@@ -358,12 +439,45 @@ parchment_clear(void)
 }
 
 
+/* the top of a row's part of the sheet, and its height */
+static float
+row_top(const Sheet *s, int row, float *h)
+{
+    *h = s->pitch;
+    if (row != s->plates)
+        return s->top - (s->pitch - LETTER * 0.8f) / 2 + row * s->pitch;
+    *h += 1.5f;
+    return s->top - (s->pitch - LETTER * 0.8f) / 2 + row * s->pitch
+        + s->room - 1.5f;
+}
+
+/* a choice's plate: the paper's edge colours round a darker or, under the
+   pointer, lighter piece of it, the corners off */
+static void
+plate_draw(float x, float y, float w, float h, int lit)
+{
+    const float u = UNIT;
+
+    overlay_rect(OVERLAY_TOP, x + u, y, w - 2 * u, h, 0xff703410);
+    overlay_rect(OVERLAY_TOP, x, y + u, w, h - 2 * u, 0xff703410);
+    overlay_rect(OVERLAY_TOP, x + u, y + u, w - 2 * u, h - 2 * u,
+                 lit ? 0xffffd8a0 : 0xffe09058);
+    /* light from the top left, as on the menu's pictures */
+    overlay_rect(OVERLAY_TOP, x + u, y + u, w - 2 * u, u,
+                 lit ? 0xfffff0c8 : 0xfff8c890);
+    overlay_rect(OVERLAY_TOP, x + u, y + u, u, h - 2 * u,
+                 lit ? 0xfffff0c8 : 0xfff8c890);
+    overlay_rect(OVERLAY_TOP, x + u, y + h - 2 * u, w - 2 * u, u, 0xffb06830);
+    overlay_rect(OVERLAY_TOP, x + w - 2 * u, y + u, u, h - 2 * u, 0xffb06830);
+}
+
 void
 parchment_draw(void)
 {
     Piece p[PARCHMENT_COLS];
     char buf[PARCHMENT_COLS + 1];
-    int i, row, k, n;
+    int i, row, k, n, mx, my, mouse = lotr_mouse_position(&mx, &my);
+    float x, y, w, h;
 
     for (i = 0; i < sheets_n; ++i) {
         const Sheet *s = sheets + i;
@@ -374,6 +488,21 @@ parchment_draw(void)
             for (k = 0; k < n; ++k) {
                 memcpy(buf, s->text[row] + p[k].from, p[k].len);
                 buf[p[k].len] = 0;
+                if (row == s->plates) {
+                    /* (whole pixels, as the click map has them) */
+                    y = row_top(s, row, &h);
+                    x = floorf(s->left + p[k].x - PLATE_PAD + 0.5f);
+                    w = floorf(s->left + p[k].x + PLATE_PAD + 0.5f
+                               + piece_width(buf, p[k].len, p[k].size)) - x;
+                    y = floorf(y + 0.5f);
+                    h = floorf(h + 0.5f);
+                    plate_draw(x, y, w, h, mouse && mx >= x && mx < x + w
+                               && my >= y && my < y + h);
+                    fight_ui_text(buf, s->left + p[k].x,
+                                  y + (h - LETTER * 0.8f) / 2, p[k].size,
+                                  INK);
+                    continue;
+                }
                 fight_ui_text(buf, s->left + p[k].x,
                               s->top + row * s->pitch, p[k].size, INK);
             }
@@ -396,6 +525,13 @@ parchment_area(int *x, int *y, int *w, int *h)
 }
 
 
+int
+parchment_plates(int row)
+{
+    return row == last.plates;
+}
+
+
 void
 parchment_row(int row, int *x, int *y, int *w, int *h)
 {
@@ -405,6 +541,13 @@ parchment_row(int row, int *x, int *y, int *w, int *h)
     *w = (int) (last.width * COLUMN) + 4;
     *y = (int) (top + row * last.pitch + 0.5f);
     *h = (int) (top + (row + 1) * last.pitch + 0.5f) - *y;
+    if (row == last.plates) {
+        float high;
+
+        top = row_top(&last, row, &high);
+        *y = (int) floorf(top + 0.5f);
+        *h = (int) floorf(high + 0.5f);
+    }
 }
 
 
@@ -422,6 +565,11 @@ parchment_letters(int row, int *xs)
             x = last.left + p[k].x
                 + piece_width(last.text[row] + p[k].from, i - p[k].from,
                               p[k].size);
+        /* a plate is clicked, not only its letters */
+        if (row == last.plates && k < n && i == p[k].from)
+            x -= PLATE_PAD;
+        if (row == last.plates && k < n && i == p[k].from + p[k].len)
+            x += PLATE_PAD;
         xs[i] = (int) (x + 0.5f);
     }
 }

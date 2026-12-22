@@ -6,6 +6,8 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- Choices at the foot of a parchment scroll are buttons now, each on its
+  own plate (2026-12-22; "Skill Magic eXit" read as one phrase to Scott).
 - Rivers, stones, Fellowship, Moria (2026-12-22, last), installed the same
   day, all checked in the harness, not yet played on Windows. What it
   replaced: `lotr.exe.pre-rivers`, `hd-source/floor/before-wilds/`:

@@ -293,7 +293,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   assume 8 px columns for clicks. Over 40 columns or 28 rows (Ctrl+W):
   the original scroll. The fight screen's scrolls use
   `parchment_paper()`. Harness: every letter clicked on both scrolls does
-  the same.
+  the same. The last row, if it has only choices ("Skill Magic eXit",
+  "UP DOWN eXit", "X. Exit"; `row_choices()`), gets each on a plate of its
+  own (`plate_draw()`), lit under the pointer; the plate is what is clicked.
 - **Flip the look (F7):** `gui_look_frame()` (gui.c, start of
   `game_next_frame()`) swaps the shown look with the other (`Look`: hd,
   display, aspect, widescreen, menu_bar, fight_screen, scrolls, hover_names, cursor,

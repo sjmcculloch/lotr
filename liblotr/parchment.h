@@ -46,6 +46,10 @@ extern void parchment_area(int *x, int *y, int *w, int *h);
 extern void parchment_row(int row, int *x, int *y, int *w, int *h);
 extern void parchment_letters(int row, int *xs);
 
+/* is it the row of choices at the foot, each on a plate of its own? The
+   letters' edges are the plates' then */
+extern int parchment_plates(int row);
+
 /* the screen was drawn from scratch: no sheets */
 extern void parchment_clear(void);
 

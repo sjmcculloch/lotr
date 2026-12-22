@@ -561,12 +561,13 @@ gui_hotspot_key(const char *word, int len, int line_has_exit)
 /*
   finds the hotspots of a scroll line, its characters from xs[0], xs[1]...
   and y to y + h, and registers them; a hotspot reaches to the next one or the end
-  of the line, so "L. Load Game" is clickable as a whole
+  of the line, so "L. Load Game" is clickable as a whole; on parchment's
+  plates only to the end of its own (plates)
 */
 
 static void
 gui_clickmap_scan_line(const char *line, int width, const int *xs, int y,
-                       int h)
+                       int h, int plates)
 {
     int keys[DEFAULT_SCROLL_WIDTH * 2], starts[DEFAULT_SCROLL_WIDTH * 2];
     int n = 0, len = 0, i, k, has_exit = 0;
@@ -614,6 +615,9 @@ gui_clickmap_scan_line(const char *line, int width, const int *xs, int y,
 
     for (i = 0; i < n; ++i) {
         int end = i + 1 < n ? starts[i + 1] : len;
+
+        while (plates && line[end - 1] == ' ')
+            --end;
         gui_clickmap_add(xs[starts[i]], y, xs[end] - xs[starts[i]], h,
                          keys[i]);
     }
@@ -713,7 +717,8 @@ draw_scroll(int x, int y, int width, int height, const char *text[])
         for (j = 0; j < height; ++j) {
             parchment_letters(j, xs);
             parchment_row(j, &sx, &sy, &sw, &sh);
-            gui_clickmap_scan_line(text[j], abs(width), xs, sy, sh);
+            gui_clickmap_scan_line(text[j], abs(width), xs, sy, sh,
+                                   parchment_plates(j));
         }
         return;
     }
@@ -771,7 +776,7 @@ draw_scroll(int x, int y, int width, int height, const char *text[])
         xs[i] = window_x + x + (i + 1) * size;
     for (j = 0; j < height; ++j)
         gui_clickmap_scan_line(text[j], width < 256 ? width : 256, xs,
-                               window_y + y + (j + 1) * size, size);
+                               window_y + y + (j + 1) * size, size, 0);
     scroll_last_x = window_x + x + size;
     scroll_last_y = window_y + y + size;
     scroll_last_width = width;
@@ -2667,7 +2672,8 @@ dialog_journal_draw(void)
         text[i] = journal_top + i < journal_lines_num
             ? journal_lines[journal_top + i] : "";
     text[JOURNAL_ROWS] = "";
-    text[JOURNAL_ROWS + 1] = "Arrows PgUp PgDn scroll   X. Exit";
+    text[JOURNAL_ROWS + 1] = parchment_enabled ? "PgUp PgDn X. Exit"
+        : "Arrows PgUp PgDn scroll   X. Exit";
 
     draw_scroll(0, 0, -JOURNAL_WIDTH, JOURNAL_ROWS + 2, text);
 }
