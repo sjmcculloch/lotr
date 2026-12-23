@@ -1102,6 +1102,7 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
     SDL_Rect map, dst;
     Uint8 mod;
     int i, ox, oy, clean, ground = 0;
+    const DrawItem *live = NULL;    /* the last one drawn from a model */
 
     if (list->tileset != tiles_set)
         hd_index_tiles(list->tileset);
@@ -1223,7 +1224,16 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
                 continue;
             hd3d_set_weapon(hd_attack_overlay(list, i, 0, &ov)
                             ? list->items[ov].id - item->frame : -1);
-            if (hd3d_draw(renderer, item, &dst, walk))
+            if (hd3d_draw(renderer, item, &dst, walk)) {
+                live = item;
+                continue;
+            }
+            /* the Balrog's other half: his model is all of him */
+            if (live != NULL && item->id == live->id + 6
+                && item->character == live->character
+                && item->frame == live->frame && item->anchor
+                && live->anchor && item->anchor_x == live->anchor_x
+                && item->anchor_y == live->anchor_y)
                 continue;
             t = hd_char_shape(renderer, item->character, item->id,
                               item->frame, walk);

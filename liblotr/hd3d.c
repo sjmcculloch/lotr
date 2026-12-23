@@ -58,6 +58,8 @@
                              being the direction (default 5)
     "attack_shape": n        shape id of the attack frames, the frame
                              being the direction (default 4)
+    "shadow_open": n         leave out what of the shadow is thinner than
+                             this (default 3; less for thin limbs)
   Attacks: with clips Attack_<d> (else Attack) the attack shape is drawn
   live too: the clip plays once from its start when the attack begins
   (quick blend in, the normal blend out). Mesh nodes named
@@ -123,7 +125,7 @@
 #define SUPER        2          /* supersampling per axis */
 #define MIN_SCALE    4          /* sprite pixels per game pixel */
 #define MAX_SCALE    6          /* (the PNG frames are 4; more costs time) */
-#define MAX_CANVAS   64         /* game pixels, each way */
+#define MAX_CANVAS   96         /* game pixels, each way */
 
 #define TURN_MS      120.0
 #define BLEND_MS     150.0
@@ -232,7 +234,7 @@ typedef struct
     Uint8 *vert_grp, *tri_grp;  /* 0, or weapon index + 1 */
 
     float girth[4], height[4], anchor[4][2];
-    int walk_shapes[4], stand_shape, attack_shape;
+    int walk_shapes[4], stand_shape, attack_shape, shadow_open;
 } Model;
 
 typedef struct
@@ -534,6 +536,7 @@ read_settings(Model *m, const char *path)
     }
     m->stand_shape = 5;
     m->attack_shape = 4;
+    m->shadow_open = SHADOW_OPEN_PX;
     if ((text = read_file(path, 1 << 16, &size)) == NULL)
         return;
     if ((n = json_numbers(text, "girth", v, 4)) == 4)
@@ -554,6 +557,9 @@ read_settings(Model *m, const char *path)
         m->stand_shape = (int)v[0];
     if (json_numbers(text, "attack_shape", v, 1) == 1)
         m->attack_shape = (int)v[0];
+    if (json_numbers(text, "shadow_open", v, 1) == 1 && v[0] >= 0
+        && v[0] <= SHADOW_OPEN_PX)
+        m->shadow_open = (int)v[0];
     for (d = 0; d < 4; ++d)
         if (!(m->girth[d] > 0.05f && m->girth[d] < 20)
             || !(m->height[d] > 0.05f && m->height[d] < 20))
@@ -2073,7 +2079,7 @@ render(const Model *m, const Pose *ps, int S, int *ow, int *oh, int *ox0,
     /* the shadow: the figure opened (no thin spikes), moved up-left */
     {
         int off = (int)(SHADOW_OFF * S + 0.5f);
-        float r = PX96(SHADOW_OPEN_PX, S);
+        float r = PX96(m->shadow_open, S);
 
         /* erode: what is not figure grows over it */
         for (i = 0; i < OW * OH; ++i)

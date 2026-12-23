@@ -1735,7 +1735,16 @@ ring_round(const Character *c, float sx, float sy, float w, float h,
        where they stand: up, right, down, left */
     static const float wolf[4][2] =
         { {-14, -5}, {-7, 1}, {-14, -5}, {-7, 1} };
+    /* and the Balrog, twice as large, to the right of it or below */
+    static const float large[4][2] =
+        { {17, 0}, {-5, 25}, {17, 0}, {-3, 21} };
 
+    if (c->composite_shape) {
+        sx += large[c->direction & 3][0];
+        sy += large[c->direction & 3][1];
+        w *= 1.5f;
+        h *= 1.5f;
+    }
     if (c->shape_id == 1) {
         sx += wolf[c->direction & 3][0];
         sy += wolf[c->direction & 3][1];
