@@ -16,8 +16,11 @@ stand and where the things that are not in the repo live.
     of a fight (`defeat.sh`; settings `after_defeat`, `timed_saves`);
   - a click on the big map walks there (`travel.sh`, `film/tclick.c`);
   - closing the window or Quit saves to the timed slot (`closing.sh`); not in
-    a fight or script: then the last timed save or autosave is what is left;
+    a fight or script: then B, from before the fight, is what is left;
   - the saved games are offered at the start (`film/start.c`, `start_list`);
+  - clicks on objects prefer things to use over traps (`clicks.sh`);
+  - a save from a step before every fight, B in the load list (`before.sh`:
+    all 139 fight spots); Buckland Gate's third choice (`film/gate.c`);
   - straw in the stables of maps 0, 2, 4, 6 (`paint_straw.py`; the cells
     before: `backup-before-straw`);
   - story scenes with the new figures: `sh scenep.sh NAME MAP X Y ID [DIR]`
@@ -385,10 +388,12 @@ Ask Scott to play, then read `C:\games\lotr\lotr.log`.
 
 ## Known weak spots
 
-- Attacks: facing up the blade is mostly behind the body; the weapon
-  swings sideways during the wind-up; the clip is 0.4 s against the
-  game's ~0.3 s; combat has no presents between ticks; weapons other than
-  fists 222, dagger 228, sword 234, club 240 keep the old overlay.
+- Attacks: the weapon swings sideways during the wind-up; the clip is
+  0.4 s against the game's ~0.3 s. Facing up, every figure's blade shows
+  beside the body since 23 December: `tools/hdpack/swing_up.py`, once on a
+  model, also on any made anew (it prints how far right the hand is: 0.02
+  before, 0.23 or more after). `arm.sh` in the workspace pictures it; the
+  54 townsfolk and ghosts before: `hd-source/3d/live/models-before-swing2`.
 - Props: a long hedge fades as one slab; deep-woods sprites are 4 px per
   game px; walls are bulky; houses, mill, ruins, standing stones and the
   gate are still painted on the ground; a character hidden by a prop is
