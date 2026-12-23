@@ -6,7 +6,9 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
-- Halls of the barrows, caves, Moria and Dol Guldur (2026-12-23, no credits):
+- Halls of the barrows, caves, Moria and Dol Guldur (2026-12-23, no credits),
+  installed the same day (2,178 files replaced:
+  `~/.cache/lotr-fighttest/backup-before-halls`, `halls/install.py`):
   walls, pillars, torches, bridges and tombs drawn anew (`stonework.py`, used by
   `paint_indoor.py`). Workspace `~/.cache/lotr-fighttest/halls`: `run.py`
   paints every cell that is not plain rock all round into `new/`, `run.py
@@ -16,7 +18,7 @@ stand and where the things that are not in the repo live.
   cells with those tiles, `whole.py` puts `pack/` into the maps' pictures.
   Fires and the dark half of stairs, painted over before, show again. Crates,
   barrels, stairs, beds and tables there are still the original's, smoothed.
-- Elves and dwarves as 3D figures (2026-12-23, Meshy 84 credits of a 100 cap,
+- Elves and dwarves as 3D figures (2026-12-23, installed, Meshy 84 credits of a 100 cap,
   24 left): 23 characters (CLAUDE.md), `hd-source/3d/elf_set.py OUT`
   (Blender's python) makes them all; output `~/.cache/lotr-fighttest/elves/set`.
   Still flat: Olog-hai 157, Balrog 195, Tom Bombadil 182, Radagast 239,
