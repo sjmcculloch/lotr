@@ -424,6 +424,8 @@ game_save_name(int n, char *name, size_t size)
         snprintf(name, size, "%s.auto", base);
     else if (n == GAME_SLOT_TIMED)
         snprintf(name, size, "%s.timed", base);
+    else if (n == GAME_SLOT_FIGHT)
+        snprintf(name, size, "%s.fight", base);
     else
         snprintf(name, size, "%s.%d", base, n);
 }
@@ -2013,6 +2015,62 @@ game_travel_frame(void)
 
 
 /*
+  how often the game saves by itself, in ticks of walking; 0 never
+*/
+
+static int
+game_timed_save_ticks(void)
+{
+    char v[16];
+    int minutes = 3;
+
+    if (timed_save_ticks < 0) {
+        if (lotr_setting_get("timed_saves", v, sizeof(v)))
+            minutes = atoi(v);
+        if (minutes < 0 || minutes > 600)
+            minutes = 0;
+        timed_save_ticks = minutes * (60000 / FRAME_TIME);
+    }
+    return timed_save_ticks;
+}
+
+
+
+/*
+  the party has just walked into a spot whose script can start a fight:
+  save the game as it was a step earlier, so that who loads it can still
+  get ready, or turn back
+*/
+
+static void
+game_fight_save(CommandSpot *spot)
+{
+    static const int dx[4] = { 0, 4, 0, -4 }, dy[4] = { -4, 0, 4, 0 };
+    int flags, type, what, x = leader->x, y = leader->y;
+    int walked = timed_save_walked;
+
+    if (spot == NULL || game_timed_save_ticks() == 0)
+        return;
+    spot_scan(spot, &flags, &type, &what, 1);
+    if (!(flags & SPOT_SCAN_FIGHT) || !game_can_save() || gui_game_over()
+        || walk_off_id >= 0)
+        return;
+
+    leader->x -= dx[leader->direction & 3];
+    leader->y -= dy[leader->direction & 3];
+    if (!map_terrain_free(leader->x / 4, leader->y / 4)
+        || map_get_spot(leader) == spot) {
+        leader->x = x;
+        leader->y = y;
+    }
+    game_save(GAME_SLOT_FIGHT);
+    leader->x = x;
+    leader->y = y;
+    timed_save_walked = walked;
+}
+
+
+/*
   parse keyboard movement input
 */
 
@@ -2087,8 +2145,10 @@ game_leader_movement(void)
                 && walk_spot_target->map == game_map_id
                 && game_door_front(spot) && spot_start_quiet(spot))
                 game_spot_running = 0;
-            else
+            else {
+                game_fight_save(spot);
                 game_spot_running = spot_start(game_actual_spot);
+            }
 
         }
 
@@ -2484,28 +2544,6 @@ game_follow_leader(void)
 #ifdef DEMO
 void demo_frame(void);
 #endif
-
-
-/*
-  how often the game saves by itself, in ticks of walking; 0 never
-*/
-
-static int
-game_timed_save_ticks(void)
-{
-    char v[16];
-    int minutes = 3;
-
-    if (timed_save_ticks < 0) {
-        if (lotr_setting_get("timed_saves", v, sizeof(v)))
-            minutes = atoi(v);
-        if (minutes < 0 || minutes > 600)
-            minutes = 0;
-        timed_save_ticks = minutes * (60000 / FRAME_TIME);
-    }
-    return timed_save_ticks;
-}
-
 
 
 /*

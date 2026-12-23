@@ -286,6 +286,36 @@ spot_check_addr_in_spot(CommandSpot *spot, int addr)
 }
 
 /*
+  a script that does not add up: an ACTION may list one choice less than it
+  has (Buckland Gate: picking its lock). Counts the first such choice in;
+  returns 1 if there was one
+*/
+
+static int
+spot_repair_action(CommandSpot *spot)
+{
+    int k, i, addr;
+
+    for (k = 0; k < spot->commands_num; ++k) {
+        i = spot->command_start[k];
+        if (spot->data[i] != COMMAND_ACTION)
+            continue;
+        i += 2 + 5 * spot->data[i + 1];
+        if (i + 5 > spot->data_size || spot->data[i] != SPOT_ACTION_SKILL
+            || spot->data[i + 2] != 0xff)
+            continue;
+        addr = readint(spot->data + i + 3);
+        if (addr < spot->label_start + i + 5
+            || addr >= spot->label_start + spot->data_size)
+            continue;
+        ++spot->data[spot->command_start[k] + 1];
+        return 1;
+    }
+    return 0;
+}
+
+
+/*
   init spot commands
 */
 void
@@ -649,6 +679,11 @@ unknown_command:
         fprintf(stderr, "lotr: wrongly parsed spot i=0x%04x, size=%04d\n", i,
                 spot->data_size);
         exit(1);
+    }
+
+    if (!unknown && level != 0 && spot_repair_action(spot)) {
+        spot_init_commands(spot);
+        return;
     }
 
     if (!unknown && level != 0) {

@@ -433,11 +433,15 @@ SAVING
   After every three minutes of walking it also saves by itself, to a file of
   its own (savegame.timed; timed_saves = minutes in settings.txt, 0 = off).
   Closing the window, or Quit, saves there too, if you have walked for 20
-  seconds or more since the last save. Not in the middle of a fight.
+  seconds or more since the last save. Not in the middle of a fight, but:
+  Before you walk into a place where there can be a fight, the game is saved
+  as it was one step earlier (B in the load list, savegame.fight), so you can
+  get ready, or turn back. timed_saves = 0 turns this off too.
   Options (O), then S save or L load, lists every slot with its party
   leader, region and date: slots 1-9 for your own saves; when loading,
-  Q is the quicksave, A the autosave and T the timed one. They have files
-  of their own (savegame.quick, .auto, .timed) and never touch slots 1-9.
+  Q is the quicksave, A the autosave, T the timed one and B the one from
+  before a fight. They have files
+  of their own (savegame.quick, .auto, .timed, .fight) and never touch slots 1-9.
   When the game starts and there are saved games, the list opens by itself:
   C (or Enter) goes on with the newest, a slot's key with that one, X starts
   the story anew (start_list = off in settings.txt: always anew, as in 1990).

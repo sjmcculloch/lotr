@@ -1426,7 +1426,7 @@ gui_defeat_load(void)
 
     if (lotr_setting_get("after_defeat", v, sizeof(v)) && !strcmp(v, "quit"))
         exit(0);
-    for (slot = 1; slot <= GAME_SLOT_TIMED; ++slot)
+    for (slot = 1; slot <= GAME_SLOT_LAST; ++slot)
         if (game_save_info(slot, &map, &leader_id, &mtime) > 0)
             any = 1;
     if (!any || !game_can_leave_frame())
@@ -1455,7 +1455,7 @@ gui_newest_save(void)
     int slot, map, leader_id, newest = 0;
     time_t mtime, last = 0;
 
-    for (slot = 1; slot <= GAME_SLOT_TIMED; ++slot)
+    for (slot = 1; slot <= GAME_SLOT_LAST; ++slot)
         if (game_save_info(slot, &map, &leader_id, &mtime) > 0
             && (newest == 0 || mtime > last)) {
             newest = slot;
@@ -2029,19 +2029,20 @@ static void
 dialog_saveload_draw(int load)
 {
     static const int tabs[] = { 2, 13, 24, 0 };
-    char lines[GAME_SLOT_MAX + 5][SAVELOAD_LINE_SIZE];
-    const char *text[GAME_SLOT_MAX + 5];
+    char lines[GAME_SLOT_MAX + 6][SAVELOAD_LINE_SIZE];
+    const char *text[GAME_SLOT_MAX + 6];
     int n = 0;
     int i;
 
     snprintf(lines[n++], SAVELOAD_LINE_SIZE, "%s",
              start_loading ? "Go on with a saved game?"
-             : load ? "Load Game" : "Save Game");
+             : load ? "Load  Quick Auto Timed Before fight" : "Save Game");
 
     if (load) {
         dialog_saveload_line(lines[n++], 'Q', GAME_SLOT_QUICK);
         dialog_saveload_line(lines[n++], 'A', GAME_SLOT_AUTO);
         dialog_saveload_line(lines[n++], 'T', GAME_SLOT_TIMED);
+        dialog_saveload_line(lines[n++], 'B', GAME_SLOT_FIGHT);
     }
 
     for (i = 1; i <= GAME_SLOT_MAX; ++i)
@@ -2050,8 +2051,8 @@ dialog_saveload_draw(int load)
     snprintf(lines[n++], SAVELOAD_LINE_SIZE, "%s",
              !load ? "X. Exit"
              : start_loading ? "C. Continue  X. Anew"
-             : defeat_loading ? "Q. Quick  A. Auto  T. Timed  X. Quit"
-             : "Q. Quick  A. Auto  T. Timed  X. Exit");
+             : defeat_loading ? "X. Quit"
+             : "X. Exit");
 
     for (i = 0; i < n; ++i)
         text[i] = lines[i];
@@ -3037,6 +3038,8 @@ dialog_saveload_key(int key)
         n = GAME_SLOT_AUTO;
     if (dialog_mode == DIALOG_LOAD && key == 't')
         n = GAME_SLOT_TIMED;
+    if (dialog_mode == DIALOG_LOAD && key == 'b')
+        n = GAME_SLOT_FIGHT;
     if (start_loading && (key == 'c' || key == KEY_ENTER))
         n = gui_newest_save();
 

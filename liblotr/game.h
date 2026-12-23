@@ -41,6 +41,8 @@ extern void game_new(void);
 #define GAME_SLOT_QUICK 10
 #define GAME_SLOT_AUTO  11
 #define GAME_SLOT_TIMED 12      /* every few minutes of walking */
+#define GAME_SLOT_FIGHT 13      /* a step before a place with a fight */
+#define GAME_SLOT_LAST  13
 
 /* save game */
 extern int game_save(int n);

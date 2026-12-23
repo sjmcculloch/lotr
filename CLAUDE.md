@@ -383,6 +383,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
 - **Scripts that change maps:** `game_leader_teleport()` to another pair of
   maps frees every `CommandSpot`, also the one running: touch nothing of
   `spot` after it.
+- **Scripts that do not add up:** `spot_repair_action()` counts in the choice
+  Buckland Gate's ACTION leaves out (picklock). "does not end at level 0" is
+  harmless on maps 4 / 5 (orc camps) and 9.
 - **Script commands** (`spot.c`) follow LORD.EXE's own interpreter (read
   with its EXEPACK removed): 0x34 GAME_REG_OFF; 0x44 n paragraphs in a row;
   0x02 sorts people into 0xfa passed / 0xfb failed (0xfc / 0xfd one of them at
@@ -435,7 +438,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   (`savegame.timed`, every `timed_saves` = 3 minutes of walking,
   `game_timed_save()`; also `game_closing()`, the backend's
   `lotr_set_close_hook()`, when the window is closed or Quit chosen after
-  20 s of walking since the last save). At the start `gui_start_list()`
+  20 s of walking since the last save) and B (`savegame.fight`,
+  `game_fight_save()`: before a spot whose script has a COMBAT starts, with
+  the leader a step back, so that loading it does not start the fight). At the start `gui_start_list()`
   (setting `start_list` = on|off, default on, settings.txt only) opens the load
   list if a save is there: C / Enter the newest, X anew. After a defeat (`gui_died_show()`; setting
   `after_defeat` = load|quit) the load list opens; a game loaded there leaves
