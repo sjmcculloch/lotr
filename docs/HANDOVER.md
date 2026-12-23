@@ -69,6 +69,11 @@ stand and where the things that are not in the repo live.
   (`~/.cache/lotr-fighttest/dog3d`, README there; `hd/models/3.*` and `132.*`),
   checked running and standing on a copy of Scott's save. Installed; sources in `hd-source/3d/dog`.
   No fight seen with it.
+- Video for Reddit, second draft (2026-12-23): 66 s, 1080p, in
+  `C:\games\lotr\video`, never in the repo. Recorder and scenes in
+  `~/.cache/lotr-fighttest/film/` (`film.c`, `scenes.h`, `cut.py`). Recording
+  it showed an empty slip flickering at the top of fights (`mark_draw()`,
+  drawn between ticks since F12 came in): fixed, built, not yet installed.
 - Furnished rooms (2026-12-23, no credits): Bag End and the other twelve
   houses, six on map 1 and six on map 5, are installed (only `props/1` was
   replaced: `~/.cache/lotr-fighttest/backup-before-houses`). `small.py MAP`
