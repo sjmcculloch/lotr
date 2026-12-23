@@ -2552,7 +2552,7 @@ dialog_map_show(void)
     text[4] = "";
     text[5] = "Dark parts:";
     text[6] = "unexplored.";
-    text[7] = "";
+    text[7] = "Click: walk";
     text[8] = "Tab. Close";
 
     gui_clear();
@@ -2572,6 +2572,38 @@ dialog_map_frame(void)
     overview_frame = (overview_frame + 1) % 8;
     if (overview_frame == 0 || overview_frame == 5)
         dialog_map_draw_marker(overview_frame == 0);
+}
+
+
+/* the explored ground under screen pixel x, y of the map: map pixels */
+static int
+dialog_map_where(int x, int y, int *mx, int *my)
+{
+    if (big_map) {
+        if (!hud_big_where(x, y, mx, my))
+            return 0;
+    } else {
+        *mx = (2 * (x - OVERVIEW_X) + 1) * MAP_WIDTH * 64 / OVERVIEW_SIZE;
+        *my = (2 * (y - OVERVIEW_Y) + 1) * MAP_HEIGHT * 64 / OVERVIEW_SIZE;
+        if (x < OVERVIEW_X || y < OVERVIEW_Y)
+            return 0;
+    }
+    return *mx >= 0 && *my >= 0
+        && map_is_explored(map_get_id(), *mx / 128, *my / 128);
+}
+
+
+/* a click there: walk to it */
+static void
+dialog_map_click(int x, int y)
+{
+    int mx, my;
+
+    if (!dialog_map_where(x, y, &mx, &my))
+        return;
+    quit_menu();
+    if (!game_travel_to(mx, my))
+        gui_message("You know no way there.", 1);
 }
 
 
@@ -6187,7 +6219,7 @@ gui_menu_hidden(void)
 static void
 gui_dialog_pointer(void)
 {
-    int x, y, key = 0;
+    int x, y, key = 0, mx, my;
 
     if (lotr_mouse_position(&x, &y))
         key = gui_clickmap_hit(x, y);
@@ -6199,6 +6231,12 @@ gui_dialog_pointer(void)
         case DIALOG_DIED:
         case DIALOG_SPOT_PRINT:
             key = 0;            /* a click anywhere goes on */
+            break;
+        case DIALOG_MAP:
+            /* ground to walk to */
+            if (key <= 0 && lotr_mouse_position(&x, &y)
+                && dialog_map_where(x, y, &mx, &my))
+                key = 1;
             break;
         case DIALOG_MESSAGE_YN:
             if (key != 'y' && key != 'n')
@@ -6267,6 +6305,10 @@ gui_mouse_key(void)
                     if (id < 0 || !game_walk_to_character_at(id, slot))
                         game_walk_to(x, y, gui_click_talk);
                 }
+                return 0;
+            }
+            if (dialog_mode == DIALOG_MAP) {
+                dialog_map_click(x, y);
                 return 0;
             }
             /* reading: a click anywhere goes on */

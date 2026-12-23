@@ -255,6 +255,9 @@ nothing explored. At night the map is drawn as dark as the game.
 With the simple menu bar it is the round map grown to the whole screen,
 close enough to show just what you have seen; the - where the + was
 closes it, and a gold dot is your party.
+Click any place you have explored on it and your party walks there, however
+far. Messages on the way do not stop them; any key, a click on the ground
+or a fight does. Hold Shift to hurry.
 
 THE PARAGRAPH BOOK
 ------------------

@@ -2967,6 +2967,26 @@ spot_scan(CommandSpot *spot, int *flags, int *types, int *whats, int max)
 
 
 int
+spot_moves_on_entry(CommandSpot *spot)
+{
+    int k;
+
+#ifdef EXTENDED
+    if (spot->pythonspot)
+        return 0;
+#endif
+    for (k = 0; k < spot->commands_num; ++k)
+        switch (spot->data[spot->command_start[k]]) {
+            case COMMAND_ACTION:
+                return 0;
+            case COMMAND_TELEPORT:
+                return 1;
+        }
+    return 0;
+}
+
+
+int
 spot_is_door(CommandSpot *spot)
 {
     int k, index, w, h, to, door = 0, action = 0;

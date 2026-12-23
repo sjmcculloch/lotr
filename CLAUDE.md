@@ -743,6 +743,12 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   marker in interface colours (0x40+), which night does not fade.
   Positions: character x/y are half map pixels; tiles are 32 px, large
   tiles 128 px.
+- **Walking by the map:** a click on explored ground in either overview
+  (`dialog_map_click()`) goes to `game_travel_to()`: steps counted outward from
+  the goal over the whole map (`travel_plan()`, explored cells, characters
+  ignored, spots that teleport on entry shut; ~5 ms, 20 at worst), then
+  `game_travel_frame()` feeds legs of 100 steps to the ordinary walk. Any
+  message on the way only pauses it; keys, clicks, fights, being moved end it.
 - **Settings:** `lotr_setting_get/set()` in `utils.c` read and rewrite
   `settings.txt` ("key = value", other lines kept): next to the exe on
   Windows, `~/.lotr` elsewhere. Keys: `display`, `fullscreen` (F11 too),

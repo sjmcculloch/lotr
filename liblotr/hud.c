@@ -804,6 +804,18 @@ big_who_draw(float tall)
 }
 
 
+int
+hud_big_where(int x, int y, int *mx, int *my)
+{
+    if (big_image == 0)
+        return 0;
+    *mx = big_x + (x + 0.5f - BIG_EDGE) * big_scale;
+    *my = big_y + ((y + 0.5f) * (lotr_aspect_43() ? 1.2f : 1) - BIG_EDGE)
+        * big_scale;
+    return 1;
+}
+
+
 void
 hud_big_draw(const char *name)
 {

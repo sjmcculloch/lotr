@@ -1093,6 +1093,7 @@ game_convert(int game_id)
 #define TALK_DETOUR 8           /* ... if that is at most 8 steps more */
 
 static int walk_active = 0;
+static int travel_on = 0;       /* on a way planned by game_travel_to() */
 
 /* HD in-between frames: game_draw_map() is called by game_next_frame(),
    which knows the next game frame of the party; the frame just shown
@@ -1180,13 +1181,14 @@ game_walk_cancel(void)
     talk_target = -1;
     talk_slot = -1;
     talk_paused = 0;
+    travel_on = 0;
 }
 
 
 void
 game_talk_cancel(void)
 {
-    if (talk_target >= 0)
+    if (talk_target >= 0 || travel_on)
         game_walk_cancel();
 }
 
@@ -1489,6 +1491,7 @@ game_click_spot(int sx, int sy)
 void
 game_walk_to(int sx, int sy, int spots)
 {
+    travel_on = 0;
     talk_target = -1;           /* a new click: forget whom to talk to */
     talk_slot = -1;
     talk_paused = 0;
@@ -1793,6 +1796,212 @@ game_spot_arrival(void)
     else if (door && game_actual_spot != NULL && spot->map == game_map_id
              && game_door_front(game_actual_spot))
         gui_here_arrived();
+}
+
+
+/*
+  walking far (a click on the map overview): the steps from every cell to
+  the goal are counted once, outward from the goal and over explored ground
+  only, and the way down that slope is walked in legs of an ordinary walk's
+  length. Doors and other spots that move the party are gone round.
+*/
+
+extern CommandSpot *map_spots[];
+extern int map_num_spots;
+
+#define TRAVEL_W (MAP_WIDTH * 16)
+#define TRAVEL_H (MAP_HEIGHT * 16)
+#define TRAVEL_LEG 100          /* steps; WALK_MAX_SIDE to walk round people */
+#define TRAVEL_REACH 12         /* cells round the click */
+#define TRAVEL_NONE 0           /* steps are counted from 2 */
+#define TRAVEL_SHUT 1
+
+static int *travel_steps = NULL;
+static int *travel_queue = NULL;
+static int travel_tries, travel_best;
+
+
+static int
+travel_free(int x, int y)
+{
+    return x >= 0 && y >= 0 && x <= WALK_LAST_X && y <= WALK_LAST_Y
+        && map_is_explored(game_map_id, (x + 1) / 16, (y + 1) / 16)
+        && map_terrain_free(x, y);
+}
+
+
+/* shut what would take the party elsewhere, unless they want to go there or
+   stand in it */
+static void
+travel_shut_doors(int gx, int gy, int sx, int sy)
+{
+    int i, j, x, y, x0, y0, x1, y1;
+
+    for (i = 0; i < map_num_spots; ++i) {
+        CommandSpot *spot = map_spots[i];
+
+        if (!spot->flag || spot->map != game_map_id
+            || !spot_moves_on_entry(spot))
+            continue;
+        for (j = 5; j + 6 < spot->headersize; j += 6) {
+            x0 = spot->data[j] + 0x100 * spot->data[j + 1];
+            y0 = spot->data[j + 2] + 0x100 * spot->data[j + 3];
+            x1 = (x0 + spot->data[j + 4]) / 4;
+            y1 = (y0 + spot->data[j + 5]) / 4;
+            x0 /= 4;
+            y0 /= 4;
+            if ((gx >= x0 && gx <= x1 && gy >= y0 && gy <= y1)
+                || (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1))
+                continue;
+            for (y = y0; y <= y1 && y < TRAVEL_H; ++y)
+                for (x = x0; x <= x1 && x < TRAVEL_W; ++x)
+                    if (travel_steps[y * TRAVEL_W + x] == TRAVEL_NONE)
+                        travel_steps[y * TRAVEL_W + x] = TRAVEL_SHUT;
+        }
+    }
+}
+
+
+/* count the steps to the goal cell, until the leader's cell is reached */
+static int
+travel_plan(int gx, int gy, int sx, int sy)
+{
+    static const int dx[4] = { -1, 1, 0, 0 }, dy[4] = { 0, 0, -1, 1 };
+    int head = 0, tail = 0, i, x, y, c, n;
+
+    travel_steps[gy * TRAVEL_W + gx] = 2;
+    travel_queue[tail++] = gy * TRAVEL_W + gx;
+    while (head < tail) {
+        c = travel_queue[head++];
+        if (c == sy * TRAVEL_W + sx)
+            return 1;
+        for (i = 0; i < 4; ++i) {
+            x = c % TRAVEL_W + dx[i];
+            y = c / TRAVEL_W + dy[i];
+            n = y * TRAVEL_W + x;
+            /* (the party may stand where nobody could walk to) */
+            if (x < 0 || y < 0 || x >= TRAVEL_W || y >= TRAVEL_H
+                || travel_steps[n] != TRAVEL_NONE
+                || (n != sy * TRAVEL_W + sx && !travel_free(x, y)))
+                continue;
+            travel_steps[n] = travel_steps[c] + 1;
+            travel_queue[tail++] = n;
+        }
+    }
+    return 0;
+}
+
+
+int
+game_travel_to(int mx, int my)
+{
+    int gx, gy, sx, sy, r, x, y, pass, tried = 0;
+    size_t size = TRAVEL_W * TRAVEL_H * sizeof(int);
+
+    game_walk_cancel();
+    if (leader == NULL || combat_get_mode() || game_spot_running)
+        return 0;
+    if (travel_steps == NULL) {
+        travel_steps = lotr_malloc(size);
+        travel_queue = lotr_malloc(size);
+    }
+    /* the feet, as game_walk_goal() */
+    gx = (mx - 12) / 8;
+    gy = (my - 12) / 8;
+    game_leader_stand(&sx, &sy);
+    sx /= 4;
+    sy /= 4;
+    if (sx < 0 || sy < 0 || sx > WALK_LAST_X || sy > WALK_LAST_Y)
+        return 0;
+
+    for (pass = 0; pass < 2; ++pass) {
+        /* the free cell nearest the click that can be walked to */
+        memset(travel_steps, 0, size);
+        if (pass == 0)
+            travel_shut_doors(gx, gy, sx, sy);
+        for (r = 0; r <= TRAVEL_REACH && tried < 24; ++r)
+            for (y = gy - r; y <= gy + r; ++y)
+                for (x = gx - r; x <= gx + r;
+                     x += abs(y - gy) == r || r == 0 ? 1 : 2 * r)
+                    if (travel_free(x, y)
+                        && travel_steps[y * TRAVEL_W + x] == TRAVEL_NONE) {
+                        ++tried;
+                        if (travel_plan(x, y, sx, sy)) {
+                            travel_on = 1;
+                            travel_tries = 0;
+                            travel_best = TRAVEL_W * TRAVEL_H;
+                            return 1;
+                        }
+                    }
+    }
+    return 0;
+}
+
+
+/* the next leg, when the last one is walked or was interrupted */
+static void
+game_travel_frame(void)
+{
+    static const int dx[4] = { -1, 1, 0, 0 }, dy[4] = { 0, 0, -1, 1 };
+    static const int dirs[4] = { CHARACTER_LEFT, CHARACTER_RIGHT,
+        CHARACTER_UP, CHARACTER_DOWN
+    };
+    int x, y, c, i, k, dir = 0;
+
+    if (!travel_on || walk_active || game_spot_running || leader == NULL
+        || leader->action != CHARACTER_STAY || gui_mode())
+        return;
+
+    x = leader->x / 4;
+    y = leader->y / 4;
+    c = y * TRAVEL_W + x;
+    if (travel_steps[c] <= 2) {
+        travel_on = 0;          /* there, or off the way */
+        return;
+    }
+    /* somebody stands in the way: a few tries */
+    if (travel_steps[c] < travel_best) {
+        travel_best = travel_steps[c];
+        travel_tries = 0;
+    } else if (++travel_tries > 20) {
+        travel_on = 0;
+        return;
+    }
+
+    walk_x = x;
+    walk_y = y;
+    walk_path_len = walk_path_pos = 0;
+    while (walk_path_len < TRAVEL_LEG && travel_steps[c] > 2) {
+        /* straight on where that is as short */
+        for (k = 0; k < 4; ++k) {
+            i = (dir + k) % 4;
+            if (x + dx[i] >= 0 && x + dx[i] < TRAVEL_W && y + dy[i] >= 0
+                && y + dy[i] < TRAVEL_H
+                && travel_steps[c + dy[i] * TRAVEL_W + dx[i]]
+                == travel_steps[c] - 1)
+                break;
+        }
+        if (k == 4)
+            break;
+        dir = i;
+        x += dx[i];
+        y += dy[i];
+        c = y * TRAVEL_W + x;
+        walk_path[walk_path_len++] = dirs[i];
+    }
+    if (walk_path_len == 0) {
+        travel_on = 0;
+        return;
+    }
+    /* (round somebody in the way: an ordinary walk to the leg's end, which
+       must be within its reach) */
+    walk_goal_x = x;
+    walk_goal_y = y;
+    walk_spot = walk_door = 0;
+    walk_spot_target = NULL;
+    walk_shop_id = -1;
+    walk_follow = 0;
+    walk_active = 1;
 }
 
 
@@ -2367,7 +2576,7 @@ game_frame(void)
         /* so does a script's message on the way into a clicked spot (a
            porch in front of the door clicked); moved meanwhile, the walk
            stops (game_walk_step) */
-        if (walk_spot && walk_active
+        if ((walk_spot || travel_on) && walk_active
             && (game_spot_running || gui_mode() == DIALOG_MESSAGE
                 || gui_mode() == DIALOG_PARAGRAPH))
             walk_follow = 0;
@@ -2470,6 +2679,7 @@ exit_found:
 #endif
 
         if (game_moving) {
+            game_travel_frame();
             game_leader_movement();
             game_follow_leader();
         }

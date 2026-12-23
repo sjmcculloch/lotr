@@ -54,6 +54,8 @@ extern void hud_draw(int steady);
    it is where HUD_PLUS is. Closing frees its pictures */
 extern void hud_big_draw(const char *name);
 extern void hud_big_close(void);
+/* the map pixel under screen pixel x, y on it */
+extern int hud_big_where(int x, int y, int *mx, int *my);
 
 /* frees its pictures */
 extern void hud_flush(void);

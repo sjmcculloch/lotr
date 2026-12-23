@@ -86,6 +86,11 @@ extern void game_talk_cancel(void);
 
 /* is the game in a state that can be saved (no script, combat) */
 extern int game_can_save(void);
+
+/* walk to a place on this map picked on the map overview, however far, on
+   explored ground (map pixels). 0 if no way there is known. Goes on after
+   messages on the way; a key, a click or being moved ends it */
+extern int game_travel_to(int mx, int my);
 extern int game_can_leave_frame(void);
 extern void game_leave_frame(void);
 

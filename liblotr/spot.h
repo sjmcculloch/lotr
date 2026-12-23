@@ -157,6 +157,9 @@ extern int spot_start_quiet(CommandSpot *spot);
 extern int spot_scan(CommandSpot *spot, int *flags, int *types, int *whats,
                      int max);
 
+/* does it move people elsewhere (TELEPORT) on entry, before any ACTION? */
+extern int spot_moves_on_entry(CommandSpot *spot);
+
 /* return objects on spot */
 extern Uint8 *spot_get_objects(CommandSpot *spot, int *to_buy);
 
