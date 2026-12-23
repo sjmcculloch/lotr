@@ -6,6 +6,19 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- Houses and the mill (2026-12-23, no credits, installed): the 93 houses and
+  barns of maps 0, 2, 4, garden walls and Bree's town wall. Walls:
+  `paint_houses.py`. Furniture: `hd-source/3d/houses/` (`models.py` 50 pieces,
+  on the helpers of `furniture/`; `place.py` tile -> piece; `assemble.py MAP
+  BARE OUT` writes cells, `_clean` cells and `props.txt`, whose lines are the
+  ones with `house_`; `redo.py MAP TILES JOBS` only the cells with these tiles;
+  `pack.sh` a test pack). Workspace `~/.cache/lotr-fighttest/houses` (`full/`
+  bare cells, `new/` what is installed). Files replaced and lists of those
+  added: `~/.cache/lotr-fighttest/backup-before-houses2`; `whole.png` redone.
+  Still the original's pixels: Rivendell and the houses of map 6 (many tiles of
+  its own; some of its kit already works), Lothlorien's (set 322). Seen in the
+  harness, standing only; walking behind the furniture not looked at. The
+  mill machine's three blinking lights are painted on, they no longer blink.
 - An afternoon of small rounds while Scott was away (2026-12-23, no
   credits), each installed; the exe before them is `lotr.exe.pre-loop` in
   `C:\games\lotr`. None of it tried by hand on Windows. Harnesses in
@@ -395,8 +408,8 @@ Ask Scott to play, then read `C:\games\lotr\lotr.log`.
   before, 0.23 or more after). `arm.sh` in the workspace pictures it; the
   54 townsfolk and ghosts before: `hd-source/3d/live/models-before-swing2`.
 - Props: a long hedge fades as one slab; deep-woods sprites are 4 px per
-  game px; walls are bulky; houses, mill, ruins, standing stones and the
-  gate are still painted on the ground; a character hidden by a prop is
+  game px; walls are bulky; the houses are
+  painted on the ground; a character hidden by a prop is
   still clickable.
 - Hobbits: Sam is the least distinct (beige); Merry's hair hides his face
   side-on.

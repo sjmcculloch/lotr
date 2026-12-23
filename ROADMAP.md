@@ -73,7 +73,7 @@ explicitly out of scope.
       planks, hall flagstones, cave earth, rock stones, snow and ice;
       walls, furniture, crates and ladders keep their pixels.
     - Planned: models for the Shire objects that are still painted
-      (houses, mill, ruins, standing stones, gate), props for the other
+      (Rivendell), props for the other
       outdoor maps and for indoor/underground maps, models for other
       characters, more weapons and better attack poses (the blade is
       hidden attacking upward), a play test on Windows of everything
