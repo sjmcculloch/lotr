@@ -477,6 +477,19 @@ music_combat_started(void)
 
 
 /*
+  the party got away: the fight's music stops
+*/
+
+void
+music_combat_fled(void)
+{
+#ifdef CD_VERSION
+    cdmusic_combat_over();
+#endif
+}
+
+
+/*
   play music if combat was won
  */
 

@@ -472,6 +472,16 @@ cdmusic_combat(int won)
 
 
 void
+cdmusic_combat_over(void)
+{
+    if (!music || !oneshot || playing_track != combat_track)
+        return;
+    oneshot = 0;
+    play_background();
+}
+
+
+void
 cdmusic_update(void)
 {
     if (!SDL_AtomicGet(&finished))
@@ -511,6 +521,7 @@ void cdmusic_pause(void) { }
 void cdmusic_resume(void) { }
 void cdmusic_cue(int index) { (void) index; }
 void cdmusic_combat(int won) { (void) won; }
+void cdmusic_combat_over(void) { }
 void cdmusic_update(void) { }
 
 #endif

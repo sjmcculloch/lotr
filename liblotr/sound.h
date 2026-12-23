@@ -53,6 +53,7 @@ extern void music_spell_failed(void);
 
 /* play music if combat started */
 extern void music_combat_started(void);
+extern void music_combat_fled(void);
 
 /* play music if combat was won */
 extern void music_combat_won(void);

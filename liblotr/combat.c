@@ -219,6 +219,7 @@ combat_done(void)
     }
     else
     {
+        music_combat_fled();
         for (i = 0; i < combat_enemies_num; ++i)
         {
             map_remove_character(combat_enemies[i]->id);
@@ -1350,6 +1351,15 @@ combat_character_finished()
     active_character = NULL;
     combat_plan_clear();
     combat_pause_result = 0;
+
+    /* everybody got away: the fight is over. (It used to go on until each
+       foe had walked off too, for ever if one could not) */
+    if (combat_enemies_num > 0 && combat_party_size == 0
+        && game_get_party(NULL) > 0) {
+        fprintf(stderr, "lotr: combat - everybody escaped\n");
+        combat_done();
+        return;
+    }
 
     /* nobody left standing: the fight is lost, as in the original. Those
        knocked out die; those who escaped live on */

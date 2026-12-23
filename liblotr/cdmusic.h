@@ -25,6 +25,7 @@ extern void cdmusic_pause(void);    /* around movies */
 extern void cdmusic_resume(void);
 extern void cdmusic_cue(int index); /* script music cue 0..11 */
 extern void cdmusic_combat(int won);
+extern void cdmusic_combat_over(void);       /* back to the background */
 extern void cdmusic_update(void);   /* call regularly from the main loop */
 
 #endif /* _CDMUSIC_H */
