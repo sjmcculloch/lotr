@@ -2477,6 +2477,7 @@ hint_draw(void)
 
 static char mark[64];           /* fight_ui_mark() */
 static int mark_time = 0;
+static int mark_shown = 0;      /* in the last tick's picture */
 
 void
 fight_ui_mark(const char *text, int ticks)
@@ -2490,8 +2491,11 @@ mark_draw(void)
 {
     int w;
 
-    if (mark_time + (between > 0) <= 0)
+    if (mark_time + (between > 0 && mark_shown) <= 0) {
+        mark_shown = 0;
         return;
+    }
+    mark_shown = 1;
     if (between <= 0)
         --mark_time;
     if (letters_image == 0)
