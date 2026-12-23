@@ -18,6 +18,14 @@ stand and where the things that are not in the repo live.
   cells with those tiles, `whole.py` puts `pack/` into the maps' pictures.
   Fires and the dark half of stairs, painted over before, show again. Crates,
   barrels, stairs, beds and tables there: see the next item.
+- Tom Bombadil, Gollum and the Balrog as 3D figures (2026-12-23, no
+  credits), not installed yet: `hd-source/3d/three/` (`kit.py` opens a
+  finished figure in Blender, puts parts on its bones and writes it again;
+  `tom.py`, `gollum.py`, `balrog.py`). Workspace
+  `~/.cache/lotr-fighttest/three`: `mk.sh tom|gollum|balrog` -> `set/`,
+  `show.sh NAME HD id id id id [old]` pictures, `fit.py` places them where
+  the original stood (`fit.json`; the Balrog facing right by eye). Needs the
+  exe of the same day (the Balrog's second half, his ring in fights).
 - Furnished halls (2026-12-23, no credits), installed the same day
   (242 files replaced: `~/.cache/lotr-fighttest/backup-before-furnished`,
   `hfurn/install.py`): 296 pieces
@@ -41,8 +49,7 @@ stand and where the things that are not in the repo live.
 - Elves and dwarves as 3D figures (2026-12-23, installed, Meshy 84 credits of a 100 cap,
   24 left): 23 characters (CLAUDE.md), `hd-source/3d/elf_set.py OUT`
   (Blender's python) makes them all; output `~/.cache/lotr-fighttest/elves/set`.
-  Still flat: Balrog 195, Tom Bombadil 182,
-  Gollum 199, ponies, eagles, tentacles and a few more.
+  Still flat: ponies, eagles, tentacles and a few more.
 
 - Scott's notes of 2026-12-23 (Lobelia, the dog, the bridge), installed the
   same day (files replaced: `~/.cache/lotr-fighttest/backup-before-five`):

@@ -676,6 +676,11 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   + 6 * class: 486 mace, 492 club), ghosts 147, 207 (204-209, bank 528).
   Radagast 239 (Gandalf's model, 72-77), Olog-hai 157 (the troll's), Drisnak 11
   (the orc's).
+  Tom Bombadil 182 (Gimli's model, 72-77), Gollum 199 (138-143, bank 396;
+  made in code), Balrog 195 (the troll's body, wings, whip and fire on bones of
+  their own; 48-53). The original draws the Balrog in two halves (shape + 6 is the
+  other): `hd_draw()` leaves out the second when a model drew the first.
+  json `shadow_open` (default 3): how thin a shadow may be, 1 for Gollum.
   Spider 146 (12-17, no weapon): made, rigged and moved in code (`spider.py`).
   Setting `hd_models` (on|off,
   settings row "HD 3D figures"); loaded lazily, freed by `hd_flush()`;
