@@ -18,7 +18,9 @@ stand and where the things that are not in the repo live.
   cells with those tiles, `whole.py` puts `pack/` into the maps' pictures.
   Fires and the dark half of stairs, painted over before, show again. Crates,
   barrels, stairs, beds and tables there: see the next item.
-- Furnished halls (2026-12-23, no credits), not installed yet: 296 pieces
+- Furnished halls (2026-12-23, no credits), installed the same day
+  (242 files replaced: `~/.cache/lotr-fighttest/backup-before-furnished`,
+  `hfurn/install.py`): 296 pieces
   (crates, barrels, chests, beds, tables, altars, cages, hedges ...) as props
   on maps 1, 3, 5, 7, 9, 13; stairs, gates, doors, carpets and pictures drawn
   in the cells (`stonework.py`). Sources in `hd-source/3d/furniture/`:
@@ -31,8 +33,8 @@ stand and where the things that are not in the repo live.
   `whole.py` (small maps), `new/` the result; `halls/furn.sh MAP x,y ...` shows
   places in the running game. Still the original's: the oven, a puddle and
   the stepped basin.
-- Radagast, Olog-hai, Drisnak as 3D figures (2026-12-23, no credits), not
-  installed yet: `hd-source/3d/wild_set.py OUT`, output
+- Radagast, Olog-hai, Drisnak as 3D figures (2026-12-23, no credits),
+  installed with them: `hd-source/3d/wild_set.py OUT`, output
   `~/.cache/lotr-fighttest/wild/set`. `duel.sh` there stages fights with the
   new figures (`film/duel.c`); from it, the ring under wolves and dogs in the
   fight screen moved to where they are drawn (`ring_round()`).
