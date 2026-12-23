@@ -682,6 +682,11 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   other): `hd_draw()` leaves out the second when a model drew the first.
   json `shadow_open` (default 3): how thin a shadow may be, 1 for Gollum.
   Spider 146 (12-17, no weapon): made, rigged and moved in code (`spider.py`).
+  Ponies 12, 13, 14, 131 (66-71), eagle 9 and birds 201, 232 (174-179),
+  tentacles 158 (168-173, clips `_0`..`_3` so they always face us), tree men
+  150, 210 (186-191): the same way (`beasts.py`). Ghosts 212, 228, 229 are
+  147's, Wizard 142 Gandalf's, Taffy 173 (306-311) a hobbit woman
+  (`copies.py`). Left as pictures: things (boats, doors, statues).
   Setting `hd_models` (on|off,
   settings row "HD 3D figures"); loaded lazily, freed by `hd_flush()`;
   a bad file is logged once and the pack is used. ~0.8 ms per figure
