@@ -588,7 +588,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   set 314 (9 Moria, 13 Dol Guldur: same drawing in other colours, told
   apart by translating them to set 10's; carvings kept, eyes redrawn,
   Moria's lake as moving water) procedurally: planks, hall flagstones, cave earth, rock stones,
-  the halls' walls, pillars, torches, bridges and tombs' outlines (`stonework.py`), and
+  the halls' walls, pillars, torches, bridges, tombs' outlines, stairs, gates, doors and
+  carpets (`stonework.py`), and
   snow/ice for map 7's icy area (by tile id, 452-493); plain
   rock cells (large tile 0) only within `--margin` 4x2 cells of anything
   else (all five ~0.8 GB; write to a real disk, WSL's /tmp is a RAM
@@ -673,6 +674,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   woman of Bree.
   Barrow-wight 151 (shapes 156-161, no weapon), troll 154 (126-131; banks 456
   + 6 * class: 486 mace, 492 club), ghosts 147, 207 (204-209, bank 528).
+  Radagast 239 (Gandalf's model, 72-77), Olog-hai 157 (the troll's), Drisnak 11
+  (the orc's).
   Spider 146 (12-17, no weapon): made, rigged and moved in code (`spider.py`).
   Setting `hd_models` (on|off,
   settings row "HD 3D figures"); loaded lazily, freed by `hd_flush()`;

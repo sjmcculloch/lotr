@@ -17,11 +17,29 @@ stand and where the things that are not in the repo live.
   (houses), `game.sh` shows places in the running game. `again.py SET:ID,ID` paints only the
   cells with those tiles, `whole.py` puts `pack/` into the maps' pictures.
   Fires and the dark half of stairs, painted over before, show again. Crates,
-  barrels, stairs, beds and tables there are still the original's, smoothed.
+  barrels, stairs, beds and tables there: see the next item.
+- Furnished halls (2026-12-23, no credits), not installed yet: 296 pieces
+  (crates, barrels, chests, beds, tables, altars, cages, hedges ...) as props
+  on maps 1, 3, 5, 7, 9, 13; stairs, gates, doors, carpets and pictures drawn
+  in the cells (`stonework.py`). Sources in `hd-source/3d/furniture/`:
+  `hall_models.py` (Blender, 42 models), `hall_place.py` (which tile brings
+  which piece), `hall_bare.py` (cells without furniture), `hall_flat.py`
+  (cells with stairs and the like, for props off), `hall_assemble.py`
+  (shadows, hearths, `props.txt`; what the houses have stays as it is).
+  Workspace `~/.cache/lotr-fighttest/hfurn`: `render.sh`, `comp.py` (original
+  beside new), `missing.py` (objects without a piece), `check.py` (edges),
+  `whole.py` (small maps), `new/` the result; `halls/furn.sh MAP x,y ...` shows
+  places in the running game. Still the original's: the oven, a puddle and
+  the stepped basin.
+- Radagast, Olog-hai, Drisnak as 3D figures (2026-12-23, no credits), not
+  installed yet: `hd-source/3d/wild_set.py OUT`, output
+  `~/.cache/lotr-fighttest/wild/set`. `duel.sh` there stages fights with the
+  new figures (`film/duel.c`); from it, the ring under wolves and dogs in the
+  fight screen moved to where they are drawn (`ring_round()`).
 - Elves and dwarves as 3D figures (2026-12-23, installed, Meshy 84 credits of a 100 cap,
   24 left): 23 characters (CLAUDE.md), `hd-source/3d/elf_set.py OUT`
   (Blender's python) makes them all; output `~/.cache/lotr-fighttest/elves/set`.
-  Still flat: Olog-hai 157, Balrog 195, Tom Bombadil 182, Radagast 239,
+  Still flat: Balrog 195, Tom Bombadil 182,
   Gollum 199, ponies, eagles, tentacles and a few more.
 
 - Scott's notes of 2026-12-23 (Lobelia, the dog, the bridge), installed the
