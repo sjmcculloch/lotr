@@ -6,6 +6,14 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- Rivendell (2026-12-23, no credits, installed): both floors, bell tower, roofs,
+  stable and smithy of map 6, by `paint_houses.py --map 6`; furniture as for the
+  houses (`place.py`: `OWN` has set 290's numbers; 53 images, 121 props, the
+  first `hd/props/6`). Furniture before a wall to its south is cut off at the
+  foot of its tile (`~` in place.py, `_c` in props.txt); cupboards on maps 0 and
+  4 hung over that wall before. Files replaced and lists of those added:
+  `~/.cache/lotr-fighttest/backup-before-rivendell`. Seen in the harness only,
+  party standing. Trees on map 6 are still painted flat.
 - Houses and the mill (2026-12-23, no credits, installed): the 93 houses and
   barns of maps 0, 2, 4, garden walls and Bree's town wall. Walls:
   `paint_houses.py`. Furniture: `hd-source/3d/houses/` (`models.py` 50 pieces,
@@ -15,8 +23,7 @@ stand and where the things that are not in the repo live.
   `pack.sh` a test pack). Workspace `~/.cache/lotr-fighttest/houses` (`full/`
   bare cells, `new/` what is installed). Files replaced and lists of those
   added: `~/.cache/lotr-fighttest/backup-before-houses2`; `whole.png` redone.
-  Still the original's pixels: Rivendell and the houses of map 6 (many tiles of
-  its own; some of its kit already works), Lothlorien's (set 322). Seen in the
+  Still the original's pixels: Lothlorien's (set 322). Seen in the
   harness, standing only: behind
   a shop counter it fades, round tables and stools the order is right. The
   mill machine's three blinking lights are painted on, they no longer blink.

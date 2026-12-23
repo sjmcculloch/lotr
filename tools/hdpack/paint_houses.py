@@ -18,7 +18,8 @@ original has them:
 Furniture is taken out: a tile with a table is drawn as the wall and floor
 under it (BARE). The pieces are put back afterwards, as props or into the
 cell (outside the repo, see docs/HANDOVER.md). Tile set 290 has pieces of its
-own (Rivendell) that are not handled yet.
+own (Rivendell: rivendell(), its roofs, porch, platform and wall trophies);
+only the cells of AREAS_290 are painted there.
 
 Writes the cells that change, and their _clean twins, to <hd2>/maps/<map>/.
 Needs numpy.
@@ -52,6 +53,7 @@ CORNER = {114, 250, 485, 795}
 WINDOW = {134, 135, 246, 247, 264, 484, 486}
 NONE, CAP, PLASTER, BEAM, LINE, MORTAR, STEP, GLASS, FLOOR = range(9)
 RAIL, TREAD = 9, 10
+ROOF_N, ROOF_E, ROOF_S, ROOF_W, BOARD = range(11, 16)
 MARGIN = 12                     # game px drawn round a cell
 # the walls of Bree and other thick ones
 # the ground along the outside of Bree's wall, in its shade
@@ -84,11 +86,63 @@ STRAW = {401, 402, 403, 404, 405, 406, 407, 408, 948}
 ALONG = {384, 385, 386, 387, 388, 390, 391, 392, 393, 394, 395, 396, 397, 398,
          409, 410, 292, 293, 295, 492, 493, 494, 666, 951, 952, 953, 954, 964, 968, 1072,
          1073}
-ROOM_290 = set()
+# the last homely house: tile set 290 has pieces of its own under numbers that
+# are other things in set 2
+ROOM_290 = {505, 673, 697, 698, 717, 980, 981, 983, 1017, 1020, 1049, 1050,
+            1072, 1073}
+BARE_290 = {378: 97, 505: 505, 664: 384, 665: 384, 666: 98, 667: 98, 668: 99,
+            669: 98, 670: 98, 671: 99, 672: 96, 675: 99, 702: 97, 713: 99,
+            716: 96, 719: 97, 790: 99, 791: 97, 792: 96, 793: 97, 904: 97,
+            905: 97, 982: 99, 1057: 384}
+FLOOR_290 = {499, 500, 501, 502, 503, 674, 676, 677, 678, 679, 685, 686, 687,
+             688, 703, 714, 715, 718, 783, 789, 910, 925, 926, 927, 936, 961,
+             984, 985, 1051, 1052, 1053, 1054, 1056, 1070, 1071}
+PORCH = {976, 977, 974, 975}
+# roofs: the slope a tile shows, or the two on either side of a ridge
+SLOPE = {292: ROOF_W, 496: ROOF_W, 492: ROOF_W, 493: ROOF_N, 411: ROOF_N,
+         413: ROOF_N, 498: ROOF_N, 423: ROOF_E, 426: ROOF_E, 414: ROOF_E,
+         422: ROOF_S, 425: ROOF_S, 421: ROOF_S}
+RIDGE = {293: ('/', ROOF_E, ROOF_N), 497: ('/', ROOF_N, ROOF_E),
+         428: ('/', ROOF_W, ROOF_S), 412: ('\\', ROOF_W, ROOF_N),
+         424: ('\\', ROOF_S, ROOF_E), 295: ('\\', ROOF_S, ROOF_E),
+         494: ('/', ROOF_W, ROOF_S), 427: ('/', ROOF_N, ROOF_E)}
+# the board where a wall meets the roof: x or y from .. to
+EAVES = {421: 'S', 414: 'E', 295: 'SE', 494: 'S', 427: 'E'}
+AREAS_290 = ((34, 5, 36, 7), (36, 2, 38, 4), (39, 2, 46, 7), (51, 0, 60, 4))
+DAIS_290 = (5074.5, 562, 5229.5, 749)   # the council's platform, map pixels
+# what hangs on the wall of the hall: (x, y, 'H' or 'V')
+SHIELDS_290 = ((5352.5, 297.5, 'H'), (5399.5, 297.5, 'H'))
+SWORDS_290 = ((5373, 298, 'H'), (5320.5, 309.5, 'V'))
 CAPS = (220, 192, 164, 136)
 TRIM = {(152, 76, 32), (88, 32, 16), (24, 4, 4)}
 G = {}
 WOOD = .8
+
+
+def rivendell():
+    """the tables for tile set 290"""
+    for t in [*range(411, 415), 504, 505, 673]:
+        BARE.pop(t, None)
+    BARE.update(BARE_290)
+    BARE.update({t: 98 for t in FLOOR_290})
+    RACE.clear()
+    for t in (668, 669, 670, 671, 672, 673):
+        PICTURE.pop(t, None)
+    LAMP.pop(667, None)
+    LAMP.update({671: (7.3, 26.6, 'V'), 702: (9.8, 8, 'H'),
+                 982: (7.3, 10.6, 'V')})
+    PATCH.clear()
+    for a in (GARDEN, STEPS):
+        a -= {974, 975}
+    GARDEN.update({504, 978} | PORCH)
+    OUTER.update({414, 421, 427, 295, 494})
+    EAST.update({414, 427})
+    CORNER.add(295)
+    SHADY.add(653)
+    STAIR.update({505: (8, 32, 0, 32), 1020: (8, 32, 0, 32),
+                  981: (8, 32, 0, 24)})
+    RAILS.update({980, 1017, 1049})
+    ALONG.update({1057, 664, 665, 697, 698})
 
 
 def near(a, r):
@@ -166,6 +220,7 @@ def kinds(tid):
         a = a.copy()
         a[y0:y1, x0:x1] = art(t)[y0:y1, x0:x1]
     k = np.zeros((T, T), int)
+    roofs = SLOPE if G['set'] == '290' else ()
     grey = (a[..., 0] == a[..., 1]) & (a[..., 1] == a[..., 2])
     v = a[..., 0]
     yy, xx = np.mgrid[0:T, 0:T]
@@ -191,6 +246,9 @@ def kinds(tid):
         red &= {292: xx > 16, 295: xx < 9, 492: xx > 16,
                 494: xx < 9}.get(tid, xx >= 0)
         k[red & ~top] = FLOOR
+    elif tid in roofs and tid not in OUTER or tid == 293 and roofs or \
+            tid in RIDGE and roofs and tid not in OUTER:
+        roof(k, tid)
     elif tid in OUTER or tid in GARDEN or tid in STEPS:
         g = grey & (v >= 16)
         span = np.ones((T, T), bool)
@@ -234,7 +292,12 @@ def kinds(tid):
             red = ~g & (a[..., 0] >= a[..., 1])
             edge_ = yy < 4 if tid not in EAST else xx < 6
             k[span & red & edge_ & near(cap, 3) & (tid in WINDOW)] = GLASS
-    elif is_room(tid) or tid in ROOM_290:
+        if roofs and (tid in roofs or tid in RIDGE):
+            k[k == GLASS] = NONE
+            roof(k, tid)
+        if roofs and tid in PORCH:
+            v = porch(k, tid, v)
+    elif is_room(tid) or tid in (ROOM_290 if roofs else ()):
         cap = grey & np.isin(v, CAPS)
         pl = grey & np.isin(v, (56, 80, 108))
         body = cap | pl
@@ -256,10 +319,17 @@ def kinds(tid):
         if tid in STAIR:
             y0, y1, x0, x1 = STAIR[tid]
             st = grey & (v >= 16) & (yy >= y0) & (yy < y1) & (xx >= x0)
-            k[(yy >= y0) & (yy < y1) & (xx >= x0)] = TREAD
+            k[(yy >= y0) & (yy < y1) & (xx >= x0) & (xx < x1)] = TREAD
+        if roofs and tid in (980, 1017):
+            k[(yy >= 8) & (xx >= 14.5 + (yy - 8) * .2)] = TREAD
+        if roofs and (k == TREAD).any() and tid != 641:
+            v = v.copy()                # each step one shade, end to end
+            m = k == TREAD
+            for y in np.nonzero(m.any(1))[0]:
+                v[y][m[y]] = np.median(v[y][m[y]])
         if tid in RAILS:
             gold = (a[..., 0] > 90) & (a[..., 0] - a[..., 2] > 60) & \
-                (a[..., 1] * 1. > a[..., 0] * .52)
+                (a[..., 1] * 1. > a[..., 0] * (.6 if roofs else .52))
             k[gold] = RAIL
             dark = (a.max(2) < 30) & near(gold, 1) & ~near(cap | pl, 1)
             k[dark & (k != CAP)] = LINE
@@ -268,6 +338,175 @@ def kinds(tid):
             FLOOR if tid not in STRAW else NONE
     G['kinds'][tid0] = (k, v.astype(float))
     return G['kinds'][tid0]
+
+
+def roof(k, tid):
+    """slopes, ridges and eaves where a tile has no wall"""
+    yy, xx = np.mgrid[0:T, 0:T]
+    if tid in RIDGE:
+        d, a, b = RIDGE[tid]
+        s = np.where(xx + yy < T - .5, a, b) if d == '/' else \
+            np.where(yy > xx, a, b)
+    else:
+        s = np.full((T, T), SLOPE[tid])
+    e = EAVES.get(tid, '')
+    m = np.zeros((T, T), bool)
+    if 'S' in e:
+        m |= (yy >= 14) & (yy < 20) & ((xx < 20) | ('E' not in e))
+    if 'E' in e:
+        m |= (xx >= 14) & (xx < 20) & ((yy < 20) | ('S' not in e))
+    if tid == 494:
+        m &= xx >= 8
+    if tid == 427:
+        m &= yy >= 8
+    s = np.where(m, BOARD, s)
+    k[k == NONE] = s[k == NONE]
+
+
+def porch(k, tid, v):
+    """the steps before the door: treads between the walls"""
+    yy, xx = np.mgrid[0:T, 0:T]
+    v = v.copy()
+    if tid in (976, 977):
+        in_ = (xx >= 12) | (yy < 15) & (xx > yy + 6) if tid == 976 else \
+            (xx < 24)
+        k[in_ & (yy < 8)] = FLOOR
+        k[in_ & (yy >= 8)] = TREAD
+        m = in_ & (yy >= 8) & (yy < 15)
+        v[m] = np.array([60, 70, 82, 94, 106, 40, 80])[yy[m] - 8]
+    else:
+        k[((xx >= 16) if tid == 974 else (xx < 24)) & (yy < 8)] = TREAD
+    m = k == TREAD
+    for y in np.nonzero(m.any(1))[0]:
+        v[y][m[y]] = np.median(v[y][m[y]])
+    return v
+
+
+def shingles(hx, hy, up):
+    """slates of fired clay, the lips pointing down the slope"""
+    rgb = np.zeros(up.shape + (3,))
+    x, y = hx / Q, hy / Q
+    fine = hf(hx >> 1, hy >> 1, 81)
+    for kind, u, w, light in ((ROOF_N, -y, x, .93), (ROOF_E, x, y, .80),
+                              (ROOF_S, y, x, .88), (ROOF_W, -x, y, 1.05)):
+        m = up == kind
+        if not m.any():
+            continue
+        u, w = u[m], w[m]
+        pitch, wide = 5.6, 8.
+        n = np.floor(u / pitch)
+
+        def lip(row):
+            q = (w / wide + .5 * (row % 2)) % 1 - .5
+            return 3.4 * np.sqrt(np.maximum(0, 1 - (q / .5) ** 2)), q
+        b, q0 = lip(n - 1)
+        f = u - n * pitch
+        over = f < b                    # still the slate from above
+        row = np.where(over, n - 1, n)
+        b2, q1 = lip(n)
+        q = np.where(over, q0, q1)
+        end = np.where(over, b - f, pitch + b2 - f)     # to its lip
+        i = np.floor(w / wide + .5 * (row % 2)).astype(int)
+        tone = .86 + .28 * hf(i, row.astype(int), 82 + kind)
+        warm = hf(i, row.astype(int), 92 + kind)
+        s = tone * light * (.94 + .10 * fine[m]) * (1.04 - .012 * end)
+        s = np.where(end < .5, s * .62, np.where(end < 1.3, s * 1.22, s))
+        s = np.where(~over & (f - b < 1.8), s * (.55 + .25 * (f - b)), s)
+        s = np.where(abs(q) > .47, s * .7, s)
+        rgb[m] = s[:, None] * (np.array([116, 66, 44.]) * (1 - warm[:, None]) +
+                               np.array([102, 66, 49.]) * warm[:, None])
+    m = up == BOARD
+    if m.any():
+        s = (.9 + .16 * vnoise(hx, hy, 18, 83) + .06 * fine)
+        s = np.where(edge(up, -2, 0) | edge(up, 0, -2), s * 1.25, s)
+        s = np.where(edge(up, 3, 0) | edge(up, 0, 3), s * .6, s)
+        rgb[m] = (s[..., None] * np.array([98, 58, 37.]))[m]
+    # shade below boards and walls
+    dark = np.ones(up.shape)
+    wall = (up == BOARD) | (up == CAP) | (up == MORTAR) | (up >= BRICK)
+    slope = (up >= ROOF_N) & (up <= ROOF_W)
+    for d in range(1, 4 * Q, 2):
+        z = 1 - .4 * (1 - d / (4. * Q))
+        dark = np.where(by((d, 0), wall) | by((0, d), wall),
+                        np.minimum(dark, z), dark)
+        a = by((0, d), up == ROOF_E) & (up == ROOF_W) | \
+            by((0, -d), up == ROOF_W) & (up == ROOF_E)
+        dark = np.where(a, np.minimum(dark, z), dark)
+    rgb[slope] *= dark[slope][:, None]
+    return rgb
+
+
+def dais(o, up, x0, y0):
+    """the platform of the council: an oak rim, a riser to the south and east"""
+    h, w = up.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    gx, gy = (xx + .5) / Q + x0, (yy + .5) / Q + y0
+    a, b, c, d = DAIS_290
+    fl = up == FLOOR
+
+    def inside(q):
+        return (gx > a + q) & (gx < c - q) & (gy > b + q) & (gy < d - q)
+    f = np.minimum(1, np.maximum.reduce([gx - c, gy - d - 3, 0 * gx]) / 5)
+    low = (gx > a + 4) & (gy > b + 4) & (gx < c + 8) & (gy < d + 8)
+    o[fl & low & ~inside(0)] *= (.55 + .45 * f)[fl & low & ~inside(0), None]
+    grain = (.9 + .2 * vnoise(xx * 3 + int(x0) * Q, yy + int(y0) * Q, 20, 84))
+    rise = (gx > a) & (gx < c + 2.2) & (gy > b) & (gy < d + 3) & \
+        (gx - c < (gy - b) * 1.) & (gy - d < (gx - a) * 1.4) & ~inside(0)
+    o[fl & rise] = (grain[..., None] * np.array([74, 45, 25.]))[fl & rise]
+    o[fl & rise & ((abs(gy - d - 2.8) < .25) | (abs(gx - c - 2) < .25))] = \
+        (30, 18, 10)
+    o[fl & inside(0)] *= 1.08
+    rim = inside(0) & ~inside(2.6)
+    o[fl & rim] = (grain[..., None] * np.array([150, 98, 52.]))[fl & rim]
+    for q, e, z in ((0, .3, .4), (.3, .8, 1.25), (2.2, 2.6, .5)):
+        m = fl & inside(q) & ~inside(e)
+        o[m] *= z
+    m = fl & inside(2.6) & ~inside(4.4)
+    o[m] *= .86
+
+
+def shield(o, x, y, kind):
+    """a gilt shield on the wall"""
+    h, w = o.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    gx, gy = (xx + .5) / Q - x, (yy + .5) / Q - y
+    gx = gx - gy * .5
+    d = np.sqrt((gx / 4.2) ** 2 + (gy / 3.1) ** 2)
+    s = np.clip(1.05 - .28 * (gx / 4 + gy / 3), .6, 1.5)
+    for r_, c in ((1.1, (26, 16, 8)), (1, (176, 126, 38)), (.8, (232, 186, 82)),
+                  (.72, (46, 74, 112)), (.34, (120, 84, 26)),
+                  (.28, (240, 200, 100))):
+        m = d < r_
+        o[m] = np.minimum(255, s[m, None] * np.array(c))
+    star = (d < .7) & (d > .3) & (np.cos(6 * np.arctan2(gy / 3.1, gx / 4.2)) >
+                                  .8)
+    o[star] = (206, 214, 222)
+
+
+def sword(o, x, y, kind):
+    """a blade hung slantwise"""
+    h, w = o.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    gx, gy = (xx + .5) / Q - x, (yy + .5) / Q - y
+    ux, uy = ((.86, .51) if kind == 'H' else (.42, .91))
+    a, b = gx * ux + gy * uy, gy * ux - gx * uy
+    t = 6.6 if kind == 'H' else 6.2
+
+    def draw(m, c):
+        o[m] = c
+    for e, on in ((.35, 0), (0, 1)):
+        ink = (22, 18, 18)
+        blade = (a > -t + 3.2) & (a < t + e) & \
+            (abs(b) < np.minimum(.62, (t - a) * .5) + e)
+        draw(blade, (196, 204, 214) if on else ink)
+        if on:
+            draw(blade & (b > .1), (132, 142, 156))
+        draw((abs(a + t - 2.9) < .42 + e) & (abs(b) < 1.9 + e),
+             (214, 164, 60) if on else ink)
+        draw((a > -t + .8) & (a < -t + 2.6) & (abs(b) < .42 + e),
+             (92, 50, 28) if on else ink)
+        draw((a + t - .4) ** 2 + b ** 2 < (.75 + e) ** 2,
+             (226, 180, 76) if on else ink)
 
 
 def box(a, r):
@@ -409,6 +648,9 @@ def walls(k, v, x0, y0, along):
                 r = by((d, 0), foot) | by((0, d), foot)
                 dark = np.where(r, np.minimum(dark, z), dark)
         out[m] = (np.minimum(1.25, s) * dark)[m, None] * np.array(PLANK_RGB)
+    if ((up >= ROOF_N) & (up <= BOARD)).any():
+        m = (up >= ROOF_N) & (up <= BOARD)
+        out[m] = shingles(hx, hy, up)[m]
     return out, up
 
 
@@ -521,6 +763,10 @@ def soft(a):
     return a
 
 
+def soft3(m):
+    return box(m, 1) / 9.
+
+
 def fresh(a, house, ids):
     """ground that is still the original's pixels, from a tile beside it"""
     n = T * F
@@ -620,12 +866,32 @@ def paint(job):
                 home[b] = (k[b] == FLOOR) | (t in STRAW)
     if not k[T - 6:6 - T, T - 6:6 - T].any():
         return []
+    if G['set'] == '290':
+        yy, xx = np.mgrid[0:size, 0:size] + .5
+        for j in range(6):              # the ridges, a board on each
+            for i in range(6):
+                if int(ids[j, i]) in RIDGE:
+                    x, y = xx - i * T, yy - j * T
+                    if RIDGE[int(ids[j, i])][0] == '/':
+                        x = T - x
+                    m = (abs(x - y) < 3.2) & (x + y > -4) & (x + y < 2 * T + 4)
+                    k[m & (k >= ROOF_N) & (k <= ROOF_W)] = BOARD
+        gx, gy = xx + cx * 128 - T, yy + cy * 128 - T
+        a, b, c, d = DAIS_290
+        along |= (gx > a) & (gx < c) & (gy > b) & (gy < d)
     e = MARGIN
     kf = k
     k, v, along, home = (z[T - e:e - T, T - e:e - T]
                          for z in (k, v, along, home))
     rgb, up = walls(k, v, cx * 128 - e, cy * 128 - e, along)
     hole = np.zeros(up.shape, bool)
+    if G['set'] == '290':
+        x, y = cx * 128 - e, cy * 128 - e
+        dais(rgb, up, x, y)
+        for f, l in ((shield, SHIELDS_290), (sword, SWORDS_290)):
+            for q in l:
+                if x < q[0] < x + 128 + 2 * e and y < q[1] < y + 128 + 2 * e:
+                    f(rgb, q[0] - x, q[1] - y, q[2])
     for j in range(6):
         for i in range(6):
             t, x, y = int(ids[j, i]), i * T - T + e, j * T - T + e
@@ -663,7 +929,21 @@ def paint(job):
             p, q = (soft(u[..., :3].astype(float).sum(2) + 1) for u in (a, z))
             light = np.where(p / q < .93, np.clip(p / q, .5, 1), 1)
         b, shade, rim = heal(a, half, (home.repeat(F, 0).repeat(F, 1)))
-        c = b[..., :3] * shade[..., None] * (1 - m) + rgb * light[..., None]
+        cover = m
+        if G['set'] == '290' and (ids == 136).any():    # a bush by the wall
+            bush = np.zeros(m.shape[:2], bool)
+            for j, i in np.argwhere(ids == 136):
+                y, x = (j * T - T + e) * F, (i * T - T + e) * F
+                bush[max(y, 0):max(y + T * F, 0),
+                     max(x, 0):max(x + T * F, 0)] = True
+            bush &= near(a[..., 1] > a[..., 0] + 10., 1) & (m[..., 0] > 0)
+            bush = soft3(bush)[..., None]
+            cover = m * (1 - bush)
+            b[..., :3] = np.where(bush > 0, a[..., :3], b[..., :3])
+        else:
+            bush = 0
+        c = b[..., :3] * shade[..., None] * (1 - cover) + \
+            rgb * light[..., None] * (1 - bush)
         al = np.where(m[..., 0] > .5, 255, b[..., 3])
         al = np.where(hole, 0, al)
         o = np.dstack([np.clip(c + .5, 0, 255), al]).astype(np.uint8)[cut]
@@ -678,6 +958,8 @@ def paint(job):
 
 def init(cfg):
     G.update(cfg, kinds={}, art={})
+    if G['set'] == '290':
+        rivendell()
 
 
 def main():
@@ -700,9 +982,12 @@ def main():
     box_ = [int(q) for q in a.cells.split(',')] if a.cells else [0, 0, 64, 64]
     jobs = set()
     for f in os.listdir(os.path.join(a.hd, 'maps', a.map)):
-        p = f[:-4].split('_')
-        if len(p) >= 3 and p[0].isdigit():
-            x, y = int(p[0]), int(p[1])
+        n = f[:-4].split('_')
+        if len(n) >= 3 and n[0].isdigit():
+            x, y = int(n[0]), int(n[1])
+            if head[1] == '290' and not any(
+                    p <= x < r and q <= y < s for p, q, r, s in AREAS_290):
+                continue
             if box_[0] <= x < box_[2] and box_[1] <= y < box_[3]:
                 jobs.add((x, y))
     init(cfg)
