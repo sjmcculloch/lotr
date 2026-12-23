@@ -602,6 +602,21 @@ lotr_setting_set(const char *key, const char *value)
 
 
 /*
+  the number a node holds
+*/
+
+static int
+node_int(xmlNodePtr node)
+{
+    xmlChar *text = xmlNodeGetContent(node);
+    int value = text ? atoi((char *)text) : 0;
+
+    xmlFree(text);
+    return value;
+}
+
+
+/*
   read integer property from node
 */
 
@@ -611,7 +626,7 @@ lotr_load_prop_int(xmlNodePtr node, char *name)
     xmlNodePtr cur;
     cur = lotr_get_subnode(node, (const xmlChar *)name, 1);
 
-    return atoi((char *)xmlNodeGetContent(cur));
+    return node_int(cur);
 }
 
 
@@ -628,7 +643,7 @@ lotr_load_prop_int_default(xmlNodePtr node, char *name, int default_value)
     if (cur == NULL)
         return default_value;
 
-    return atoi((char *)xmlNodeGetContent(cur));
+    return node_int(cur);
 }
 
 
@@ -672,6 +687,7 @@ lotr_load_prop_field(xmlNodePtr node, char *name, Uint8 *value, int maxlen)
 
     }
 
+    xmlFree(buf);
     return len;
 }
 

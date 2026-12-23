@@ -410,6 +410,20 @@ characters_save(xmlNodePtr node)
 
 
 /*
+  read a number that has to lie between low and high: a damaged save game
+  must not lead anywhere outside the tables
+*/
+
+static int
+load_within(xmlNodePtr node, char *name, int low, int high, int otherwise)
+{
+    int value = lotr_load_prop_int(node, name);
+
+    return value < low || value > high ? otherwise : value;
+}
+
+
+/*
   load characters
  */
 
@@ -440,18 +454,22 @@ characters_load(xmlNodePtr node)
                         lotr_characters[i]->original_name, 20);
             else
                 strncpy(lotr_characters[i]->name, name, 19);
+            xmlFree(name);
 
             lotr_characters[i]->x = lotr_load_prop_int(cur, "x");
             lotr_characters[i]->y = lotr_load_prop_int(cur, "y");
             lotr_characters[i]->map = lotr_load_prop_int(cur, "map");
-            lotr_characters[i]->direction = lotr_load_prop_int(cur, "dir");
-            lotr_characters[i]->action = lotr_load_prop_int(cur, "action");
-            lotr_characters[i]->state = lotr_load_prop_int(cur, "state");
+            lotr_characters[i]->direction =
+                load_within(cur, "dir", 0, 3, CHARACTER_DOWN);
+            lotr_characters[i]->action =
+                load_within(cur, "action", 0, CHARACTER_STAY, CHARACTER_STAY);
+            lotr_characters[i]->state = load_within(cur, "state", 0, 3, 0);
 
-            character_set_shape(lotr_characters[i], i, lotr_load_prop_int(cur, "shape"));
+            character_set_shape(lotr_characters[i], i,
+                                load_within(cur, "shape", 0, 0xff, 0xff));
 
             lotr_characters[i]->horse_shape_id =
-                lotr_load_prop_int(cur, "horse_shape");
+                load_within(cur, "horse_shape", 0, 0xff, 0xff);
             lotr_characters[i]->portrait =
                 lotr_load_prop_int(cur, "portrait");
 

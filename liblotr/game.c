@@ -896,8 +896,11 @@ game_load(int n)
             continue;
         }
         i = lotr_load_prop_int(subnode, "map_num");
-        game_map_saved[i] = 1;
-        lotr_load_prop_field(subnode, "map_data", game_map_saves[i], 0x100);
+        if (i >= 0 && i < 8) {
+            game_map_saved[i] = 1;
+            lotr_load_prop_field(subnode, "map_data", game_map_saves[i],
+                                 0x100);
+        }
 
         subnode = subnode->next;
     }
