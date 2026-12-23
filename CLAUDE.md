@@ -587,7 +587,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `paint_indoor.py` does the indoor maps of set 10 (1, 3, 5, 7, 11) and
   set 314 (9 Moria, 13 Dol Guldur: same drawing in other colours, told
   apart by translating them to set 10's; carvings kept, eyes redrawn,
-  Moria's lake as moving water) procedurally: planks, hall flagstones, cave earth, rock stones, and
+  Moria's lake as moving water) procedurally: planks, hall flagstones, cave earth, rock stones,
+  the halls' walls, pillars, torches, bridges and tombs' outlines (`stonework.py`), and
   snow/ice for map 7's icy area (by tile id, 452-493); plain
   rock cells (large tile 0) only within `--margin` 4x2 cells of anything
   else (all five ~0.8 GB; write to a real disk, WSL's /tmp is a RAM
@@ -665,6 +666,11 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   78, 30, 18, 24 + 0-3 walk, 4 attack, 5 stand; banks 228, 234, 240, 246
   axe, 270 bow. A mesh node `weapon_-1` shows whenever no weapon does:
   Gandalf's staff.
+  Elves and dwarves (23 December): own models for the ladies (196 Galadriel;
+  191, 139, 235; shapes 132-137) and the lords (189 Elrond; 197, 188, 178,
+  234; shapes 18-23), recoloured per id; 134, 236, 233, 192, 193 are Legolas's
+  model, 135, 1, 177, 187, 194, 237 Gimli's, 6, 7 Gimli as ghosts, 230 a
+  woman of Bree.
   Barrow-wight 151 (shapes 156-161, no weapon), troll 154 (126-131; banks 456
   + 6 * class: 486 mace, 492 club), ghosts 147, 207 (204-209, bank 528).
   Spider 146 (12-17, no weapon): made, rigged and moved in code (`spider.py`).

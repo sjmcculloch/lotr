@@ -27,6 +27,7 @@ PIL, no ffmpeg), except `paint_indoor.py`, `paint_wilds.py` and `paint_lands.py`
 | `swing_up.py`           | turn the sword arm of a model's `Attack_0` out, so a blade swung upwards shows beside the body (needs numpy) |
 | `walk_trees.py`         | which ground under the crowns of the HD trees can be walked (`props/<map>/walk.txt`) |
 | `paint_indoor.py`       | paint the indoor maps (sets 10 and 314): planks, flagstones, cave earth, stones, snow and ice (numpy) |
+| `stonework.py`          | the halls' walls, pillars, torches, bridges and tombs, used by `paint_indoor.py` |
 | `pixellab.py`           | minimal client for PixelLab's MCP server (module + CLI) |
 | `pngio.py`, `recipes.py`| PNG reader/writer, recipe loader                    |
 
@@ -229,9 +230,16 @@ tile), Dol Guldur's eyes are cut into the flagstones, and Moria's lake is
 moving water (`water.txt`, see above).
 
 Each is shaded by the original's blurred brightness (sampled between game
-pixels, so there are no 4x4 steps), so the shadows walls cast stay. Walls, doors, furniture, crates, plinths and lamps keep their
-original pixels (brightened, blocky); palette-cycling tiles (lamps, fire,
-water) are left transparent so they still move.
+pixels, so there are no 4x4 steps), so the shadows walls cast stay.
+
+The walls of the halls (`stonework.py`; `--old-walls` keeps the original's)
+are found by their colours and drawn anew: dressed stones along the top, two
+courses of blocks on the face, their joints along the drawing's 45 degree
+slant, and a shadow at the foot. Pillars, wall torches (a hole is left where
+the flame's palette cycles) and plank bridges are drawn too, and tombs are cut
+out exactly along their stone. Doors, furniture, crates and stairs keep their
+original pixels, the steps smoothed; other palette-cycling tiles (fire,
+water, lava) are left transparent so they still move.
 
     ./paint_indoor.py --dump <artdump> --hd <hd> --map 1 \
         [--cells cx0 cy0 cx1 cy1] [--margin 4 2] [--tone 0.8] [--jobs 14]

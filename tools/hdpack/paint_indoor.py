@@ -6,8 +6,9 @@
                     [--margin 4 2] [--tone 0.8] [--jobs 14]
 
 The indoor counterpart of paint_map.py, for Vol. I tile sets 10 (the
-indoor maps 1, 3, 5, 7, 11) and 314 (Moria, 9, and Dol Guldur, 13). Reads dumpart's output (tiles/<set>/<id>.png,
-maps/<map>.txt, <map>_cells.txt) and writes one 512x512 PNG per map cell:
+indoor maps 1, 3, 5, 7, 11) and 314 (Moria, 9, and Dol Guldur, 13). Reads
+dumpart's output (tiles/<set>/<id>.png, maps/<map>.txt, <map>_cells.txt)
+and writes one 512x512 PNG per map cell:
     <hd>/maps/<map>/<cx>_<cy>_<large tile>.png
 
 Unlike paint_map.py it needs no textures: the materials are drawn
@@ -74,6 +75,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pngio import read_png, write_png  # noqa: E402
 from paint_map import read_layout, read_cycling  # noqa: E402
+import stonework  # noqa: E402
 
 # ---- tuned for Vol. I tile set 10 ----------------------------------------
 FLOOR, ROCK, CAVE, HALL, SNOW, ICE = 0, 1, 2, 3, 4, 5
@@ -150,8 +152,10 @@ WATER_314 = {(0, 0, 112)}   # beds have it too, so by place:
 LAKES = {9: (7, 34, 12, 39)}    # map: cells x0 y0 x1 y1
 FLOOR_TILE = 1
 CARVED = frozenset((32, 33, 34, 35, 64, 129, 130, 131, 132, 260, 261, 262,
-                    263, 264, 265, 330, 331, 332, 333, 411, 418, 419, 420))
-CARVED_SHARE = 0.55     # of a 5x5 square, unlike the plain floor
+                    263, 264, 265, 330, 331, 332, 333, 411, 418, 419, 420,
+                    252, 253, 254, 255, 256, 257, 258, 259, 268, 269, 270,
+                    271, 272, 273, 274, 275))
+CARVED_SHARE = 0.75     # of a 5x5 square, unlike the plain floor
 EYES = {508: 0, 509: 1}     # left and right half
 WATER_DARK = 0.62
 # ---------------------------------------------------------------------------
@@ -534,18 +538,47 @@ def paint(cell):
     solid[:SOLID, :] = solid[N - SOLID:, :] = False
     solid[:, :SOLID] = solid[:, N - SOLID:] = False
     solid = dilate(solid, SOLID_NEAR)
-    if s314:
+    carved = CARVED if s314 else frozenset(
+        stonework.TOMBS['10'] if G['halls'] else ())
+    if s314 or any(t in carved for r in ids for t in r):
         # the carvings, and nothing else, by what they were drawn over
         unlike = np.zeros((N, N), bool)
         cut = np.zeros((N, N), bool)
         for j in range(6):
             for i in range(6):
-                if ids[j][i] in CARVED:
+                if ids[j][i] in carved:
                     at = np.s_[j * T:(j + 1) * T, i * T:(i + 1) * T]
                     unlike[at] = (tile(ids[j][i]) !=
                                   tile(FLOOR_TILE)).any(axis=2)
                     cut[at] = True
-        solid = cut & dilate(blur(unlike, 2) >= CARVED_SHARE, 1)
+        solid = (solid & ~cut & (not s314)) | \
+            (cut & dilate(blur(unlike, 2) >= CARVED_SHARE, 1))
+        if G['halls']:
+            # tombs: exactly their stone, not the ragged shadow round it
+            gx, gy = np.meshgrid(np.arange(T) + 0.5, np.arange(T) + 0.5)
+            for j in range(6):
+                for i in range(6):
+                    if ids[j][i] in stonework.TOMBS[G['set']]:
+                        solid[j * T:(j + 1) * T, i * T:(i + 1) * T] = \
+                            stonework.tomb(G['set'], ids[j][i], gx, gy) < 0
+    if G['halls']:
+        raw = src.astype(np.int64)
+        # fire and lava in a floor: left open, so that they burn
+        fire = anim & (raw[:, :, 0] > 110) & (raw[:, :, 2] < 130) & \
+            (raw[:, :, 0] > raw[:, :, 2] + 90)
+        for j in range(6):
+            for i in range(6):
+                if ids[j][i] in stonework.TORCHES[G['set']]:
+                    fire[j * T:(j + 1) * T, i * T:(i + 1) * T] = False
+        solid |= stonework.close(stonework.box(fire, 2, 2) * fire >= 6, 3) & \
+            anim
+        solid |= stonework.stairs(raw)
+        for j in range(6):
+            for i in range(6):
+                if ids[j][i] in stonework.BARRELS:
+                    at = np.s_[j * T:(j + 1) * T, i * T:(i + 1) * T]
+                    wood = raw[at][:, :, 0] > raw[at][:, :, 2] + 12
+                    solid[at] |= stonework.close(wood, 2)
     # lone black specks touching floor
     speck = np.zeros((N, N), bool)
     blk = is_black[1:-1, 1:-1]
@@ -558,7 +591,8 @@ def paint(cell):
                0.11 * s32[:, :, 2], BLUR_LUM)
 
     # the output grid, HD pixels; sy/sx the game pixel under each
-    hd = np.arange(MG * F, (MG + 4 * T) * F)
+    # (all of it, so that walls and floors know what is beyond the cell)
+    hd = np.arange(0, N * F)
     gs = hd // F
     up = np.ix_(gs, gs)
     f = (hd + 0.5) / F - 0.5
@@ -601,8 +635,76 @@ def paint(cell):
         m = np.where(is_water[up] & ~lake, CAVE, m)
         shore = ~lake & (ww > 0.22) & (m >= 0)
 
-    out = np.zeros((OUT, OUT, 4), np.uint8)
+    # the walls of the built halls, and clean floors up to them
+    lab = None
+    halls = G['halls'] and (s314 or not in_ice.any())
+    if halls:
+        w, top = stonework.masks(was if s314 else col, G['set'])
+        lit = np.zeros((N, N), bool)
+        for j in range(6):
+            for i in range(6):
+                if ids[j][i] in stonework.TORCHES[G['set']]:
+                    lit[j * T:(j + 1) * T, i * T:(i + 1) * T] = True
+        w |= lit & stonework.close(w, 5)
+        top |= lit & w & stonework.close(top, 3)
+    if halls and (w.any() or (m == HALL).any()):
+        lab = stonework.scale2x(stonework.scale2x(
+            np.where(top, 1, np.where(w, 2, 0)).astype(np.uint8)))
+        mg = m[F // 2::F, F // 2::F]
+        # tiles with nothing on them but ground and walls: all of it is
+        # ground, also the odd brown pixel of the shadow by a wall
+        ground = is_rock | is_black | is_brown
+        plain = np.zeros((N, N), bool)
+        for j in range(6):
+            for i in range(6):
+                at = np.s_[j * T:(j + 1) * T, i * T:(i + 1) * T]
+                odd = ~(ground[at] | w[at])
+                plain[at] = odd.sum() <= 24 and not anim[at].any() and \
+                    ids[j][i] not in carved and \
+                    ids[j][i] not in stonework.BRIDGE and \
+                    ids[j][i] != stonework.PILLAR
+        free = ~w & ~solid & (is_rock | is_black |
+                              (plain & (dilate(w, 9) | (mg != CAVE))))
+        seed = np.zeros((N, N), np.int64)
+        for k in (HALL, ROCK, CAVE):
+            r = 4 if k == HALL else 7
+            seed[(stonework.box(mg == k, r, r) >= 0.97 * (2 * r + 1) ** 2) &
+                 ~w] = k
+        # specks and ragged edges: whatever lies in a hall is its floor
+        in_hall = stonework.box(seed == HALL, 13, 13) > 60
+        band = stonework.box(mg == CAVE, 6, 6) < 95     # no pit, a line
+        near = free & np.where(mg == CAVE, in_hall & band,
+                               dilate(w, 13) | (mg < 0) | in_hall)
+        near |= mg == HALL
+        # what was taken for cave or rock along a hall's walls (never what
+        # is kept of the original: that has no ground, -1)
+        near |= (mg >= 0) & ~w & ~solid & dilate(w, 9) & in_hall & \
+            (band | (mg != CAVE))
+        got = stonework.fill(seed, near, w)
+        got = np.where(near & (got > 0), got, 0)[up]
+        m = np.where((got > 0) & (lab == 0), got, m)
+        m = np.where((lab == 0) & (m < 0) & w[up], HALL, m)
+    tombs = []
+    for j in range(6):
+        for i in range(6):
+            if halls and ids[j][i] in stonework.TOMBS[G['set']]:
+                at = np.s_[j * T * F:(j + 1) * T * F,
+                           i * T * F:(i + 1) * T * F]
+                gx, gy = np.meshgrid(f[at[1]] + 0.5 - i * T,
+                                     f[at[0]] + 0.5 - j * T)
+                d = stonework.tomb(G['set'], ids[j][i], gx, gy)
+                m[at] = np.where(d < 0, -1, np.where(
+                    w[up][at], m[at], HALL))
+                tombs.append((at, d, stonework.tomb(G['set'], ids[j][i],
+                                                    gx - 2, gy - 2)))
+
+    out = np.zeros((N * F, N * F, 4), np.uint8)
     orig = src[up]
+    if halls:       # what is kept: its steps smoothed
+        big = stonework.scale2x(stonework.scale2x(
+            (src.astype(np.int64) * (65536, 256, 1)).sum(axis=2)))
+        orig = np.stack([big >> 16, (big >> 8) & 255, big & 255],
+                        axis=2).astype(np.uint8)
     out[:, :, :3] = LUT[orig]
     out[:, :, 3] = np.where(anim[up], 0, 255)
     out[(m < 0) & anim[up]] = 0
@@ -632,11 +734,64 @@ def paint(cell):
                 k = np.where(on & (m == HALL), eye(gx, gy), 0)
                 out[:, :, :3] = (out[:, :, :3] * (1 - 0.72 * k[..., None])
                                  ).astype(np.uint8)
+    if lab is not None:
+        rgb, shade = stonework.masonry(lab, ox, oy, F, G['set'], hf, vnoise)
+        on = lab > 0
+        out[on, :3] = np.clip(rgb[on] * tone / 0.8, 0, 255).astype(np.uint8)
+        out[on, 3] = 255
+        for j in range(6):
+            for i in range(6):
+                if ids[j][i] in stonework.TORCHES[G['set']]:
+                    lx, ly = stonework.TORCHES[G['set']][ids[j][i]]
+                    at = np.s_[max(0, j - 1) * T * F:(j + 2) * T * F,
+                               max(0, i - 1) * T * F:(i + 2) * T * F]
+                    gx, gy = np.meshgrid(f[at[1]] + 0.5 - i * T - lx,
+                                         f[at[0]] + 0.5 - j * T - ly)
+                    px = out[at][:, :, :3].astype(float)
+                    hole = stonework.torch(px, gx, gy)
+                    out[at][:, :, :3] = px
+                    out[at][hole] = 0
+        by = (m >= 0) & ~on
+        out[by, :3] = (out[by, :3] * shade[by][:, None]).astype(np.uint8)
+    for at, d, ds in tombs:         # the shadow a tomb casts
+        sh = np.where((d < 0) | (m[at] < 0), 1,
+                      np.clip(0.45 + 0.3 * np.maximum(ds, 0), 0.45, 1))
+        out[at][:, :, :3] = (out[at][:, :, :3] * sh[..., None]
+                             ).astype(np.uint8)
+    if halls and any(t in stonework.BRIDGE for r in ids for t in r):
+        way = np.array([[stonework.BRIDGE.get(t, 2) for t in r] for r in ids])
+        way = way[gs // T][:, gs // T]
+        wood = stonework.code(was if s314 else col,
+                              stonework.WOOD[G['set']])
+        wood = (stonework.box(wood, 1, 1) >= 5)[up] & (way < 2)
+        rgb = np.where((way == 1)[..., None],
+                       stonework.boards(ox, oy, True, hf, vnoise),
+                       stonework.boards(ox, oy, False, hf, vnoise))
+        out[wood, :3] = np.clip(rgb[wood] * tone / 0.8, 0, 255)
+        out[wood, 3] = 255
+    for j in range(6):
+        for i in range(6):
+            if halls and ids[j][i] == stonework.PILLAR and s314:
+                at = np.s_[j * T * F:min(N, (j + 1) * T + 4) * F,
+                           i * T * F:min(N, (i + 1) * T + 4) * F]
+                gx, gy = np.meshgrid(f[at[1]] + 0.5 - i * T,
+                                     f[at[0]] + 0.5 - j * T)
+                rgb, on, sh = stonework.pillar(gx, gy, G['set'], ox[at],
+                                               oy[at], hf, vnoise)
+                o = out[at]
+                s, c = flag(ox[at], oy[at])
+                bare = (s * 1.05 * tone * sh)[..., None] * \
+                    np.array(RGB_314[HALL], float)
+                put = (m[at] < 0) | (sh < 1)
+                o[put, :3] = np.clip(bare[put], 0, 255)
+                o[on, :3] = np.clip(rgb[on] * tone / 0.8, 0, 255)
     mask = 0
+    mid = np.s_[MG * F:(MG + 4 * T) * F, MG * F:(MG + 4 * T) * F]
     if lake.any():
         # wet earth along the shore, and the water itself clear
         out[shore, :3] = (out[shore, :3] * 0.7).astype(np.uint8)
         out[lake] = 0
+        lake = lake[mid]
         for j in range(4):
             for i in range(4):
                 if lake[j * T * F:(j + 1) * T * F,
@@ -644,7 +799,7 @@ def paint(cell):
                     mask |= 1 << (j * 4 + i)
     write_png(os.path.join(G['out'], '%d_%d_%d.png'
                            % (cx, cy, G['cells'][cy][cx])),
-              OUT, OUT, [out[y].tobytes() for y in range(OUT)])
+              OUT, OUT, [r.tobytes() for r in out[mid]])
     return cx, cy, mask
 
 
@@ -672,6 +827,8 @@ def main():
                          'side of the leader, 0.8 up and down)')
     ap.add_argument('--tone', type=float, default=0.8,
                     help='brightness of the painted materials (default 0.8)')
+    ap.add_argument('--old-walls', action='store_true',
+                    help="keep the original's walls and pillars")
     ap.add_argument('--jobs', type=int, default=os.cpu_count() or 1,
                     help='worker processes (default: one per CPU)')
     a = ap.parse_args()
@@ -688,6 +845,7 @@ def main():
     cfg = {'map': a.map, 'dump': a.dump, 'set': tset, 'grid': grid,
            'gw': GW, 'gh': GH,
            'cells': cells, 'tone': a.tone, 'out': out,
+           'halls': not a.old_walls,
            'cycling': read_cycling(os.path.join(a.dump, 'census.csv'),
                                    tset)}
     x0, y0, x1, y1 = a.cells or [0, 0, GW // 4 - 1, GH // 4 - 1]

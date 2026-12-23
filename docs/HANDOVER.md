@@ -6,6 +6,22 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- Halls of the barrows, caves, Moria and Dol Guldur (2026-12-23, no credits):
+  walls, pillars, torches, bridges and tombs drawn anew (`stonework.py`, used by
+  `paint_indoor.py`). Workspace `~/.cache/lotr-fighttest/halls`: `run.py`
+  paints every cell that is not plain rock all round into `new/`, `run.py
+  old` the same cells with the painter before (`old_paint_indoor.py`),
+  `merge.py` puts what changed into `pack/` and never a cell changed since
+  (houses), `game.sh` shows places in the running game. `again.py SET:ID,ID` paints only the
+  cells with those tiles, `whole.py` puts `pack/` into the maps' pictures.
+  Fires and the dark half of stairs, painted over before, show again. Crates,
+  barrels, stairs, beds and tables there are still the original's, smoothed.
+- Elves and dwarves as 3D figures (2026-12-23, Meshy 84 credits of a 100 cap,
+  24 left): 23 characters (CLAUDE.md), `hd-source/3d/elf_set.py OUT`
+  (Blender's python) makes them all; output `~/.cache/lotr-fighttest/elves/set`.
+  Still flat: Olog-hai 157, Balrog 195, Tom Bombadil 182, Radagast 239,
+  Gollum 199, ponies, eagles, tentacles and a few more.
+
 - Scott's notes of 2026-12-23 (Lobelia, the dog, the bridge), installed the
   same day (files replaced: `~/.cache/lotr-fighttest/backup-before-five`):
   one-click giving and taking, Lobelia leaves without holding up the
