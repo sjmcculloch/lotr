@@ -582,6 +582,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `hd3d_clock()`; while any shows, `lotr_hd_animating()` is true). No
   water.txt: the original's tiles, as before. Order after painting a map:
   paint_map, clean_cells, paint_rooms, paint_wilds, whole_map;
+  `paint_straw.py` (numpy), after paint_rooms / paint_lands: stalks of straw in
+  the stables and barns (maps 0, 2, 4, 6; in set 322 those tiles are boulders);
+  then `whole_map.py --only <new cells>`;
   `paint_bridges.py` (numpy), after paint_wilds: the wooden bridges with
   stone walls (maps 0, 2) drawn anew, lone specks of the original taken off
   roads (0, 2, 4);
