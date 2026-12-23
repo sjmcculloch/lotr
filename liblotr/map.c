@@ -2017,18 +2017,43 @@ map_is_in_spot(Character *character, CommandSpot *spot, int *w, int *h)
 
 
 
+#define SPOT_ROOM   56          /* larger both ways: a room, not a thing */
+
 /*
-  mouse: the smallest enabled spot of this map with a rectangle within
-  slack of character position x, y (the spot map_get_spot() would pick
-  among those); its rectangle in rect (x, y, w, h, as map_is_in_spot()
-  tests them: x..x+w, y..y+h). NULL if none
+  how little a click near a spot can be meant for it: 0 it tells something or
+  waits for the party to do something, 1 a way elsewhere, 2 none of these,
+  3 it starts a fight; 4 more if it is as large as a room
+*/
+
+static int
+map_spot_click_rank(CommandSpot *spot, int w, int h)
+{
+    int flags, n, types[1], whats[1], rank;
+
+    n = spot_scan(spot, &flags, types, whats, 1);
+    if (flags & SPOT_SCAN_FIGHT)
+        rank = 3;
+    else if (flags & SPOT_SCAN_DANGER)
+        rank = 1;
+    else
+        rank = n == 0 && !(flags & SPOT_SCAN_TEXT) ? 2 : 0;
+    return w > SPOT_ROOM && h > SPOT_ROOM ? rank + 4 : rank;
+}
+
+
+/*
+  mouse: the enabled spot of this map that a click at character position x, y
+  is meant for, with a rectangle within slack of it: by
+  map_spot_click_rank(), then the nearest, then the smallest; its rectangle
+  in rect (x, y, w, h, as map_is_in_spot() tests them: x..x+w, y..y+h).
+  NULL if none
 */
 
 CommandSpot *
 map_spot_near(int x, int y, int slack, int rect[4])
 {
     CommandSpot *spot, *found = NULL;
-    int i, j, sx, sy, sw, sh;
+    int i, j, sx, sy, sw, sh, dx, dy, score, best = 0;
 
     for (i = 0; i < map_num_spots; ++i) {
         spot = map_spots[i];
@@ -2047,11 +2072,15 @@ map_spot_near(int x, int y, int slack, int rect[4])
             if (spot->building != -1)
                 sy += spot->floor * 32 * 4 * TILESIZE / 2;
 #endif
-            if (sw == 0 || sh == 0 || x < sx - slack || x > sx + sw + slack
-                || y < sy - slack || y > sy + sh + slack)
+            dx = x < sx ? sx - x : x > sx + sw ? x - sx - sw : 0;
+            dy = y < sy ? sy - y : y > sy + sh ? y - sy - sh : 0;
+            if (sw == 0 || sh == 0 || dx > slack || dy > slack)
                 continue;
-            if (found == NULL || (sw < rect[2] && sh < rect[3])) {
+            score = ((map_spot_click_rank(spot, sw, sh) << 8)
+                     + (dx > dy ? dx : dy)) * 0x10000 + sw * sh;
+            if (found == NULL || score < best) {
                 found = spot;
+                best = score;
                 rect[0] = sx;
                 rect[1] = sy;
                 rect[2] = sw;

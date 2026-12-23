@@ -154,6 +154,7 @@ extern int spot_start_quiet(CommandSpot *spot);
    every ACTION entry (type, what), at most max; returns their number */
 #define SPOT_SCAN_TEXT   1
 #define SPOT_SCAN_DANGER 2
+#define SPOT_SCAN_FIGHT   4      /* the danger is a fight */
 extern int spot_scan(CommandSpot *spot, int *flags, int *types, int *whats,
                      int max);
 

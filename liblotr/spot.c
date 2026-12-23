@@ -2920,7 +2920,7 @@ spot_waiting_trades(CommandSpot *spot, int *whats, int *whos, int max)
 /*
   what the whole script could do, whatever path it takes: SPOT_SCAN_TEXT
   if it shows text or a paragraph, SPOT_SCAN_DANGER if it starts a fight
-  anywhere, or teleports anyone before its first ACTION (on entry: a door,
+  anywhere (SPOT_SCAN_FIGHT too), or teleports anyone before its first ACTION (on entry: a door,
   an exit; a hole one climbs down after choosing Climb is not); every
   ACTION entry (type, what) in types / whats,
   up to max; returns their number
@@ -2946,7 +2946,7 @@ spot_scan(CommandSpot *spot, int *flags, int *types, int *whats, int max)
                 *flags |= SPOT_SCAN_TEXT;
                 break;
             case COMMAND_COMBAT:
-                *flags |= SPOT_SCAN_DANGER;
+                *flags |= SPOT_SCAN_DANGER | SPOT_SCAN_FIGHT;
                 break;
             case COMMAND_TELEPORT:
                 if (!action)

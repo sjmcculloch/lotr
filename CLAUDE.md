@@ -104,7 +104,9 @@ at a data folder.
   Get, Move...). Vol. I has no levers. With click_talk, `game_walk_to(x,
   y, spots)` aims a click on a cell whose ground the party can't stand on
   (`map_terrain_free()`: characters in the way don't count) at the
-  smallest enabled spot within 8 (2 cells) of it (`map_spot_near()`,
+  enabled spot within 8 (2 cells) of it it is most likely meant for
+  (`map_spot_near()`: things to read or do, ways out, empty ones, fights;
+  rooms after things; then the nearest, then the smallest;
   `walk_spot`): the search's distance is to that rectangle, and a script
   message (or the script running) on the way pauses the walk instead of
   stopping it. So a click on Bag End's door walks in through the porch.

@@ -396,8 +396,8 @@ Ask Scott to play, then read `C:\games\lotr\lotr.log`.
 - Hobbits: Sam is the least distinct (beige); Merry's hair hides his face
   side-on.
 - Object clicks: a click is only aimed at a spot when the clicked cell
-  is blocked and a spot lies within 2 cells; the smallest such spot
-  wins, which may be a trap or teleport rather than the object meant.
+  is blocked and a spot lies within 2 cells (`clicks.sh` compares the choice
+  with the rule before 23 December, cell by cell).
   The hand also shows over blocked ground inside big room spots with
   text (a dark corner of a room), since a click there does walk in.
   Spot scripts that wait only for wildcard or Move/Talk/Trade actions
