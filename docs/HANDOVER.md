@@ -19,7 +19,8 @@ stand and where the things that are not in the repo live.
   Fires and the dark half of stairs, painted over before, show again. Crates,
   barrels, stairs, beds and tables there: see the next item.
 - Tom Bombadil, Gollum and the Balrog as 3D figures (2026-12-23, no
-  credits), not installed yet: `hd-source/3d/three/` (`kit.py` opens a
+  credits), installed the same day (the exe before:
+  `~/.cache/lotr-fighttest/backup-before-three`): `hd-source/3d/three/` (`kit.py` opens a
   finished figure in Blender, puts parts on its bones and writes it again;
   `tom.py`, `gollum.py`, `balrog.py`). Workspace
   `~/.cache/lotr-fighttest/three`: `mk.sh tom|gollum|balrog` -> `set/`,
