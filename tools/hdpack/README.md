@@ -27,7 +27,7 @@ PIL, no ffmpeg), except `paint_indoor.py`, `paint_wilds.py` and `paint_lands.py`
 | `swing_up.py`           | turn the sword arm of a model's `Attack_0` out, so a blade swung upwards shows beside the body (needs numpy) |
 | `walk_trees.py`         | which ground under the crowns of the HD trees can be walked (`props/<map>/walk.txt`) |
 | `paint_indoor.py`       | paint the indoor maps (sets 10 and 314): planks, flagstones, cave earth, stones, snow and ice (numpy) |
-| `stonework.py`          | the halls' walls, pillars, torches, bridges and tombs, used by `paint_indoor.py` |
+| `stonework.py`          | the halls' walls, pillars, torches, bridges, tombs, stairs, gates, doors, carpets and pictures, used by `paint_indoor.py` |
 | `pixellab.py`           | minimal client for PixelLab's MCP server (module + CLI) |
 | `pngio.py`, `recipes.py`| PNG reader/writer, recipe loader                    |
 
@@ -237,8 +237,10 @@ are found by their colours and drawn anew: dressed stones along the top, two
 courses of blocks on the face, their joints along the drawing's 45 degree
 slant, and a shadow at the foot. Pillars, wall torches (a hole is left where
 the flame's palette cycles) and plank bridges are drawn too, and tombs are cut
-out exactly along their stone. Doors, furniture, crates and stairs keep their
-original pixels, the steps smoothed; other palette-cycling tiles (fire,
+out exactly along their stone. Stairs get worn steps and rope rails, and
+gates, wooden doors, carpets, wall pictures and Moria's red basins are drawn
+in place of the original's. Furniture and crates keep their original pixels
+(the installed pack hides them under props); other palette-cycling tiles (fire,
 water, lava) are left transparent so they still move.
 
     ./paint_indoor.py --dump <artdump> --hd <hd> --map 1 \

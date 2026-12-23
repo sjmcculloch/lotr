@@ -257,10 +257,11 @@ def torch(rgb, x, y):
         np.clip((.55 - y) / .5, 0, 1)
 
 
-def stairs(src):
+def stairs(src, no=False):
     """the steps of stairs: grey stripes, one colour for 10 pixels or more,
-    around the yellow of their rails; src: rgb"""
+    around the yellow of their rails; src: rgb, no: where gold is no rail"""
     rail = ((src == (192, 148, 0)) | (src == (168, 108, 0))).all(axis=2)
+    rail &= ~np.asarray(no)
     if not rail.any():
         return rail
     c = src[..., 0] * 65536 + src[..., 1] * 256 + src[..., 2]
@@ -314,3 +315,248 @@ def tomb(tset, tile, x, y):
     x, y = x + tx * 32, y + ty * 32
     dx, dy = np.maximum(x0 - x, x - x1), np.maximum(y0 - y, y - y1)
     return np.maximum(np.maximum(dx, dy), (dx + dy + 7.5) * 0.707)
+
+
+# what lies or hangs flat in the halls: tile -> (kind, where the tile lies in
+# it, in tiles). Carpets: which edges of theirs the tile has
+GATE = {217: 0, 218: 1, 220: 1, 219: 2}
+DOOR = {'314': {68: 0, 69: 1}, '10': {}}
+POOL = {'314': {178: (0, 0), 53: (1, 0), 177: (0, 1), 577: (1, 1)}, '10': {}}
+FAR = 999.0
+# x0, y0, x1, y1 from the tile's corner; FAR: goes on in the next tile
+CARPET = {'314': {500: (8, 0, FAR, FAR), 501: (-FAR, 0, 24, FAR),
+                  502: (8, -FAR, FAR, FAR), 503: (-FAR, -FAR, 24, FAR),
+                  504: (8, -FAR, FAR, 32), 505: (-FAR, -FAR, 24, 32),
+                  448: (0, 16, 32, 56), 449: (0, -16, 32, 24)},
+          '10': {140: (0, 11, 15.5, 24.5)}}
+RUG = {448: (8, 24, 24, 48), 449: (8, -8, 24, 16)}      # a border inside
+PICTURE = {'314': (117, 118), '10': ()}
+# gold that is no rail of stairs
+NO_RAIL = {'314': {116, 117, 118, 339, 340, 341, 448, 449, 498, 499, 500, 501,
+                   502, 503, 504, 505}, '10': {139, 140, 335, 341, 561}}
+
+
+def other_gold(ids, tset):
+    """the tiles whose gold is no rail"""
+    a = np.array([[t in NO_RAIL[tset] or t == PILLAR for t in r]
+                  for r in ids])
+    return np.repeat(np.repeat(a, 32, 0), 32, 1)
+
+
+def _cells(ids, table):
+    return [(j, i, table[ids[j][i]]) for j in range(6) for i in range(6)
+            if ids[j][i] in table]
+
+
+def gates(ids):
+    """where they stand, and how far they may reach: one ends at a wall"""
+    ends = set((j, i - 1) for j, i, _ in _cells(ids, {220: 1}))
+    return [(j, i, 63 if (j, i) in ends else FAR) for j, i in
+            set((j, i - k) for j, i, k in _cells(ids, GATE))]
+
+
+def opened(ids, tset, m, lab, x, y, hall, rock, cave):
+    """the ground (m) seen through gates and under and over doors"""
+    for j, i, wide in gates(ids):
+        gx, gy = x - i * 32, y - j * 32
+        k = gy - 3
+        m[(lab == 0) & (gx < wide) &
+          (((gx > 13) & (gx < 62) & (gy > -13) & (gy < 4)) |
+           ((k >= 0) & (k < 21) & (gx - k > 5) & (gx - k < 66)))] = hall
+    for j, i, k in _cells(ids, DOOR[tset]):
+        gx, gy = x - (i - k) * 32, y - j * 32
+        m[(m != hall) & (gy > -14) & (gy < 1) & (gx > 6) & (gx < 66)] = rock
+
+
+def swept(m, lab, st, cave, hall, rock, F, dark, rug):
+    """crumbs of earth on a hall's floor become floor"""
+    mg = m[F // 2::F, F // 2::F]
+    c = mg == cave
+    big = box(c, 5, 5) >= 80        # of 121: earth, not a crumb
+    crumb = c & ~close(box(big, 6, 6) > 0, 1)
+    near = (box(mg == hall, 6, 6) >= 25) | (box(st, 6, 6) > 12)
+    crumb = np.repeat(np.repeat(crumb & near, F, 0), F, 1)
+    m[(m == cave) & crumb & (lab == 0)] = hall
+    if (st | rug).any():        # and the black corners by stairs and rugs
+        bit = dark & ~st & (box(st | rug, 12, 12) > 6)
+        bit &= box(mg == hall, 8, 8) > box(mg == rock, 8, 8)
+        m[((m < 0) | (m == cave)) & (lab == 0) &
+          np.repeat(np.repeat(bit, F, 0), F, 1)] = hall
+
+
+def gold(t):
+    return t[..., None] * np.array([232, 172, 52.])
+
+
+def cloth(rgb, d, x, y, ox, oy, vnoise):
+    """a red carpet with a gold braid; d: how far inside its edge"""
+    on = d > 0
+    s = 0.9 + 0.14 * vnoise(ox, oy, 30, 90) + \
+        0.07 * np.sin(ox * 1.57) * np.sin(oy * 1.57)
+    s = s * np.clip(0.72 + d / 20, 0, 1)
+    c = s[..., None] * np.array([142, 20, 22.])
+    braid = np.sin((x + y) * 2 * np.pi / 2.0)
+    c = np.where((d < 1.9)[..., None], gold(0.78 + 0.26 * braid), c)
+    c = np.where((np.abs(d - 4.3) < 0.32)[..., None], gold(0.62 * s), c)
+    c = np.where(((d < 0.35) | (np.abs(d - 2.1) < 0.25))[..., None],
+                 c * 0.35, c)
+    rgb[on] = c[on]
+    sh = (d <= 0) & (d > -1.6)
+    rgb[sh] *= 0.6
+
+
+def flat(rgb, ids, tset, raw, lab, st, x, y, ox, oy, up, lerp, blur, vnoise):
+    """draws them over rgb (float, hd size); x, y: game pixels from the
+    painting's corner, raw: the original's pixels, st: its stairs' steps.
+    Returns where it drew"""
+    drew = np.zeros(x.shape, bool)
+    f = x[0] - 0.5
+    grain = 0.93 + 0.1 * vnoise(ox, oy, 14, 91)
+    # --- stairs: a shadow under each step's edge, worn stone, rope rails
+    if st.any():
+        on = st[up]
+        lum = np.maximum(rgb.mean(axis=2), 1)
+        k = (8 + 0.84 * lum) / lum * grain
+        p = np.pad(np.where(on, lum, 0), 4)
+        n, w = lum.shape
+        for r, a in ((1, 0.74), (2, 0.88), (3, 0.95)):
+            up4 = [p[4 + dy * r:4 + dy * r + n, 4 + dx * r:4 + dx * r + w]
+                   for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0))]
+            hi = np.maximum.reduce(up4)
+            k = np.where((hi > lum + 3) & (k > 0), np.minimum(k, k * a), k)
+            if r == 1:
+                lo = np.minimum.reduce([np.where(q > 0, q, 999)
+                                        for q in up4])
+                k = np.where(lo < lum - 3, k * 1.07, k)
+        rgb[on] = (rgb * k[..., None])[on]
+        drew |= on
+    rail = ((raw == (192, 148, 0)) | (raw == (168, 108, 0))).all(axis=2)
+    rail &= ~other_gold(ids, tset)
+    if rail.any():
+        v = lerp(blur(close(rail, 2), 1), f, f)
+        t = 0.5 + 0.5 * np.sin((x + y) * 2 * np.pi / 4.0)
+        c = gold((0.45 + 0.5 * t) * np.clip(0.35 + 0.75 * v, 0, 1))
+        c = np.where((v < 0.6)[..., None], np.array([34, 22, 8.]), c)
+        on = v > 0.42
+        rgb[on] = c[on]
+        drew |= on
+    # --- carpets
+    for tile, (x0, y0, x1, y1) in CARPET[tset].items():
+        for j, i, _ in _cells(ids, {tile: 0}):
+            gx, gy = x - i * 32, y - j * 32
+            d = np.minimum(np.minimum(gx - x0, x1 - gx),
+                           np.minimum(gy - y0, y1 - gy))
+            here = (gx >= 0) & (gx < 32) & (gy >= 0) & (gy < 32)
+            here = here if tile != 140 else d > -2
+            q = rgb.copy()
+            cloth(q, d, x, y, ox, oy, vnoise)
+            if tile in RUG:
+                a0, b0, a1, b1 = RUG[tile]
+                e = np.minimum(np.minimum(gx - a0, a1 - gx),
+                               np.minimum(gy - b0, b1 - gy))
+                q2 = q.copy()
+                cloth(q2, e, x, y, ox, oy, vnoise)
+                q[e > 0] = q2[e > 0]
+            rgb[here] = q[here]
+            drew |= here & (d > -1.6)
+    # --- the red basins of Moria
+    seen = set((j - b, i - a) for j, i, (a, b) in _cells(ids, POOL[tset]))
+    if seen:
+        lum = lerp(blur(raw[:, :, 0].astype(float), 1), f, f)
+    for j, i in seen:
+        gx, gy = x - i * 32, y - j * 32
+        d = np.minimum(np.minimum(gx - 25, 63.5 - gx),
+                       np.minimum(gy - 25, 64 - gy))
+        s = (0.88 + 0.12 * vnoise(ox, oy, 40, 92)) * \
+            (1 + np.clip((lum - 132) / 60, -0.2, 0.45))
+        deep = np.minimum(gx - 27, gy - 27)
+        s = s * np.clip(0.5 + deep / 9, 0.5, 1)
+        c = s[..., None] * np.array([150, 22, 20.])
+        c = np.where((d < 2)[..., None],
+                     (grain * np.where(deep < 0, 0.6, 1.1))[..., None] *
+                     np.array([84, 84, 98.]), c)
+        c = np.where(((d < 0.5) | (np.abs(d - 2) < 0.3))[..., None], 14, c)
+        rgb[d > 0] = c[d > 0]
+        drew |= d > 0
+    # --- pictures on the walls: a slanted frame, the night sky in it
+    for j, i, south in _cells(ids, {t: k == 0 for k, t in
+                                    enumerate(PICTURE[tset])}):
+        gx, gy = x - i * 32, y - j * 32
+        if south:
+            k = gy - 8
+            u = gx - 8.2 - k * 0.86
+            d = np.minimum(np.minimum(k, 7 - k), np.minimum(u, 10 - u))
+        else:
+            k = gx - 8
+            u = gy - 8.2 - k
+            d = np.minimum(np.minimum(k, 7 - k), np.minimum(u, 9.4 - u))
+        star = np.sin(u * 2.1 + k) * np.sin(k * 2.3)
+        c = (0.7 + 0.06 * k + 0.9 * (star > 0.86))[..., None] * \
+            np.array([46, 56, 158.])
+        c = np.where((d < 1.45)[..., None],
+                     gold((1.05 - 0.05 * k) * grain), c)
+        c = np.where(((d < 0.3) | (np.abs(d - 1.5) < 0.25))[..., None],
+                     np.array([30, 20, 10.]), c)
+        sh = (d > -1.2) & (d <= 0) & (k > 0)
+        rgb[sh] *= 0.6
+        rgb[d > 0] = c[d > 0]
+        drew |= d > 0
+    # --- wooden doors
+    for j, i in set((j, i - k) for j, i, k in _cells(ids, DOOR[tset])):
+        gx, gy = x - i * 32, y - j * 32
+        k = gy - 7.0
+        u = gx - 16 - k * 0.95
+        n = np.floor(u / 5.4)
+        e = u - n * 5.4
+        s = (0.86 + 0.1 * np.sin(n * 2.6)) * \
+            (0.92 + 0.16 * vnoise(np.round(u * 9).astype(np.int64),
+                                  oy >> 3, 9, 93))
+        s = np.where(e < 0.45, 0.42, np.where(e < 0.95, s * 1.18, s))
+        s = s * (1.05 - 0.018 * k)
+        c = s[..., None] * np.array([112, 68, 34.])
+        band = (np.abs(k - 3.2) < 1.0) | (np.abs(k - 11.6) < 1.0)
+        nail = (np.abs(e - 2.9) < 0.42)
+        c = np.where(band[..., None], np.where(nail, 1.5, 0.85)[..., None] *
+                     np.array([66, 66, 74.]), c)
+        ring = np.hypot(gx - 51.2, gy - 16.2)
+        c = np.where((ring < 1.9)[..., None], gold(1.05 - 0.2 * ring), c)
+        c = np.where(((np.abs(ring - 1.9) < 0.3) | (ring < 0.7))[..., None],
+                     20, c)
+        lint = (gx > 16) & (gx < 48.3) & (gy > 0.6) & (gy <= 7)
+        c = np.where((k <= 0)[..., None],
+                     (np.where(gy < 1.3, 0.3, np.where(
+                         gy < 5.2, 0.62, 0.95)) * grain)[..., None] *
+                     np.array([84, 50, 26.]), c)
+        on = lint | ((k > 0) & (k < 15) & (u > 0) & (u < 32))
+        line = on & (k > 0) & ((u < 0.5) | (u > 31.5) | (k > 14.5) |
+                               (k < 0.4))
+        c[line] = (18, 11, 6)
+        rgb[on] = c[on]
+        drew |= on
+    # --- gates of iron bars
+    for j, i, wide in gates(ids):
+        gx, gy = x - i * 32, y - j * 32
+        free = ~((lab == 1) & (gx > 40)) & (gx < wide)
+        k = gy - 4.5
+        u = gx - 9.5 - k
+
+        def bars(k, u):
+            """how far from the middle of the nearest bar, in its half
+            widths"""
+            q = np.full(x.shape, 9.0)
+            n = np.clip(np.rint(u / 6.9), 0, 8)
+            q = np.where((k > 0) & (k < 15.5), np.abs(u - n * 6.9) / 0.95, q)
+            for y0, h in ((0, 1.35), (7.6, 0.8), (15.5, 1.35)):
+                q = np.minimum(q, np.where((u > -1) & (u < 56.2),
+                                           np.abs(k - y0) / h, 9))
+            return q
+        sh = (bars(k - 2.2, u - 0.5) < 1) & free & (lab != 1)
+        rgb[sh] *= 0.55
+        q = bars(k, u)
+        on = (q < 1.5) & free
+        s = np.where(q < 0.45, 1.18, 0.82) * grain
+        c = s[..., None] * np.array([138, 140, 154.])
+        c = np.where((q > 0.98)[..., None], 14, c)
+        rgb[on] = c[on]
+        drew |= on
+    return drew

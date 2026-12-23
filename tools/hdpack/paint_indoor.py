@@ -572,7 +572,7 @@ def paint(cell):
                     fire[j * T:(j + 1) * T, i * T:(i + 1) * T] = False
         solid |= stonework.close(stonework.box(fire, 2, 2) * fire >= 6, 3) & \
             anim
-        solid |= stonework.stairs(raw)
+        solid |= stonework.stairs(raw, stonework.other_gold(ids, G['set']))
         for j in range(6):
             for i in range(6):
                 if ids[j][i] in stonework.BARRELS:
@@ -684,6 +684,16 @@ def paint(cell):
         got = np.where(near & (got > 0), got, 0)[up]
         m = np.where((got > 0) & (lab == 0), got, m)
         m = np.where((lab == 0) & (m < 0) & w[up], HALL, m)
+    if lab is not None:
+        gy, gx = np.meshgrid(f + 0.5, f + 0.5, indexing='ij')
+        steps = stonework.stairs(raw, stonework.other_gold(ids, G['set']))
+        stonework.opened(ids, G['set'], m, lab, gx, gy, HALL, ROCK, CAVE)
+        if not in_ice.any():
+            stonework.swept(m, lab, steps, CAVE, HALL, ROCK, F,
+                            (raw.max(axis=2) < 100) & ~anim &
+                            (raw.max(axis=2) - raw.min(axis=2) < 30),
+                            stonework.other_gold(ids, G['set']) &
+                            (raw == (192, 148, 0)).all(axis=2))
     tombs = []
     for j in range(6):
         for i in range(6):
@@ -785,6 +795,16 @@ def paint(cell):
                 put = (m[at] < 0) | (sh < 1)
                 o[put, :3] = np.clip(bare[put], 0, 255)
                 o[on, :3] = np.clip(rgb[on] * tone / 0.8, 0, 255)
+    if lab is not None:         # stairs, rails, carpets, gates, doors
+        gy, gx = np.meshgrid(f + 0.5, f + 0.5, indexing='ij')
+        px = out[:, :, :3].astype(float)
+        on = stonework.flat(px, ids, G['set'], raw, lab, steps, gx, gy, ox,
+                            oy, up, lerp, blur, vnoise)
+        out[on, :3] = np.clip(px[on], 0, 255).astype(np.uint8)
+        px = np.clip(px, 0, 255).astype(np.uint8)
+        near = (out[:, :, 3] == 255) & ~on      # shadows beside them
+        out[near, :3] = px[near]
+        out[on, 3] = 255
     mask = 0
     mid = np.s_[MG * F:(MG + 4 * T) * F, MG * F:(MG + 4 * T) * F]
     if lake.any():
