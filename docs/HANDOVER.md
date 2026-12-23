@@ -73,7 +73,7 @@ stand and where the things that are not in the repo live.
   `C:\games\lotr\video`, never in the repo. Recorder and scenes in
   `~/.cache/lotr-fighttest/film/` (`film.c`, `scenes.h`, `cut.py`). Recording
   it showed an empty slip flickering at the top of fights (`mark_draw()`,
-  drawn between ticks since F12 came in): fixed, built, not yet installed.
+  drawn between ticks since F12 came in): fixed and installed.
 - Furnished rooms (2026-12-23, no credits): Bag End and the other twelve
   houses, six on map 1 and six on map 5, are installed (only `props/1` was
   replaced: `~/.cache/lotr-fighttest/backup-before-houses`). `small.py MAP`
