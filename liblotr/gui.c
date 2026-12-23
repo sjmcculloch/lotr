@@ -139,6 +139,9 @@ static int dialog_died_show_cartoon = FALSE;
 /* the party died and the list of saved games is open: eXit ends the game
    (setting after_defeat = load|quit; the original always quit) */
 static int defeat_loading = 0;
+
+/* the load list came up at the start: C the newest, X a new story */
+static int start_loading = 0;
 void dialog_load_show(void);
 #ifndef DEMO
 static void gui_quicksave(void);
@@ -1194,6 +1197,7 @@ quit_menu()
     talk_direct = 0;
     talk_pages_num = 0;
     sheet_active = 0;
+    start_loading = 0;
 
     if (combat_get_mode()) {
         main_menu_show();
@@ -1438,6 +1442,48 @@ gui_defeat_load(void)
     defeat_loading = 1;
     lotr_reset_keyboard();
     dialog_load_show();
+}
+
+
+/*
+  the saved game written last, 0 if there is none
+*/
+
+static int
+gui_newest_save(void)
+{
+    int slot, map, leader_id, newest = 0;
+    time_t mtime, last = 0;
+
+    for (slot = 1; slot <= GAME_SLOT_TIMED; ++slot)
+        if (game_save_info(slot, &map, &leader_id, &mtime) > 0
+            && (newest == 0 || mtime > last)) {
+            newest = slot;
+            last = mtime;
+        }
+    return newest;
+}
+
+
+/*
+  the program has started: the list of saved games, if there are any
+*/
+
+void
+gui_start_list(void)
+{
+#if !PIXEL_PRECISE
+    char v[16];
+
+    if (lotr_setting_get("start_list", v, sizeof(v)) && !strcmp(v, "off"))
+        return;
+    if (gui_newest_save() == 0)
+        return;
+    game_draw_map();
+    start_loading = 1;
+    lotr_reset_keyboard();
+    dialog_load_show();
+#endif
 }
 
 
@@ -1989,7 +2035,8 @@ dialog_saveload_draw(int load)
     int i;
 
     snprintf(lines[n++], SAVELOAD_LINE_SIZE, "%s",
-             load ? "Load Game" : "Save Game");
+             start_loading ? "Go on with a saved game?"
+             : load ? "Load Game" : "Save Game");
 
     if (load) {
         dialog_saveload_line(lines[n++], 'Q', GAME_SLOT_QUICK);
@@ -2002,6 +2049,7 @@ dialog_saveload_draw(int load)
 
     snprintf(lines[n++], SAVELOAD_LINE_SIZE, "%s",
              !load ? "X. Exit"
+             : start_loading ? "C. Continue  X. Anew"
              : defeat_loading ? "Q. Quick  A. Auto  T. Timed  X. Quit"
              : "Q. Quick  A. Auto  T. Timed  X. Exit");
 
@@ -2977,6 +3025,7 @@ dialog_saveload_key(int key)
         if (defeat_loading)
             exit(0);
         quit_menu();
+        return;
     }
 
     n = 0;
@@ -2988,6 +3037,8 @@ dialog_saveload_key(int key)
         n = GAME_SLOT_AUTO;
     if (dialog_mode == DIALOG_LOAD && key == 't')
         n = GAME_SLOT_TIMED;
+    if (start_loading && (key == 'c' || key == KEY_ENTER))
+        n = gui_newest_save();
 
     if (n) {
 

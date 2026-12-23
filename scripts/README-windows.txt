@@ -438,6 +438,9 @@ SAVING
   leader, region and date: slots 1-9 for your own saves; when loading,
   Q is the quicksave, A the autosave and T the timed one. They have files
   of their own (savegame.quick, .auto, .timed) and never touch slots 1-9.
+  When the game starts and there are saved games, the list opens by itself:
+  C (or Enter) goes on with the newest, a slot's key with that one, X starts
+  the story anew (start_list = off in settings.txt: always anew, as in 1990).
   When your party has fallen, the same list opens so you can go on from a
   saved game (X quits). The 1990 game closed there: after_defeat = quit in
   settings.txt brings that back.

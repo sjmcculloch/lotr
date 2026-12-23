@@ -107,6 +107,9 @@ main(int argc, char *argv[])
 
     game_init_graphics();
     lotr_set_close_hook(game_closing);
+#ifndef TTT
+    gui_start_list();
+#endif
 
     lotr_reset_timer();
     while (!lotr_key_esc()) {
