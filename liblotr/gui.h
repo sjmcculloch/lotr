@@ -124,6 +124,7 @@ extern void gui_hover_end(void);
 
 /* returns nonzero if a dialog is active (game paused) */
 extern int gui_mode(void);
+extern int gui_game_over(void);  /* the party has fallen */
 
 /* should we show spots */
 extern int gui_if_show_spots(void);

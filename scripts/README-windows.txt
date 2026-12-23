@@ -432,6 +432,8 @@ SAVING
   The game also autosaves each time you enter a new map.
   After every three minutes of walking it also saves by itself, to a file of
   its own (savegame.timed; timed_saves = minutes in settings.txt, 0 = off).
+  Closing the window, or Quit, saves there too, if you have walked for 20
+  seconds or more since the last save. Not in the middle of a fight.
   Options (O), then S save or L load, lists every slot with its party
   leader, region and date: slots 1-9 for your own saves; when loading,
   Q is the quicksave, A the autosave and T the timed one. They have files

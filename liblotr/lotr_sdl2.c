@@ -68,6 +68,7 @@ static Uint32 *filter_pixels = NULL;
    picture is not shown at a whole scale with square pixels */
 static int hd_on = 0;
 static int look_pressed = 0;            /* lotr_look_pressed() */
+static void (*close_hook)(void) = NULL; /* lotr_set_close_hook() */
 static int note_state = 0;      /* F12: 1 pressed, 2 picture taken */
 static SDL_Surface *note_shot = NULL;
 static SDL_Thread *note_thread = NULL;
@@ -799,6 +800,11 @@ lotr_poll_events(void)
 
                 /* SDL_QUIT event (window close) */
             case SDL_QUIT:
+                if (close_hook != NULL) {
+                    void (*hook)(void) = close_hook;
+                    close_hook = NULL;
+                    hook();
+                }
                 exit(0);
                 break;
 
@@ -809,6 +815,18 @@ lotr_poll_events(void)
     }
 
 }
+
+
+/*
+  what to do before the program ends because its window is closed
+*/
+
+void
+lotr_set_close_hook(void (*hook)(void))
+{
+    close_hook = hook;
+}
+
 
 
 /*

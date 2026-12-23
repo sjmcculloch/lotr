@@ -44,6 +44,7 @@ extern void game_new(void);
 
 /* save game */
 extern int game_save(int n);
+extern void game_closing(void);  /* save before the program ends */
 
 /* the same to a file of its own, during fights and scripts too */
 extern int game_save_file(const char *path);

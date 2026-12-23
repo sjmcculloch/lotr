@@ -194,6 +194,8 @@ extern void lotr_system_set_screen_size(int w, int h);
 extern int lotr_hd(void);
 extern void lotr_set_hd(int on);
 extern void lotr_show_hd(int on);       /* keeps the pack as it was read */
+/* called once when the window is closed, before the program ends */
+extern void lotr_set_close_hook(void (*hook)(void));
 extern int lotr_look_pressed(void);     /* F7: flip the look */
 
 /* F12: 1 once the window's picture was taken; it must then be written to a

@@ -431,7 +431,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   load also offers Q (`savegame.quick`, F5/F9) and A (`savegame.auto`,
   written when a new map is entered, once `game_can_save()`) and T
   (`savegame.timed`, every `timed_saves` = 3 minutes of walking,
-  `game_timed_save()`). After a defeat (`gui_died_show()`; setting
+  `game_timed_save()`; also `game_closing()`, the backend's
+  `lotr_set_close_hook()`, when the window is closed or Quit chosen after
+  20 s of walking since the last save). After a defeat (`gui_died_show()`; setting
   `after_defeat` = load|quit) the load list opens; a game loaded there leaves
   whatever script or fight they died in by `game_leave_frame()` (longjmp to
   the start of `game_next_frame()`, after `combat_abandon()`); F9 in a

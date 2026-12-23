@@ -138,6 +138,9 @@ static int game_autosave_pending = 0;
 static int timed_save_walked = 0;
 static int timed_save_ticks = -1;
 
+/* game_closing() saves after so many: 20 seconds */
+#define CLOSING_SAVE_WALKED (20000 / FRAME_TIME)
+
 static int walk_off_id = -1, walk_off_x, walk_off_y;       /* game_walk_off() */
 
 /* game timer */
@@ -841,7 +844,10 @@ game_save(int n)
     game_save_name(n, name, sizeof(name));
     snprintf(path, sizeof(path), "%s", lotr_homedir_filename(name));
     /* the player's own slots also keep a .bak of the old save */
-    return game_save_path(path, n >= 1 && n <= GAME_SLOT_MAX);
+    if (!game_save_path(path, n >= 1 && n <= GAME_SLOT_MAX))
+        return 0;
+    timed_save_walked = 0;
+    return 1;
 }
 
 
@@ -985,6 +991,7 @@ game_load(int n)
     xmlFreeDoc(doc);
 
     game_autosave_pending = 0;
+    timed_save_walked = 0;
 
     return 1;
 }
@@ -2480,11 +2487,11 @@ void demo_frame(void);
 
 
 /*
-  save by the clock, while nothing goes on
+  how often the game saves by itself, in ticks of walking; 0 never
 */
 
-static void
-game_timed_save(void)
+static int
+game_timed_save_ticks(void)
 {
     char v[16];
     int minutes = 3;
@@ -2496,15 +2503,41 @@ game_timed_save(void)
             minutes = 0;
         timed_save_ticks = minutes * (60000 / FRAME_TIME);
     }
-    if (timed_save_ticks == 0)
+    return timed_save_ticks;
+}
+
+
+
+/*
+  save by the clock, while nothing goes on
+*/
+
+static void
+game_timed_save(void)
+{
+    if (game_timed_save_ticks() == 0)
         return;
     if (leader->action != CHARACTER_STAY)
         ++timed_save_walked;
     else if (timed_save_walked >= timed_save_ticks && game_can_save()
-             && walk_off_id < 0) {
-        timed_save_walked = 0;
+             && walk_off_id < 0)
         game_save(GAME_SLOT_TIMED);
-    }
+}
+
+
+
+/*
+  the program is about to end: what was walked since the last save goes to
+  the timed one, unless it is hardly anything
+*/
+
+void
+game_closing(void)
+{
+    if (game_timed_save_ticks() == 0 || !game_can_save() || gui_game_over()
+        || timed_save_walked < CLOSING_SAVE_WALKED)
+        return;
+    game_save(GAME_SLOT_TIMED);
 }
 
 

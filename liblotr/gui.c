@@ -1398,6 +1398,18 @@ gui_message(const char *text, int small_window)
 static void talk_pages_show(void);
 
 /*
+  the party has fallen, or the list of saved games for that is open
+*/
+
+int
+gui_game_over(void)
+{
+    return dialog_mode == DIALOG_DIED || defeat_loading;
+}
+
+
+
+/*
   after a defeat: the list of saved games, or the end if there is none
 */
 
@@ -2894,8 +2906,10 @@ dialog_options_key(int key)
 
 
     if (dialog_confirm) {
-        if (key == 'y')
+        if (key == 'y') {
+            game_closing();
             exit(0);
+        }
         if (key == 'n' || key == 'x')
             quit_menu();
     }

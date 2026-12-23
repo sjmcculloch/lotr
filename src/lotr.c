@@ -106,6 +106,7 @@ main(int argc, char *argv[])
 
 
     game_init_graphics();
+    lotr_set_close_hook(game_closing);
 
     lotr_reset_timer();
     while (!lotr_key_esc()) {
