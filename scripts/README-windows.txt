@@ -438,7 +438,8 @@ SAVING
   settings.txt brings that back.
   Saving over slot N first keeps the old one as savegame.N.bak; rename it
   back to savegame.N to undo. You cannot save during combat or while a
-  scene is playing out; the game tells you so.
+  scene is playing out; the game tells you so. F9 works in a fight too,
+  on the turn of one of yours: the fight is dropped.
 
 CONTROLS
 --------

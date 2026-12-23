@@ -434,7 +434,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `game_timed_save()`). After a defeat (`gui_died_show()`; setting
   `after_defeat` = load|quit) the load list opens; a game loaded there leaves
   whatever script or fight they died in by `game_leave_frame()` (longjmp to
-  the start of `game_next_frame()`, after `combat_abandon()`). Saves are
+  the start of `game_next_frame()`, after `combat_abandon()`); F9 in a
+  fight does the same). Saves are
   plain XML, written to `.tmp` then swapped in; slots 1-9 keep a `.bak`.
   `game_open_save()` validates a file before `game_load()` touches state.
 - **Talk:** T -> `dialog_talk_main_show()` -> TALK TO WHO ->

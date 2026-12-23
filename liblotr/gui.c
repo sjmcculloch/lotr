@@ -140,6 +140,10 @@ static int dialog_died_show_cartoon = FALSE;
    (setting after_defeat = load|quit; the original always quit) */
 static int defeat_loading = 0;
 void dialog_load_show(void);
+#ifndef DEMO
+static void gui_quicksave(void);
+static void gui_quickload(void);
+#endif
 
 /* various GUI components */
 #define TEST 15
@@ -6053,6 +6057,16 @@ main_menu_key(int key)
                 quit_menu();
             break;
 
+#ifndef DEMO
+        case KEY_QUICKSAVE:
+            gui_quicksave();
+            break;
+
+        case KEY_QUICKLOAD:
+            gui_quickload();
+            break;
+#endif
+
         case 'a':
             dialog_attack_show();
             break;
@@ -6710,10 +6724,7 @@ gui_quickload(void)
     int map, leader_id;
     time_t mtime;
 
-    if (combat_get_mode()) {
-        gui_message("You cannot load a game during combat.", 1);
-        return;
-    }
+    int fight = combat_get_mode();
 
     switch (game_save_info(GAME_SLOT_QUICK, &map, &leader_id, &mtime)) {
         case 0:
@@ -6727,10 +6738,17 @@ gui_quickload(void)
             break;
     }
 
-    if (game_load(GAME_SLOT_QUICK))
+    if (fight)
+        combat_abandon();
+    if (game_load(GAME_SLOT_QUICK)) {
+        if (dialog_mode != DIALOG_NONE)
+            quit_menu();
         gui_message("Quickload done.", 1);
-    else
+    } else
         gui_message("Quickload failed!", 1);
+    /* the fight may be anywhere in its turn */
+    if (fight)
+        game_leave_frame();
 }
 #endif
 
