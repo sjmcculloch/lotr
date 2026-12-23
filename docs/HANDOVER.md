@@ -1,11 +1,27 @@
 # Handover
 
-State of the work at the end of the session of 2026-12-22. `CLAUDE.md` has
+State of the work at the end of the session of 2026-12-23. `CLAUDE.md` has
 the engine facts and `ROADMAP.md` the plan; this file says where things
 stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- An afternoon of small rounds while Scott was away (2026-12-23, no
+  credits), each installed; the exe before them is `lotr.exe.pre-loop` in
+  `C:\games\lotr`. None of it tried by hand on Windows. Harnesses in
+  `~/.cache/lotr-fighttest`:
+  - a fight ends when the whole party has got away (it hung);
+  - damaged saves cannot crash the loader (`fuzz.sh`);
+  - after a defeat the load list, a save every 3 minutes of walking, F9 out
+    of a fight (`defeat.sh`; settings `after_defeat`, `timed_saves`);
+  - a click on the big map walks there (`travel.sh`, `film/tclick.c`);
+  - closing the window or Quit saves to the timed slot (`closing.sh`); not in
+    a fight or script: then the last timed save or autosave is what is left;
+  - the saved games are offered at the start (`film/start.c`, `start_list`);
+  - straw in the stables of maps 0, 2, 4, 6 (`paint_straw.py`; the cells
+    before: `backup-before-straw`);
+  - story scenes with the new figures: `sh scenep.sh NAME MAP X Y ID [DIR]`
+    writes `scenes/NAME_<n>.png` (`PACK=` another HD pack).
 - Halls of the barrows, caves, Moria and Dol Guldur (2026-12-23, no credits),
   installed the same day (2,178 files replaced:
   `~/.cache/lotr-fighttest/backup-before-halls`, `halls/install.py`):
