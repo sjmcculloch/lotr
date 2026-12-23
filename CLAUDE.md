@@ -594,7 +594,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   water.txt: the original's tiles, as before. Order after painting a map:
   paint_map, clean_cells, paint_rooms, paint_wilds, whole_map;
   `paint_houses.py` (numpy; maps 0, 2, 4, ~10 min for map 0; map 6 = Rivendell,
-  ~1.5 min, tables of its own in `rivendell()`), after
+  ~1.5 min, tables of its own in `rivendell()`; before its trees' `_clean`
+  cells, see HANDOVER), after
   paint_straw: walls, windows, floors, lamps, signs, stairs of the houses, the
   mill, garden walls and Bree's town wall, by the colour of each original pixel
   (`kinds()`), furniture taken out (`BARE`); start it from cells it has not

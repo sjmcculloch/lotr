@@ -6,6 +6,17 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- Rivendell's trees (2026-12-23, no credits, installed): 1907 trees, 477
+  bushes, 32 woods as props on map 6, new `_clean` cells, `walk.txt`.
+  Workspace `~/.cache/lotr-fighttest/trees6/` (`make6.sh`), scripts copied to
+  `hd-source/3d/forest/rivendell/`: rules `set290.json` (`no_canopy`: tiles
+  whose greens are no leaves), `clean_lands.py` instead of clean_cells.py on
+  maps paint_lands.py painted: keeps what paint_houses.py and others did.
+  `props.txt` is the trees' and the furniture's together. What it replaced:
+  `~/.cache/lotr-fighttest/backup-before-trees6`; to make the cells again put
+  those back first (`--now`). Seen in the harness, 59 walks. Still flat there:
+  the smallest sprigs, the posts along the paths; the bridge has the old
+  stonework.
 - Rivendell (2026-12-23, no credits, installed): both floors, bell tower, roofs,
   stable and smithy of map 6, by `paint_houses.py --map 6`; furniture as for the
   houses (`place.py`: `OWN` has set 290's numbers; 53 images, 121 props, the
@@ -13,7 +24,7 @@ stand and where the things that are not in the repo live.
   foot of its tile (`~` in place.py, `_c` in props.txt); cupboards on maps 0 and
   4 hung over that wall before. Files replaced and lists of those added:
   `~/.cache/lotr-fighttest/backup-before-rivendell`. Seen in the harness only,
-  party standing. Trees on map 6 are still painted flat.
+  party standing.
 - Houses and the mill (2026-12-23, no credits, installed): the 93 houses and
   barns of maps 0, 2, 4, garden walls and Bree's town wall. Walls:
   `paint_houses.py`. Furniture: `hd-source/3d/houses/` (`models.py` 50 pieces,
