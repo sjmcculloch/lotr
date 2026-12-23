@@ -427,10 +427,15 @@ SAVING
 ------
   F5   quicksave            F9   quickload (no confirmation)
   The game also autosaves each time you enter a new map.
+  After every three minutes of walking it also saves by itself, to a file of
+  its own (savegame.timed; timed_saves = minutes in settings.txt, 0 = off).
   Options (O), then S save or L load, lists every slot with its party
   leader, region and date: slots 1-9 for your own saves; when loading,
-  Q is the quicksave and A the autosave. Quick and auto saves have their
-  own files (savegame.quick, savegame.auto) and never touch slots 1-9.
+  Q is the quicksave, A the autosave and T the timed one. They have files
+  of their own (savegame.quick, .auto, .timed) and never touch slots 1-9.
+  When your party has fallen, the same list opens so you can go on from a
+  saved game (X quits). The 1990 game closed there: after_defeat = quit in
+  settings.txt brings that back.
   Saving over slot N first keeps the old one as savegame.N.bak; rename it
   back to savegame.N to undo. You cannot save during combat or while a
   scene is playing out; the game tells you so.

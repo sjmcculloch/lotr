@@ -44,6 +44,7 @@
 #include "utils.h"
 #include "drawlist.h"
 #include "timing.h"
+#include <setjmp.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -131,6 +132,11 @@ int game_spot_running = 0;
 
 /* a new map was entered, autosave once the game is idle */
 static int game_autosave_pending = 0;
+
+/* ticks walked since the last save; every timed_save_ticks of them the game
+   saves itself (setting timed_saves = minutes, 0 off) */
+static int timed_save_walked = 0;
+static int timed_save_ticks = -1;
 
 static int walk_off_id = -1, walk_off_x, walk_off_y;       /* game_walk_off() */
 
@@ -413,6 +419,8 @@ game_save_name(int n, char *name, size_t size)
         snprintf(name, size, "%s.quick", base);
     else if (n == GAME_SLOT_AUTO)
         snprintf(name, size, "%s.auto", base);
+    else if (n == GAME_SLOT_TIMED)
+        snprintf(name, size, "%s.timed", base);
     else
         snprintf(name, size, "%s.%d", base, n);
 }
@@ -2263,11 +2271,77 @@ void demo_frame(void);
 
 
 /*
+  save by the clock, while nothing goes on
+*/
+
+static void
+game_timed_save(void)
+{
+    char v[16];
+    int minutes = 3;
+
+    if (timed_save_ticks < 0) {
+        if (lotr_setting_get("timed_saves", v, sizeof(v)))
+            minutes = atoi(v);
+        if (minutes < 0 || minutes > 600)
+            minutes = 0;
+        timed_save_ticks = minutes * (60000 / FRAME_TIME);
+    }
+    if (timed_save_ticks == 0)
+        return;
+    if (leader->action != CHARACTER_STAY)
+        ++timed_save_walked;
+    else if (timed_save_walked >= timed_save_ticks && game_can_save()
+             && walk_off_id < 0) {
+        timed_save_walked = 0;
+        game_save(GAME_SLOT_TIMED);
+    }
+}
+
+
+static void game_frame(void);
+
+/*
   proceed to the next game frame
 */
 
+static jmp_buf frame_start;
+static int frame_running = 0;
+
 void
 game_next_frame(void)
+{
+    /* game_leave_frame() comes back here */
+    if (setjmp(frame_start) == 0) {
+        frame_running = 1;
+        game_frame();
+    }
+    frame_running = 0;
+}
+
+
+int
+game_can_leave_frame(void)
+{
+    return frame_running;
+}
+
+
+/*
+  the party is dead and a game was loaded: drop the script or the fight they
+  died in, wherever in it we are, and go on with the next frame
+*/
+
+void
+game_leave_frame(void)
+{
+    if (frame_running)
+        longjmp(frame_start, 1);
+}
+
+
+static void
+game_frame(void)
 {
     int map_shown = 0;
 
@@ -2325,6 +2399,7 @@ game_next_frame(void)
             game_autosave_pending = 0;
             game_save(GAME_SLOT_AUTO);
         }
+        game_timed_save();
 
         if (game_timer > 0) {
             game_timer--;

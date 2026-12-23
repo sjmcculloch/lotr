@@ -175,6 +175,32 @@ combat_loosed(void)
 
 
 /*
+  the game is over or another is loaded: nothing of the fight stays
+*/
+
+void
+combat_abandon(void)
+{
+    int i;
+
+    for (i = 0; i < combat_enemies_num; ++i) {
+        map_remove_character(combat_enemies[i]->id);
+        free(combat_enemies[i]);
+        combat_enemies[i] = NULL;
+    }
+    combat_enemies_num = 0;
+    combat_party_size = 0;
+    combat_mode = 0;
+    active_character = NULL;
+    combat_plan_clear();
+    strike_who = strike_whom = NULL;
+    strike_ticks = 0;
+    combat_pause_result = 0;
+}
+
+
+
+/*
   combat was won
 */
 

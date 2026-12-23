@@ -32,6 +32,7 @@
 #include "character.h"
 
 /* harder fights in Moria and Dol Guldur (setting late_fights) */
+extern void combat_abandon(void);
 extern int combat_late_harder;
 
 /* make foes on this map stronger if they are to be, for so many of the

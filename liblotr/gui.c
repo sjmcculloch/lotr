@@ -136,6 +136,11 @@ static int leader_hint_given = 0;       /* this time */
 /* Show cart10 after DIALOG_DIED */
 static int dialog_died_show_cartoon = FALSE;
 
+/* the party died and the list of saved games is open: eXit ends the game
+   (setting after_defeat = load|quit; the original always quit) */
+static int defeat_loading = 0;
+void dialog_load_show(void);
+
 /* various GUI components */
 #define TEST 15
 #define GUI_CHAIN_HORIZ   0
@@ -1389,6 +1394,38 @@ gui_message(const char *text, int small_window)
 static void talk_pages_show(void);
 
 /*
+  after a defeat: the list of saved games, or the end if there is none
+*/
+
+static void
+gui_defeat_load(void)
+{
+    char v[16];
+    int slot, map, leader_id, any = 0;
+    time_t mtime;
+
+    if (lotr_setting_get("after_defeat", v, sizeof(v)) && !strcmp(v, "quit"))
+        exit(0);
+    for (slot = 1; slot <= GAME_SLOT_TIMED; ++slot)
+        if (game_save_info(slot, &map, &leader_id, &mtime) > 0)
+            any = 1;
+    if (!any || !game_can_leave_frame())
+        exit(0);
+
+    combat_abandon();
+    graphics_set_window(0, 0, screen_width - 1, screen_height - 1);
+    graphics_clear_screen();
+    gui_set_palette();
+    gui_clear();
+    map_set_palette();
+    shapes_set_palette();
+    defeat_loading = 1;
+    lotr_reset_keyboard();
+    dialog_load_show();
+}
+
+
+/*
   parse message keyboard input
 */
 void
@@ -1405,7 +1442,8 @@ dialog_message_key(int key)
         if (dialog_mode == DIALOG_DIED) {
             if (dialog_died_show_cartoon)
                 cartoon_play("cart10");
-            exit(0);
+            gui_defeat_load();
+            return;
         }
 #ifdef TTT
         if (dialog_mode == DIALOG_BOOK) {
@@ -1489,6 +1527,9 @@ gui_died_show(const char *text, int show_cartoon)
     dialog_mode = DIALOG_DIED;
     dialog_died_show_cartoon = show_cartoon;
     gui_dialog_wait(DIALOG_DIED);
+    /* does not return: a game loaded there goes on with a new frame */
+    while (defeat_loading)
+        gui_dialog_wait(DIALOG_LOAD);
 }
 
 /*
@@ -1926,8 +1967,8 @@ static void
 dialog_saveload_draw(int load)
 {
     static const int tabs[] = { 2, 13, 24, 0 };
-    char lines[GAME_SLOT_MAX + 4][SAVELOAD_LINE_SIZE];
-    const char *text[GAME_SLOT_MAX + 4];
+    char lines[GAME_SLOT_MAX + 5][SAVELOAD_LINE_SIZE];
+    const char *text[GAME_SLOT_MAX + 5];
     int n = 0;
     int i;
 
@@ -1937,13 +1978,16 @@ dialog_saveload_draw(int load)
     if (load) {
         dialog_saveload_line(lines[n++], 'Q', GAME_SLOT_QUICK);
         dialog_saveload_line(lines[n++], 'A', GAME_SLOT_AUTO);
+        dialog_saveload_line(lines[n++], 'T', GAME_SLOT_TIMED);
     }
 
     for (i = 1; i <= GAME_SLOT_MAX; ++i)
         dialog_saveload_line(lines[n++], '0' + i, i);
 
     snprintf(lines[n++], SAVELOAD_LINE_SIZE, "%s",
-             load ? "Q. Quicksave  A. Autosave  X. Exit" : "X. Exit");
+             !load ? "X. Exit"
+             : defeat_loading ? "Q. Quick  A. Auto  T. Timed  X. Quit"
+             : "Q. Quick  A. Auto  T. Timed  X. Exit");
 
     for (i = 0; i < n; ++i)
         text[i] = lines[i];
@@ -2879,8 +2923,11 @@ dialog_saveload_key(int key)
     const char *failed_text[7] =
         { "Save current game,", "failed!", "", "", "", "", "" };
 
-    if (key == 'x')
+    if (key == 'x') {
+        if (defeat_loading)
+            exit(0);
         quit_menu();
+    }
 
     n = 0;
     if (key >= '1' && key <= '9')
@@ -2889,6 +2936,8 @@ dialog_saveload_key(int key)
         n = GAME_SLOT_QUICK;
     if (dialog_mode == DIALOG_LOAD && key == 'a')
         n = GAME_SLOT_AUTO;
+    if (dialog_mode == DIALOG_LOAD && key == 't')
+        n = GAME_SLOT_TIMED;
 
     if (n) {
 
@@ -2912,6 +2961,10 @@ dialog_saveload_key(int key)
             if (game_load(n)) {
                 quit_menu();
                 dialog_options_message_show(loaded_text);
+                if (defeat_loading) {
+                    defeat_loading = 0;
+                    game_leave_frame();
+                }
             }
             return;
         }
@@ -6874,8 +6927,13 @@ gui_frame(void)
     } else {
 
         if (lotr_key_esc()) {
-            if (dialog_mode == DIALOG_DIED)
+            if (defeat_loading)
                 exit(0);
+            if (dialog_mode == DIALOG_DIED) {
+                lotr_reset_keyboard();
+                gui_defeat_load();
+                return 1;
+            }
 #ifdef DEMO
             exit(0);
 #endif

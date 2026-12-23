@@ -40,6 +40,7 @@ extern void game_new(void);
 #define GAME_SLOT_MAX   9
 #define GAME_SLOT_QUICK 10
 #define GAME_SLOT_AUTO  11
+#define GAME_SLOT_TIMED 12      /* every few minutes of walking */
 
 /* save game */
 extern int game_save(int n);
@@ -85,6 +86,8 @@ extern void game_talk_cancel(void);
 
 /* is the game in a state that can be saved (no script, combat) */
 extern int game_can_save(void);
+extern int game_can_leave_frame(void);
+extern void game_leave_frame(void);
 
 /* name of the region map belongs to */
 extern const char *game_map_name(int map);

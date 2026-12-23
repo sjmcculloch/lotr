@@ -429,7 +429,12 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   p pause, c configure (settings screen, `dialog_settings_*` in gui.c),
   q quit. Save/load list slots 1-9 with leader, region, date;
   load also offers Q (`savegame.quick`, F5/F9) and A (`savegame.auto`,
-  written when a new map is entered, once `game_can_save()`). Saves are
+  written when a new map is entered, once `game_can_save()`) and T
+  (`savegame.timed`, every `timed_saves` = 3 minutes of walking,
+  `game_timed_save()`). After a defeat (`gui_died_show()`; setting
+  `after_defeat` = load|quit) the load list opens; a game loaded there leaves
+  whatever script or fight they died in by `game_leave_frame()` (longjmp to
+  the start of `game_next_frame()`, after `combat_abandon()`). Saves are
   plain XML, written to `.tmp` then swapped in; slots 1-9 keep a `.bak`.
   `game_open_save()` validates a file before `game_load()` touches state.
 - **Talk:** T -> `dialog_talk_main_show()` -> TALK TO WHO ->
