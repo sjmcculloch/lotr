@@ -17,7 +17,8 @@ stand and where the things that are not in the repo live.
   added: `~/.cache/lotr-fighttest/backup-before-houses2`; `whole.png` redone.
   Still the original's pixels: Rivendell and the houses of map 6 (many tiles of
   its own; some of its kit already works), Lothlorien's (set 322). Seen in the
-  harness, standing only; walking behind the furniture not looked at. The
+  harness, standing only: behind
+  a shop counter it fades, round tables and stools the order is right. The
   mill machine's three blinking lights are painted on, they no longer blink.
 - An afternoon of small rounds while Scott was away (2026-12-23, no
   credits), each installed; the exe before them is `lotr.exe.pre-loop` in
