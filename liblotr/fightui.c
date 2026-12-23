@@ -1726,6 +1726,23 @@ ring_draw(float x, float y, float w, float h, Uint32 argb)
                     y - h / 2, w, h, argb);
 }
 
+/* the ring round somebody's feet, sx, sy on from their place */
+static void
+ring_round(const Character *c, float sx, float sy, float w, float h,
+           Uint32 argb)
+{
+    /* the original draws wolves and dogs (shape 1) well to the left of
+       where they stand: up, right, down, left */
+    static const float wolf[4][2] =
+        { {-14, -5}, {-7, 1}, {-14, -5}, {-7, 1} };
+
+    if (c->shape_id == 1) {
+        sx += wolf[c->direction & 3][0];
+        sy += wolf[c->direction & 3][1];
+    }
+    ring_draw(2 * c->x + 13 + sx, 2 * c->y + 9.5f + sy, w, h, argb);
+}
+
 /* the map pixel at the screen's top left */
 /* how far on to the next tick the frame is that is shown (0: at a tick) */
 static float between = 0;
@@ -1822,8 +1839,7 @@ ground_draw(const CombatReach *reach, const Aim *aim, int ox, int oy)
         for (i = 0; i < n; ++i)
             if (!game_in_party(list[i]) && list[i] != aim->enemy
                 && combat_spell_target(aim->spell, list[i]))
-                ring_draw(2 * list[i]->x + 13 - ox,
-                          2 * list[i]->y + 9.5f - oy, 20, 13, 0x90ff4a30);
+                ring_round(list[i], -ox, -oy, 20, 13, 0x90ff4a30);
     } else if (!combat_is_busy())
         for (dy = -COMBAT_REACH; dy <= COMBAT_REACH; ++dy)
             for (dx = -COMBAT_REACH; dx <= COMBAT_REACH; ++dx) {
@@ -1842,13 +1858,12 @@ ground_draw(const CombatReach *reach, const Aim *aim, int ox, int oy)
         float sx, sy;
 
         between_shift(c, &sx, &sy);
-        ring_draw(2 * c->x + 13 - ox + sx, 2 * c->y + 9.5f - oy + sy, 20, 13,
-                  game_in_party(c) ? 0xffffc23c : 0xffff4a30);
+        ring_round(c, sx - ox, sy - oy, 20, 13,
+                   game_in_party(c) ? 0xffffc23c : 0xffff4a30);
     }
     if (aim->enemy != NULL) {
-        ring_draw(2 * aim->enemy->x + 13 - ox,
-                  2 * aim->enemy->y + 9.5f - oy, 22, 14.5f,
-                  aim->can ? 0xffff4a30 : 0xff787878);
+        ring_round(aim->enemy, -ox, -oy, 22, 14.5f,
+                   aim->can ? 0xffff4a30 : 0xff787878);
         n = aim->can && aim->spell < 0 ? combat_reach_path(reach, aim->cx, aim->cy, path,
                                          COMBAT_REACH_SIZE) : 0;
         for (i = 0; i < n; ++i)
