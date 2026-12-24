@@ -50,8 +50,11 @@
   while the map's props are shown (hd.c). Shadows of props belong in
   that clean art (they then fall under the characters too).
 
-  Image sizes are read (PNG header) when the list is read, the pixels
-  when first in view; textures are kept for the current map only, at
+  Image sizes come from sizes.txt beside the list ("<file> <width>
+  <height>" lines, made by tools/hdpack/prop_sizes.py): opening thousands of
+  files takes seconds on Windows. An image not in it has its PNG header read
+  when the list is read, and one whose size is not what it says gets its real
+  size when it is loaded. Pixels are read when nearly in view; textures are kept for the current map only, at
   most PROPS_BUDGET bytes of them (the least recently drawn go first). A
   sprite at least twice as fine as the screen needs is halved on load
   (alpha-weighted), and transparent pixels take their neighbours'
@@ -237,15 +240,125 @@ props_name_ok(const char *s)
 }
 
 
-static int
-props_find_image(const PropMap *pm, const char *name)
+/*
+  names found quickly: while a list is read
+*/
+typedef struct
 {
-    int i;
+    char name[PROPS_NAME];
+    int a, b;                   /* an image's number; or a width, height */
+} Named;
 
-    for (i = 0; i < pm->nimages; ++i)
-        if (!strcmp(pm->images[i].name, name))
-            return i;
-    return -1;
+typedef struct
+{
+    Named *item;
+    int n, size;
+    int *slot;                  /* 2 * size of them: item + 1, 0 free */
+} Names;
+
+static Names image_names, sizes;
+
+static unsigned
+names_hash(const char *s)
+{
+    unsigned h = 2166136261u;
+
+    while (*s)
+        h = (h ^ (Uint8)*s++) * 16777619u;
+    return h;
+}
+
+
+static const Named *
+names_find(const Names *t, const char *name)
+{
+    unsigned i;
+
+    if (t->size == 0)
+        return NULL;
+    for (i = names_hash(name) % (2 * t->size); t->slot[i];
+         i = (i + 1) % (2 * t->size))
+        if (!strcmp(t->item[t->slot[i] - 1].name, name))
+            return &t->item[t->slot[i] - 1];
+    return NULL;
+}
+
+
+static void
+names_place(Names *t, int k)
+{
+    unsigned i = names_hash(t->item[k].name) % (2 * t->size);
+
+    while (t->slot[i])
+        i = (i + 1) % (2 * t->size);
+    t->slot[i] = k + 1;
+}
+
+
+static int
+names_add(Names *t, const char *name, int a, int b)
+{
+    int k;
+
+    if (t->n == t->size) {
+        int size = t->size ? 2 * t->size : 1024;
+        Named *item = realloc(t->item, size * sizeof(Named));
+        int *slot;
+
+        if (item == NULL)
+            return 0;
+        t->item = item;
+        if ((slot = calloc(2 * size, sizeof(int))) == NULL)
+            return 0;
+        free(t->slot);
+        t->slot = slot;
+        t->size = size;
+        for (k = 0; k < t->n; ++k)
+            names_place(t, k);
+    }
+    snprintf(t->item[t->n].name, PROPS_NAME, "%s", name);
+    t->item[t->n].a = a;
+    t->item[t->n].b = b;
+    names_place(t, t->n++);
+    return 1;
+}
+
+
+static void
+names_free(Names *t)
+{
+    free(t->item);
+    free(t->slot);
+    memset(t, 0, sizeof(*t));
+}
+
+
+/* sizes.txt, if there is one */
+static void
+props_read_sizes(const char *dir)
+{
+    char path[1200], buf[256], name[PROPS_NAME];
+    FILE *f;
+    int w, h;
+
+    snprintf(path, sizeof(path), "%s/sizes.txt", dir);
+    if ((f = fopen(path, "rb")) == NULL)
+        return;
+    while (fgets(buf, sizeof(buf), f) != NULL)
+        if (sscanf(buf, "%63s %d %d", name, &w, &h) == 3 && w > 0 && h > 0
+            && w <= 4096 && h <= 4096 && names_find(&sizes, name) == NULL)
+            names_add(&sizes, name, w, h);
+    fclose(f);
+}
+
+
+/* the number of image name, -1 if there is none */
+static int
+props_find_image(const char *name)
+{
+    const Named *k = names_find(&image_names, name);
+
+    return k ? k->a : -1;
 }
 
 
@@ -266,6 +379,7 @@ props_parse_image(PropMap *pm, char **p, const char *dir, const char *path,
     PropImage im;
     char *name = props_token(p), *file = props_token(p), *t;
     char full[1400];
+    const Named *size;
     int n, i, j;
 
     memset(&im, 0, sizeof(im));
@@ -275,7 +389,7 @@ props_parse_image(PropMap *pm, char **p, const char *dir, const char *path,
         props_error(path, line, "bad image name or file", errors);
         return;
     }
-    if (props_find_image(pm, name) >= 0) {
+    if (props_find_image(name) >= 0) {
         props_error(path, line, "image named twice", errors);
         return;
     }
@@ -319,7 +433,11 @@ props_parse_image(PropMap *pm, char **p, const char *dir, const char *path,
     }
 
     snprintf(full, sizeof(full), "%s/%s", dir, file);
-    if (!stbi_info(full, &im.w, &im.h, &n) || im.w <= 0 || im.h <= 0) {
+    if ((size = names_find(&sizes, file)) != NULL) {
+        im.w = size->a;
+        im.h = size->b;
+    } else if (!stbi_info(full, &im.w, &im.h, &n) || im.w <= 0
+               || im.h <= 0) {
         if (++*errors <= PROPS_ERRORS)
             fprintf(stderr, "lotr: hd: %s:%d: cannot read %s: %s\n", path,
                     line, full, stbi_failure_reason());
@@ -336,7 +454,20 @@ props_parse_image(PropMap *pm, char **p, const char *dir, const char *path,
             return;
         pm->images = a;
     }
+    if (!names_add(&image_names, im.name, pm->nimages, 0))
+        return;
     pm->images[pm->nimages++] = im;
+}
+
+
+/* where on the map it is drawn */
+static void
+props_box(Prop *pr, const PropImage *im)
+{
+    pr->x0 = pr->x - im->ax * pr->scale / im->ppg;
+    pr->y0 = pr->y - im->ay * pr->scale / im->ppg;
+    pr->x1 = pr->x0 + im->w * pr->scale / im->ppg;
+    pr->y1 = pr->y0 + im->h * pr->scale / im->ppg;
 }
 
 
@@ -347,12 +478,11 @@ props_parse_prop(PropMap *pm, char **p, const char *path, int line,
 {
     Prop pr;
     char *t;
-    const PropImage *im;
 
     memset(&pr, 0, sizeof(pr));
     pr.scale = 1;
     if ((t = props_token(p)) == NULL
-        || (pr.image = props_find_image(pm, t)) < 0) {
+        || (pr.image = props_find_image(t)) < 0) {
         props_error(path, line, "no such image (images go first)", errors);
         return;
     }
@@ -382,11 +512,7 @@ props_parse_prop(PropMap *pm, char **p, const char *path, int line,
         props_error(path, line, "too many props", errors);
         return;
     }
-    im = &pm->images[pr.image];
-    pr.x0 = pr.x - im->ax * pr.scale / im->ppg;
-    pr.y0 = pr.y - im->ay * pr.scale / im->ppg;
-    pr.x1 = pr.x0 + im->w * pr.scale / im->ppg;
-    pr.y1 = pr.y0 + im->h * pr.scale / im->ppg;
+    props_box(&pr, &pm->images[pr.image]);
 
     if (pm->nprops % 256 == 0) {
         Prop *a = realloc(pm->props, (pm->nprops + 256) * sizeof(Prop));
@@ -472,6 +598,7 @@ props_index(int map)
         fclose(f);
         return;
     }
+    props_read_sizes(dir);
     while (fgets(buf, sizeof(buf), f) != NULL) {
         char *p = buf, *t;
         size_t n = strlen(buf);
@@ -495,6 +622,8 @@ props_index(int map)
             props_error(path, line, "unknown entry", &errors);
     }
     fclose(f);
+    names_free(&image_names);
+    names_free(&sizes);
     if (errors > PROPS_ERRORS)
         fprintf(stderr, "lotr: hd: %s: %d bad lines in all\n", path, errors);
     fprintf(stderr, "lotr: hd: map %d: %d props, %d images in %s\n", map,
@@ -742,10 +871,15 @@ props_texture(PropImage *im, int map, int k)
         return NULL;
     }
     if (w != im->w || h != im->h) {
-        fprintf(stderr, "lotr: hd: %s changed size\n", path);
-        im->failed = 1;
-        stbi_image_free(data);
-        return NULL;
+        PropMap *pm = maps[map];        /* sizes.txt is not up to date */
+
+        fprintf(stderr, "lotr: hd: %s is %dx%d, not %dx%d\n", path, w, h,
+                im->w, im->h);
+        im->w = w;
+        im->h = h;
+        for (n = 0; n < pm->nprops; ++n)
+            if (&pm->images[pm->props[n].image] == im)
+                props_box(&pm->props[n], im);
     }
     props_mask(im, data, w, h); /* props_bleed() leaves the alpha */
     for (n = 0; n < level; ++n)

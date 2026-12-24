@@ -633,6 +633,10 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   rock cells (large tile 0) only within `--margin` 4x2 cells of anything
   else (all five ~0.8 GB; write to a real disk, WSL's /tmp is a RAM
   disk).
+  `hd/props/<map>/sizes.txt` ("<file> <w> <h>", made by
+  `tools/hdpack/prop_sizes.py HD/props/<map>`): run it whenever props.txt or
+  its pictures change; without it every picture's header is opened when the
+  map is entered (2-3 s on Windows), a wrong size corrects itself.
   Read ahead (`hdload.c`): a low-priority thread reads and decodes the cell
   art and props up to 128 map pixels outside the window
   (`hd_cells_ahead()`, `hdprops_ahead()`, asked every frame);
