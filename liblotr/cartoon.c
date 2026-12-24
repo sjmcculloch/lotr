@@ -173,6 +173,7 @@ cartoon_play(char *name)
     int counters[MAXRESOURCES];
     int returns[MAXRESOURCES];
     int return_pos;
+    int part;                   /* of the film, now playing */
     Pixmap *creditpixmap = NULL;
     char text[TEXTMAX + 1];
     /* double buffer screen */
@@ -210,6 +211,7 @@ cartoon_play(char *name)
     graphics_update_screen();
 
     while (archivepos < archive->size && !lotr_key_esc()) {
+        part = archivepos;
         data = decompress_idxarchive(archive, archivepos, &size);
         /* data are freed by cartoondesc_free */
 
@@ -492,6 +494,15 @@ cartoon_play(char *name)
 
                     cartoondesc_goto(cartoondesc, command->data[0]);
 
+                    /* the ending's last picture ("Coming soon from Interplay!")
+                       blinks for ever and asks for no key: any key or click
+                       ends it */
+                    if (part == 33 && command->data[0] == 0x133
+                        && !strcmp(name, "cart11") && lotr_kb_hit()) {
+                        lotr_reset_keyboard();
+                        cartoondesc_finish(cartoondesc);
+                    }
+
                     break;
 
 
@@ -533,6 +544,14 @@ cartoon_play(char *name)
                     checkregister(i);
 
                     registers[i] = lotr_get_key();
+
+                    /* the ending and the one after a defeat wait for Space
+                       or Enter this way; a click does as well */
+                    if (registers[i] == 0
+                        && (l = lotr_get_mouse(&j, &k)) != 0
+                        && l != LOTR_MOUSE_WHEEL_UP
+                        && l != LOTR_MOUSE_WHEEL_DOWN)
+                        registers[i] = ' ';
 
 
                     break;
