@@ -241,6 +241,8 @@ the old menu.
            gives everyone else 1-6 life, and the word Elbereth drives one
            Nazgul from the fight (once, no life). The other spells do
            nothing in a fight. The original fight screen has them too.
+           Outside fights Healing Hand heals the others in the same way,
+           and Illuminate lights the dark.
 The last three blows are written at the right. Arrow keys and the letters
 work as before. Dodge and Block protect better than in 1990, when they
 gave only 3% and 2%.

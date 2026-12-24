@@ -142,7 +142,7 @@ at a data folder.
   a click on the leader while the current spot waits at an ACTION
   (`spot_waiting_actions()`) lists only what the party can do: Skill
   (a member has it), Use <item> (a member carries it), Cast <spell> (a
-  member knows it, life > 5), plus Get / Buy when `spot_get_objects()`
+  member knows it), plus Get / Buy when `spot_get_objects()`
   has something; wildcard entries and other types are left out. Rows
   run DIALOG_SKILL's / DIALOG_USE's spot_action call, `gui_cast_spell()`
   (shared with DIALOG_MAGIC outside combat) or `dialog_get_show()` with
@@ -289,7 +289,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   Firefinger 3-18, Vinecrush and Winterchill 2-12 at one foe anywhere in
   the fight, Healing Hand 1-6 to everyone else in the party, Illuminate
   light (no turn), Elbereth makes a Nazgul (0x95) flee and is used up;
-  all others do nothing there. Words ("!") cost no life. Nobody left
+  all others do nothing there. On the map (`gui_cast_spell()`) the same cost,
+  and Healing Hand and Illuminate work; a script waiting for a spell gets it
+  however weak the caster is. Words ("!") cost no life. Nobody left
   standing = the
   fight is lost: the knocked out die, those who escaped live.
 - **Harder late fights** (setting `late_fights` = original|harder, default

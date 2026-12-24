@@ -4491,8 +4491,6 @@ gui_here_who(int kind, int what, int *index)
                 return c;
             }
         } else {
-            if (c->life <= 5)
-                continue;       /* MAGIC does nothing then */
             for (j = 0; j < c->spells_num; ++j)
                 if (c->spells[j] == what)
                     break;
@@ -5461,10 +5459,19 @@ static void
 gui_cast_spell(Character *character, int index)
 {
     int spell_code = character->spells[index];
-    int i;
+    int weak = 0;
+    int i, n, cost, least, most, amount;
+    Character *party[LOTR_PARTY_SIZE];
+    char text[100];
 
-    if (object_name(spell_code)[0] != '!')
-        character->life -= lotr_rnd(4);
+    /* as the original: more than 5 life must be left, else it costs nothing
+       and fails, except where a script waits for this spell */
+    if (object_name(spell_code)[0] != '!') {
+        cost = lotr_rnd(4);
+        weak = character->life - 5 <= cost;
+        if (!weak)
+            character->life -= cost;
+    }
 
     if (spot_has_action(game_get_actual_spot(), SPOT_ACTION_MAGIC,
                         spell_code, 0xff)) {
@@ -5478,9 +5485,32 @@ gui_cast_spell(Character *character, int index)
                     0xff);
     } else {
         quit_menu();
+        if (weak) {
+            music_spell_failed();
+            gui_message("The spell fails: too little life left.", 1);
+            return;
+        }
         if (spell_code == SPELL_ILLUMINATE) {
             music_spell_performed();
             map_set_light(2);
+            return;
+        }
+        if (combat_spell(spell_code, &least, &most) == COMBAT_SPELL_HEAL) {
+            /* the others of the party, near or not */
+            music_spell_performed();
+            n = game_get_party_characters(party);
+            for (i = 0; i < n; ++i) {
+                if (party[i] == character || party[i]->life <= 0
+                    || party[i]->life >= party[i]->end)
+                    continue;
+                amount = least - 1 + lotr_rnd(most - least + 1);
+                party[i]->life += amount;
+                if (party[i]->life > party[i]->end)
+                    party[i]->life = party[i]->end;
+            }
+            snprintf(text, sizeof(text), "%s heals the others.",
+                     character->name);
+            gui_message(text, 1);
             return;
         }
         music_spell_failed();
@@ -5900,12 +5930,12 @@ dialog_list_key(int key)
             return;
 
         case DIALOG_MAGIC:
-            if (choosed_character->life <= 5)
-                break;
             if (!combat_get_mode()) {
                 gui_cast_spell(choosed_character, code);
                 return;
             }
+            if (choosed_character->life <= 5)
+                break;
             /* in a fight, as the original */
             spell_code = choosed_character->spells[code];
             switch (combat_spell(spell_code, &i, &item)) {
