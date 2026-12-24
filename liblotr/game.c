@@ -2061,7 +2061,7 @@ game_cross_to(int gx, int gy)
 int
 game_travel_to(int mx, int my)
 {
-    int gx, gy, sx, sy, r, x, y, pass, tried = 0, near = 0;
+    int gx, gy, sx, sy, r, x, y, pass, tried = 0, found = 0;
 
     game_walk_cancel();
     if (leader == NULL || combat_get_mode() || game_spot_running)
@@ -2077,12 +2077,12 @@ game_travel_to(int mx, int my)
         return 0;
 
     /* the free cell nearest the click: is there only a way over a crossing? */
-    for (r = 0; r <= TRAVEL_REACH && !near; ++r)
-        for (y = gy - r; y <= gy + r && !near; ++y)
-            for (x = gx - r; x <= gx + r && !near;
+    for (r = 0; r <= TRAVEL_REACH && !found; ++r)
+        for (y = gy - r; y <= gy + r && !found; ++y)
+            for (x = gx - r; x <= gx + r && !found;
                  x += abs(y - gy) == r || r == 0 ? 1 : 2 * r)
                 if (travel_free(x, y)) {
-                    near = 1;
+                    found = 1;
                     memset(travel_steps, 0, TRAVEL_SIZE);
                     if (!travel_plan(x, y, sx, sy)
                         && travel_cross(x, y, sx, sy))
