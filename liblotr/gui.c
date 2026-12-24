@@ -1534,6 +1534,14 @@ dialog_message_key(int key)
 void
 gui_question(char *text)
 {
+    static char asked[2048];
+
+    /* two in Lothlorien do not say what to press */
+    if (!PIXEL_PRECISE && strstr(text, "(Y/N)") == NULL
+        && strlen(text) + 7 < sizeof(asked)) {
+        snprintf(asked, sizeof(asked), "%s (Y/N)", text);
+        text = asked;
+    }
     gui_message(text, 0);
     lotr_reset_keyboard();
     dialog_mode = DIALOG_MESSAGE_YN;
@@ -1686,6 +1694,16 @@ gui_paragraph_scroll(void)
         lines++;
     }
 
+    /* the book's questions do not say what to press, and without it there
+       is nothing to click either */
+    if (!PIXEL_PRECISE && gui_paragraph_isquestion
+        && paragraphs[gui_paragraph_pos] == 0x10
+        && lines + 2 <= MAX_MESSAGELINES) {
+        if ((lines + 4) * SCROLL_ELEMENT_SIZE <= screen_height)
+            formatted_text[lines++] = "";
+        formatted_text[lines++] = "             (Y/N)";
+    }
+
     x = (screen_width - (width + 2) * SCROLL_ELEMENT_SIZE) / 2;
     y = (screen_height - (lines + 2) * SCROLL_ELEMENT_SIZE) / 2;
 
@@ -1694,24 +1712,14 @@ gui_paragraph_scroll(void)
 
 
 
-/*
-  shows a paragraph
-*/
-
-void
-gui_paragraph(int num)
+static void
+gui_paragraph_start(int num, int question)
 {
-
-    if (paragraphs == NULL) {
-        gui_message(game_get_paragraph_text(num, 0), 0);
-        return;
-    }
-
 
     if (num < 0 || num > PARAGRAPHS_NUM)
         num = 0;
 
-    gui_paragraph_isquestion = 0;
+    gui_paragraph_isquestion = question;
     gui_paragraph_pos = paragraphs_off[num];
 
     gui_paragraph_scroll();
@@ -1729,6 +1737,23 @@ gui_paragraph(int num)
 
 
 /*
+  shows a paragraph
+*/
+
+void
+gui_paragraph(int num)
+{
+    if (paragraphs == NULL) {
+        gui_message(game_get_paragraph_text(num, 0), 0);
+        return;
+    }
+
+    gui_paragraph_start(num, 0);
+}
+
+
+
+/*
   shows a question paragraph
 */
 
@@ -1740,8 +1765,7 @@ gui_paragraph_question(int num)
         return;
     }
 
-    gui_paragraph(num);
-    gui_paragraph_isquestion = 1;
+    gui_paragraph_start(num, 1);
 
     if (dialog_mode != DIALOG_PARAGRAPH) {
         lotr_reset_keyboard();
