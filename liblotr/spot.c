@@ -3008,7 +3008,7 @@ spot_scan(CommandSpot *spot, int *flags, int *types, int *whats, int max)
 int
 spot_moves_on_entry(CommandSpot *spot)
 {
-    int k;
+    int k, who;
 
 #ifdef EXTENDED
     if (spot->pythonspot)
@@ -3019,7 +3019,12 @@ spot_moves_on_entry(CommandSpot *spot)
             case COMMAND_ACTION:
                 return 0;
             case COMMAND_TELEPORT:
-                return 1;
+                /* (not somebody who only appears there) */
+                who = spot->data[spot->command_start[k] + 8];
+                if (who >= 0xf0 || (game_get_leader() != NULL
+                                    && who == game_get_leader()->id))
+                    return 1;
+                break;
         }
     return 0;
 }
