@@ -849,7 +849,8 @@ map_character_hover(int sx, int sy, int *box_out)
             if (x < box[0] - slack || x >= box[0] + box[2] + slack
                 || y < box[1] - slack || y >= box[1] + box[3] + slack)
                 continue;
-            if (slack && game_in_party(character))
+            /* in a fight only foes are clicked, also behind the party */
+            if ((slack || combat_get_mode()) && game_in_party(character))
                 continue;
             box_out[0] = box[0] + map_view_left;
             box_out[1] = box[1] + map_view_top;
