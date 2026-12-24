@@ -186,7 +186,9 @@ at a data folder.
   (`game_follow_waits()`, 3 cells apart, 2 in a party over 5); when the
   leader has stood 4 ticks who is too close steps aside to the nearest
   ground with room (`game_follow_aside()`, up to 8 steps, through the
-  party); without room they stay. After a teleport too.
+  party); without room they stay. After a teleport too. Outside fights the
+  leader is never held by somebody they already stand on (sent away in a
+  doorway one step wide: `map_can_move_to()`).
 - **Party bar** (`partybar.c`, setting `menu_bar` = original|party,
   default original, row "Menu bar"): with party, `main_menu_draw()`
   draws it instead (`party_bar_show()` in gui.c) and `map_display()`

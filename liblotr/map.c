@@ -1839,8 +1839,15 @@ map_can_move_to(Character *character, int x, int y)
             continue;
 
         if (abs(x * 4 - map_characters[id][MAP_CHAR_X]) < 4
-            && abs(y * 4 - map_characters[id][MAP_CHAR_Y]) < 4)
+            && abs(y * 4 - map_characters[id][MAP_CHAR_Y]) < 4) {
+            /* whoever the leader stands on already (sent away in a narrow
+               doorway) does not hold them there */
+            if (!combat_get_mode() && isleader
+                && abs(character->x - map_characters[id][MAP_CHAR_X]) < 4
+                && abs(character->y - map_characters[id][MAP_CHAR_Y]) < 4)
+                continue;
             return 0;
+        }
     }
 
     if (map_terrain_free(x, y))
