@@ -2676,14 +2676,18 @@ spot_continue(CommandSpot *spot)
                     x = readint(spot->data + i + 4 * j + 6);
                     y = readint(spot->data + i + 4 * j + 8);
                     if (relative) {
+                        /* 16 bits, signed */
                         if (x > 0x8000)
-                            x = x - 0xffff;
+                            x = x - 0x10000;
                         if (y > 0x8000)
-                            y = y - 0xffff;
+                            y = y - 0x10000;
                         x += leader->x;
                         y += leader->y;
-                        /* FIXME do not set enemies to the wall */
                     }
+                    /* tentacles come out of the water; nobody else is put
+                       into a wall or the like: towards the leader, then */
+                    if (character->type_id != 0x9e)
+                        map_place_towards(leader, &x, &y);
                     character->x = x;
                     character->y = y;
 

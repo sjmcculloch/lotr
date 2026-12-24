@@ -304,6 +304,9 @@ extern int map_character_hover(int sx, int sy, int *box);
    test of map_can_move_to, characters not counted) */
 extern int map_terrain_free(int x, int y);
 
+/* a place a script puts somebody: off blocked ground, towards "to" */
+extern void map_place_towards(const Character *to, int *px, int *py);
+
 /* mouse: the smallest enabled spot of this map with a rectangle within
    slack of character position x, y; rect gets that rectangle (x, y, w,
    h: x..x+w, y..y+h, as a character's x, y is tested). NULL if none */

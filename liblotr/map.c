@@ -1877,6 +1877,29 @@ map_terrain_free(int x, int y)
 
 
 /*
+  where a script puts somebody: from blocked ground a cell at a time
+  slantwise to where the leader stands, as the original does, to the first
+  place one can stand on (the original's ground, whatever the look). It has no
+  end in the original; here they stay where the script said after 64.
+*/
+void
+map_place_towards(const Character *to, int *px, int *py)
+{
+    int x = *px, y = *py;
+    int dx = x < to->x ? 4 : -4;
+    int dy = y < to->y ? 4 : -4;
+    int i;
+
+    for (i = 0; i < 64; ++i, x += dx, y += dy)
+        if (map_ground_free(x / 4, y / 4, 0)) {
+            *px = x;
+            *py = y;
+            return;
+        }
+}
+
+
+/*
   get number of command spots for a map
 */
 int
@@ -2286,13 +2309,17 @@ map_character_teleport(Character *character, int rel, int x, int y, int dir,
     character->actived = 1;
 
     if (rel) {
-        if (x > 0x8000)
-            character->x = leader->x + x - 0xffff;
+        if (x == 0xffff)       /* this one stays */
+            character->x = leader->x;
+        else if (x > 0x8000)   /* 16 bits, signed */
+            character->x = leader->x + x - 0x10000;
         else
             character->x = leader->x + x;
 
-        if (y > 0x8000)
-            character->y = leader->y + y - 0xffff;
+        if (y == 0xffff)       /* this one stays */
+            character->y = leader->y;
+        else if (y > 0x8000)   /* 16 bits, signed */
+            character->y = leader->y + y - 0x10000;
         else
             character->y = leader->y + y;
 

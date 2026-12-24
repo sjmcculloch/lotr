@@ -394,7 +394,10 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   f9, fe who did it, ff all but them) into people; NPC_CHANGE_STAT is random
   between its 5th and 4th byte, per person; SET_FLAGS (0),0x84 makes a member
   leave and fight (`spot_turn_hostile()`); a leaver hands over the Ring
-  (`spot_keep_ring()`), and with DISMISS's second byte their things. REGISTER
+  (`spot_keep_ring()`), and with DISMISS's second byte their things. Offsets of NPC_CREATE
+  and TELEPORT are signed 16 bit (0xffff in TELEPORT: this one stays);
+  NPC_CREATE steps off blocked ground towards the leader
+  (`map_place_towards()`; not tentacles). REGISTER
   is per pair of maps, GAME_REG global. Winning the last fight (13:9) after
   the wizard staff goes on to the ending; the original stopped there.
 - **Hover names:** `lotr_mouse_position()` (contract) gives the pointer
