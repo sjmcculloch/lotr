@@ -170,7 +170,11 @@ static void gui_quickload(void);
 
 Pixmap *gui_components[GUI_COMP_NUM] = { NULL };
 int gui_comp_widths[GUI_COMP_NUM] = { /*00 */ 5,
+#ifdef CD_VERSION
+    /*01 */ 256,        /* 8 directions, dark and lit, 16x16; not used */
+#else
     /*01 */ 160,
+#endif
     /*02 */ 320,
     /*03 */ 8,
     /*04 */ 6,
