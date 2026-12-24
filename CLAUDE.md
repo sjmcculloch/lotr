@@ -782,6 +782,17 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   ignored, spots that teleport on entry shut; ~5 ms, 20 at worst), then
   `game_travel_frame()` feeds legs of 100 steps to the ordinary walk. Any
   message on the way only pauses it; keys, clicks, fights, being moved end it.
+- **Crossings:** `spot_crossing()` tells which spots carry the leader over
+  water or a gap when they step in heading one way (relative TELEPORT; the
+  Ford 6:1e, Lothlorien's gates 10:16 1c 29 2c, 3:6; not those that wait for
+  a skill). Ground that can only be reached over one: `game_walk_to()`
+  (`game_cross_to()`, at most 80 steps to it) and `game_travel_to()` plan the
+  way to the cell before it (`travel_cross()`), `game_cross_frame()` steps in
+  and goes on from the other side. Standing in the twin spot after landing
+  they step out and in again. Harness: each, both ways (but 10:2c, which its
+  script keeps shut until register 4 is set).
+- **Questions:** all end in "(Y/N)", which is what is clicked: added to the
+  book's (paragraphs 3, 50, 251) and to two in Lothlorien.
 - **Settings:** `lotr_setting_get/set()` in `utils.c` read and rewrite
   `settings.txt` ("key = value", other lines kept): next to the exe on
   Windows, `~/.lotr` elsewhere. Keys: `display`, `fullscreen` (F11 too),

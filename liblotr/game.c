@@ -1115,6 +1115,11 @@ static int between_ok = 0;
 static unsigned between_generation = 0;
 static int between_cost = 0;      /* ms the last in-between present took */
 static int walk_follow = 0;     /* the button is still held */
+/* a way over a crossing (spot_crossing()): 1 on the way to it, 2 stepping
+   in; then on to its goal */
+static int cross_on = 0;
+static int cross_dir, cross_x, cross_y, cross_wait;
+static int cross_goal_x, cross_goal_y;
 static int walk_goal_x, walk_goal_y;
 static int walk_spot = 0;       /* the goal is inside walk_spot_rect */
 static int walk_spot_rect[4];   /* x, y, w, h in character positions */
@@ -1194,13 +1199,14 @@ game_walk_cancel(void)
     talk_slot = -1;
     talk_paused = 0;
     travel_on = 0;
+    cross_on = 0;
 }
 
 
 void
 game_talk_cancel(void)
 {
-    if (talk_target >= 0 || travel_on)
+    if (talk_target >= 0 || travel_on || cross_on)
         game_walk_cancel();
 }
 
@@ -1500,10 +1506,13 @@ game_click_spot(int sx, int sy)
 }
 
 
+static int game_cross_to(int gx, int gy);
+
 void
 game_walk_to(int sx, int sy, int spots)
 {
     travel_on = 0;
+    cross_on = 0;
     talk_target = -1;           /* a new click: forget whom to talk to */
     talk_slot = -1;
     talk_paused = 0;
@@ -1529,6 +1538,10 @@ game_walk_to(int sx, int sy, int spots)
             map_spot_near(walk_goal_x * 4 + 2, walk_goal_y * 4 + 2,
                           WALK_SPOT_SLACK, walk_spot_rect)) != NULL)
         walk_spot = 1;
+    /* over the ford or a gap, if that is the only way */
+    if (spots && !walk_spot && map_terrain_free(walk_goal_x, walk_goal_y)
+        && game_cross_to(walk_goal_x, walk_goal_y))
+        return;
     walk_active = 1;
     walk_follow = 1;
     walk_path_len = walk_path_pos = 0;  /* planned at the next step */
@@ -1904,19 +1917,156 @@ travel_plan(int gx, int gy, int sx, int sy)
 }
 
 
+#define TRAVEL_SIZE (TRAVEL_W * TRAVEL_H * sizeof(int))
+
+static void
+travel_room(void)
+{
+    if (travel_steps == NULL) {
+        travel_steps = lotr_malloc(TRAVEL_SIZE);
+        travel_queue = lotr_malloc(TRAVEL_SIZE);
+    }
+}
+
+static void
+travel_begin(void)
+{
+    travel_on = 1;
+    travel_tries = 0;
+    travel_best = TRAVEL_W * TRAVEL_H;
+}
+
+
+/*
+  crossings: spots that carry the party over water or a gap when they step
+  in from one side. The steps from the goal are counted (travel_steps), and
+  the leader's cell is not among them: is there a crossing that lands them
+  there? Then the way to the cell before it is planned, game_cross_frame()
+  steps in and goes on to the goal from the other side
+*/
+
+#define CROSS_MAX 24
+#define CROSS_NEAR 80           /* steps to it, for a click on the screen */
+
+static int
+travel_cross(int gx, int gy, int sx, int sy)
+{
+    struct {
+        int x, y, dir, cost;
+    } way[CROSS_MAX], w;
+    int ways = 0, i, j, k, n, x, y, x0, y0, x1, y1, dir, dx, dy, lx, ly;
+    int px, py, steps;
+
+    for (i = 0; i < map_num_spots; ++i) {
+        CommandSpot *spot = map_spots[i];
+
+        if (!spot->flag || spot->map != game_map_id)
+            continue;
+        for (n = 0; spot_crossing(spot, n, &dir, &dx, &dy); ++n)
+            for (j = 5; j + 6 < spot->headersize; j += 6) {
+                /* the cells a leader standing on whole cells is in it */
+                x0 = spot->data[j] + 0x100 * spot->data[j + 1];
+                y0 = spot->data[j + 2] + 0x100 * spot->data[j + 3];
+                x1 = (x0 + spot->data[j + 4]) / 4;
+                y1 = (y0 + spot->data[j + 5]) / 4;
+                x0 = (x0 + 3) / 4;
+                y0 = (y0 + 3) / 4;
+                /* the best cell of the edge they step in over */
+                w.cost = -1;
+                for (y = y0; y <= y1; ++y)
+                    for (x = x0; x <= x1; ++x) {
+                        if ((dir == CHARACTER_LEFT && x != x1)
+                            || (dir == CHARACTER_RIGHT && x != x0)
+                            || (dir == CHARACTER_UP && y != y1)
+                            || (dir == CHARACTER_DOWN && y != y0))
+                            continue;
+                        px = x + (dir == CHARACTER_LEFT)
+                            - (dir == CHARACTER_RIGHT);
+                        py = y + (dir == CHARACTER_UP)
+                            - (dir == CHARACTER_DOWN);
+                        lx = x + dx / 4;
+                        ly = y + dy / 4;
+                        if (lx < 0 || ly < 0 || lx > WALK_LAST_X
+                            || ly > WALK_LAST_Y || !travel_free(x, y)
+                            || !travel_free(px, py))
+                            continue;
+                        steps = travel_steps[ly * TRAVEL_W + lx];
+                        if (steps < 2)
+                            continue;
+                        steps += abs(px - sx) + abs(py - sy);
+                        if (w.cost < 0 || steps < w.cost) {
+                            w.x = px;
+                            w.y = py;
+                            w.dir = dir;
+                            w.cost = steps;
+                        }
+                    }
+                if (w.cost < 0 || ways == CROSS_MAX)
+                    continue;
+                for (k = ways++; k > 0 && way[k - 1].cost > w.cost; --k)
+                    way[k] = way[k - 1];
+                way[k] = w;
+            }
+    }
+
+    for (k = 0; k < ways; ++k) {
+        memset(travel_steps, 0, TRAVEL_SIZE);
+        travel_shut_doors(way[k].x, way[k].y, sx, sy);
+        if (!travel_plan(way[k].x, way[k].y, sx, sy))
+            continue;
+        cross_on = 1;
+        cross_wait = 0;
+        cross_dir = way[k].dir;
+        cross_x = way[k].x;
+        cross_y = way[k].y;
+        cross_goal_x = gx;
+        cross_goal_y = gy;
+        travel_begin();
+        return 1;
+    }
+    return 0;
+}
+
+
+/* a click on ground that can only be reached over a crossing */
+static int
+game_cross_to(int gx, int gy)
+{
+    int i, sx, sy, dir, dx, dy;
+
+    if (gui_mode() || game_spot_running)
+        return 0;
+    for (i = 0; i < map_num_spots; ++i)
+        if (map_spots[i]->flag && map_spots[i]->map == game_map_id
+            && spot_crossing(map_spots[i], 0, &dir, &dx, &dy))
+            break;
+    game_leader_stand(&sx, &sy);
+    sx /= 4;
+    sy /= 4;
+    if (i == map_num_spots || sx < 0 || sy < 0 || sx > WALK_LAST_X
+        || sy > WALK_LAST_Y || !travel_free(gx, gy))
+        return 0;
+    travel_room();
+    memset(travel_steps, 0, TRAVEL_SIZE);
+    if (travel_plan(gx, gy, sx, sy) || !travel_cross(gx, gy, sx, sy))
+        return 0;
+    if (travel_steps[sy * TRAVEL_W + sx] > CROSS_NEAR) {
+        travel_on = cross_on = 0;       /* no trek for a click nearby */
+        return 0;
+    }
+    return 1;
+}
+
+
 int
 game_travel_to(int mx, int my)
 {
-    int gx, gy, sx, sy, r, x, y, pass, tried = 0;
-    size_t size = TRAVEL_W * TRAVEL_H * sizeof(int);
+    int gx, gy, sx, sy, r, x, y, pass, tried = 0, near = 0;
 
     game_walk_cancel();
     if (leader == NULL || combat_get_mode() || game_spot_running)
         return 0;
-    if (travel_steps == NULL) {
-        travel_steps = lotr_malloc(size);
-        travel_queue = lotr_malloc(size);
-    }
+    travel_room();
     /* the feet, as game_walk_goal() */
     gx = (mx - 12) / 8;
     gy = (my - 12) / 8;
@@ -1926,9 +2076,22 @@ game_travel_to(int mx, int my)
     if (sx < 0 || sy < 0 || sx > WALK_LAST_X || sy > WALK_LAST_Y)
         return 0;
 
+    /* the free cell nearest the click: is there only a way over a crossing? */
+    for (r = 0; r <= TRAVEL_REACH && !near; ++r)
+        for (y = gy - r; y <= gy + r && !near; ++y)
+            for (x = gx - r; x <= gx + r && !near;
+                 x += abs(y - gy) == r || r == 0 ? 1 : 2 * r)
+                if (travel_free(x, y)) {
+                    near = 1;
+                    memset(travel_steps, 0, TRAVEL_SIZE);
+                    if (!travel_plan(x, y, sx, sy)
+                        && travel_cross(x, y, sx, sy))
+                        return 1;
+                }
+
     for (pass = 0; pass < 2; ++pass) {
         /* the free cell nearest the click that can be walked to */
-        memset(travel_steps, 0, size);
+        memset(travel_steps, 0, TRAVEL_SIZE);
         if (pass == 0)
             travel_shut_doors(gx, gy, sx, sy);
         for (r = 0; r <= TRAVEL_REACH && tried < 24; ++r)
@@ -1939,14 +2102,62 @@ game_travel_to(int mx, int my)
                         && travel_steps[y * TRAVEL_W + x] == TRAVEL_NONE) {
                         ++tried;
                         if (travel_plan(x, y, sx, sy)) {
-                            travel_on = 1;
-                            travel_tries = 0;
-                            travel_best = TRAVEL_W * TRAVEL_H;
+                            travel_begin();
                             return 1;
                         }
                     }
     }
+
     return 0;
+}
+
+
+/* before the crossing: step in; carried over: on to the goal */
+static void
+game_cross_frame(void)
+{
+    int x, y, gx, gy;
+
+    if (!cross_on || travel_on || walk_active || game_spot_running
+        || leader == NULL || leader->action != CHARACTER_STAY || gui_mode())
+        return;
+    x = leader->x / 4;
+    y = leader->y / 4;
+    if (cross_on == 1) {
+        if (x != cross_x || y != cross_y) {
+            cross_on = 0;       /* did not get there */
+            return;
+        }
+        cross_on = 2;
+        walk_x = x;
+        walk_y = y;
+        walk_path[0] = cross_dir;
+        walk_path_len = 1;
+        walk_path_pos = 0;
+        walk_goal_x = x + (cross_dir == CHARACTER_RIGHT)
+            - (cross_dir == CHARACTER_LEFT);
+        walk_goal_y = y + (cross_dir == CHARACTER_DOWN)
+            - (cross_dir == CHARACTER_UP);
+        walk_spot = walk_door = 0;
+        walk_spot_target = NULL;
+        walk_shop_id = -1;
+        walk_follow = 0;
+        walk_active = 1;
+        return;
+    }
+    if (abs(x - cross_x) + abs(y - cross_y) <= 2) {
+        /* the script starts once they stand in it, or keeps them here */
+        if (++cross_wait > 6)
+            cross_on = 0;
+        return;
+    }
+    gx = cross_goal_x;
+    gy = cross_goal_y;
+    game_walk_cancel();
+    memset(travel_steps, 0, TRAVEL_SIZE);
+    travel_shut_doors(gx, gy, x, y);
+    if (travel_plan(gx, gy, x, y))
+        travel_begin();
 }
 
 
@@ -2754,6 +2965,7 @@ exit_found:
 
         if (game_moving) {
             game_travel_frame();
+            game_cross_frame();
             game_leader_movement();
             game_follow_leader();
         }

@@ -3026,6 +3026,62 @@ spot_moves_on_entry(CommandSpot *spot)
 
 
 int
+spot_crossing(CommandSpot *spot, int n, int *direction, int *dx, int *dy)
+{
+    int k, index, x, y, dir, asked = -1, found = 0;
+
+#ifdef EXTENDED
+    if (spot->pythonspot)
+        return 0;
+#endif
+    for (k = 0; k < spot->commands_num; ++k) {
+        index = spot->command_start[k];
+        if (spot->data[index] == COMMAND_ACTION
+            || spot->data[index] == COMMAND_COMBAT)
+            break;
+        if (spot->data[index] == COMMAND_IF_DIRECTION) {
+            asked = spot->data[index + 1];
+#ifdef CD_VERSION
+            asked = asked == 1 || asked == 2 || asked == 4 || asked == 8
+                ? cddir_to_dir(asked) : -2;
+#endif
+        }
+        if (spot->data[index] != COMMAND_TELEPORT
+            || spot->data[index + 1] != 1
+            || spot->data[index + 7] != spot->map
+            || (spot->data[index + 8] != 0xf0
+                && spot->data[index + 8] != 0xf4))
+            continue;
+        x = (Sint16) readint(spot->data + index + 3);
+        y = (Sint16) readint(spot->data + index + 5);
+        if (x == -1)
+            x = 0;
+        if (y == -1)
+            y = 0;
+        /* over something: straight on, further than a step or two (the
+           others push back who may not pass) */
+        if ((x != 0) == (y != 0) || abs(x + y) < 16)
+            continue;
+        dir = x < 0 ? CHARACTER_LEFT : x > 0 ? CHARACTER_RIGHT
+            : y < 0 ? CHARACTER_UP : CHARACTER_DOWN;
+        if (asked != -1 && asked != dir
+#ifdef CD_VERSION
+            && cddir_to_dir(spot->data[index + 2]) != dir
+#endif
+            )
+            continue;
+        if (found++ == n) {
+            *direction = dir;
+            *dx = x;
+            *dy = y;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+
+int
 spot_is_door(CommandSpot *spot)
 {
     int k, index, w, h, to, door = 0, action = 0;

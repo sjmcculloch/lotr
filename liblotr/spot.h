@@ -161,6 +161,11 @@ extern int spot_scan(CommandSpot *spot, int *flags, int *types, int *whats,
 /* does it move people elsewhere (TELEPORT) on entry, before any ACTION? */
 extern int spot_moves_on_entry(CommandSpot *spot);
 
+/* does it carry the leader over something (a ford, a gap) who steps in
+   heading direction (CHARACTER_LEFT...)? the n-th way it does, by dx, dy */
+extern int spot_crossing(CommandSpot *spot, int n, int *direction, int *dx,
+                         int *dy);
+
 /* return objects on spot */
 extern Uint8 *spot_get_objects(CommandSpot *spot, int *to_buy);
 
