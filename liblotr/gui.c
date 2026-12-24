@@ -5643,6 +5643,25 @@ gui_here_available(void)
         || (gui_party_bar == BAR_SIMPLE && !combat_get_mode());
 }
 
+/* whom the pointer is on: map_character_hover(), but the leader comes before
+   a member drawn over them while something can be done here */
+static int
+gui_hover_who(int x, int y, int *box)
+{
+    int id = map_character_hover(x, y, box);
+    Character *leader = game_get_leader();
+    int own[4];
+
+    if (id < 0 || leader == NULL || character_get(id) == leader
+        || !game_in_party(character_get(id))
+        || !map_character_box(leader->id, own)
+        || x < own[0] || x >= own[0] + own[2]
+        || y < own[1] || y >= own[1] + own[3] || gui_here_rows() == 0)
+        return id;
+    memcpy(box, own, sizeof(own));
+    return leader->id;
+}
+
 /* the simple bar: what the leader can do anywhere */
 static void
 gui_here_leader_rows(void)
@@ -6419,7 +6438,7 @@ gui_mouse_key(void)
                 if (hit < 0) {
                     int slot = -1, box[4];
                     int id;
-                    int who = map_character_hover(x, y, box);
+                    int who = gui_hover_who(x, y, box);
 
                     /* the leader: what can be done here (HERE) */
                     if (who >= 0 && character_get(who) == game_get_leader()
@@ -6693,7 +6712,7 @@ gui_hover_begin(int map_shown)
     }
     if (party_bar_hover(x, y))
         return;
-    if ((id = map_character_hover(x, y, box)) < 0) {
+    if ((id = gui_hover_who(x, y, box)) < 0) {
         /* a door, or a sign, chest or shelf a click would use */
         lotr_mouse_pointer(HERE_ON && gui_click_talk
                            && game_click_door(x, y) != NULL
