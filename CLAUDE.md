@@ -262,7 +262,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   Only with this bar: the leader's scroll adds Cast a spell and Belongings
   (`gui_here_leader_rows()`; not on arrival at a spot), right click on a
   person (`person_click`) opens Talk / Attack once in range, party
-  members offer Belongings, and sellers offer Buy: `spot_seller()` guesses
+  members offer Belongings and Dismiss (DIALOG_DISMISS_CONFIRM; not the
+  Ringbearer), and sellers offer Buy: `spot_seller()` guesses
   who (scripts don't say: bartender 0x81, shopkeep 0x8a, blacksmith 0xd9,
   else the last one named before OBJECTS_TO_BUY), `game_walk_to_shop()`
   walks into the shop's spot first, where the goods are. A hint about

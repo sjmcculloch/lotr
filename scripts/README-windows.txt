@@ -193,7 +193,9 @@ The faces stay; the rest is done by clicking on things:
                right click: Talk or Attack (and Recruit, Buy)
   Your leader  what can be done here (Buy, Get, a skill, an item), Cast a
                spell, and Belongings (items, to use, give or drop)
-  The others   Make leader, or Belongings
+  The others   Make leader, Belongings, or Dismiss (asks first; whoever
+               carries the Ring stays). Who is willing can be clicked and
+               Recruited again
   Shelves, chests, doors, signs: click them, as before
 
 With "Scrolls: Parchment", somebody who wants a thing your party carries
@@ -202,8 +204,7 @@ over, whoever has it. It opens by itself, and again when you click them.
 Things a story leaves you (a shovel for a dog) are offered the same way.
 Whoever speaks is shown beside their words.
 
-To send someone away press T, then Dismiss. All other keys (F G T U K M I)
-work too. In fights nothing changes.
+All other keys (F G T U K M I) work too. In fights nothing changes.
 
 FIGHT SCREEN
 ------------

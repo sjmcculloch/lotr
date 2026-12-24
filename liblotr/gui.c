@@ -4639,6 +4639,30 @@ gui_talk_script_waits(int id)
 }
 
 
+/* send talk_choice_id away? (clicked, so asked first; T, Dismiss does not) */
+static void
+dialog_dismiss_confirm_show(void)
+{
+    char text[40];
+
+    main_menu_show();
+    dialog_mode = DIALOG_DISMISS_CONFIRM;
+    snprintf(text, sizeof(text), "Dismiss %s?",
+             character_get(talk_choice_id)->name);
+    gui_confirm_scroll(text);
+}
+
+
+static void
+dialog_dismiss_confirm_key(int key)
+{
+    if (key == 'y')
+        game_dismiss(character_get(talk_choice_id));
+    if (key == 'y' || key == 'n' || key == 'x')
+        quit_menu();
+}
+
+
 /* a party member clicked on the map: Make leader (the original has no
    way to talk to the party: TALK TO WHO leaves it out). 0 if id is not a
    party member, or is the leader (then the click walks as before) */
@@ -4670,6 +4694,12 @@ gui_party_choice(int id)
         dialog_list_num = 2;
         dialog_list_codes[1] = 6;
         dialog_list_names[1] = "Belongings";
+        /* T, Dismiss keeps the Ringbearer too */
+        if (!character->ring_mode) {
+            dialog_list_num = 3;
+            dialog_list_codes[2] = 7;
+            dialog_list_names[2] = "Dismiss";
+        }
     }
 
     dialog_list_name = character->name;
@@ -6122,6 +6152,8 @@ dialog_list_key(int key)
                 choosed_character = character_get(talk_choice_id);
                 gui_sheet_show();
             }
+            if (code == 7)
+                dialog_dismiss_confirm_show();
             if (code >= GIVE_CODE)
                 gui_give(talk_choice_id, code - GIVE_CODE);
             break;
@@ -7170,6 +7202,10 @@ gui_frame(void)
 
             case DIALOG_DISCARD_CONFIRM:
                 dialog_discard_confirm_key(key);
+                break;
+
+            case DIALOG_DISMISS_CONFIRM:
+                dialog_dismiss_confirm_key(key);
                 break;
 
             case DIALOG_TRADE_CONFIRM:

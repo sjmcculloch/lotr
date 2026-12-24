@@ -236,8 +236,7 @@ stand and where the things that are not in the repo live.
   journal and options at its rim, everything else by clicking people,
   things and the leader. All 12 sellers of maps 0, 2 and 4 checked by
   clicking them (harness `t3.c`, modes `hud` and `sellers`); Original and
-  Party pixel identical to before. Not tested: on Windows, by hand. Known:
-  Dismiss has no click (T key). After painting a map again, also run
+  Party pixel identical to before. Not tested: on Windows, by hand. After painting a map again, also run
   `whole_map.py`.
 - People of Bree and other Men as 3D figures (2026-12-22, Meshy 84 credits
   of a 100 cap, 192 left): 13 characters from two models
