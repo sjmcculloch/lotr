@@ -67,6 +67,7 @@
 
 #include "lotr.h"
 #include "hdprops.h"
+#include "hdload.h"
 #include "map.h"
 #include "utils.h"
 #include "hd3d.h"
@@ -85,6 +86,7 @@
 #define FOOT_DX         12      /* feet from the character_draw() point */
 #define FOOT_DY         4
 #define WALK_CELLS      1024    /* a map is so many 8x8 cells wide, high */
+#define PROPS_AHEAD     128     /* map pixels beyond the window read ahead */
 #define PROPS_BUDGET    (256 << 20)  /* texture bytes kept, at most */
 #define FADE_ALPHA      0.4f    /* a prop over a party member, faded */
 #define FADE_MS         150.0f  /* time to fade (and to come back) */
@@ -706,6 +708,14 @@ props_trim(PropMap *pm)
 }
 
 
+static void
+props_path(char *path, size_t size, int map, const PropImage *im)
+{
+    snprintf(path, size, "%s/props/%d/%s", lotr_hd_directory(), map,
+             im->file);
+}
+
+
 /* the texture of an image, halved while it stays at least k pixels per
    game pixel; NULL if it cannot be had */
 static SDL_Texture *
@@ -723,9 +733,8 @@ props_texture(PropImage *im, int map, int k)
         return NULL;
     props_drop(im);
     im->level = level;
-    snprintf(path, sizeof(path), "%s/props/%d/%s", lotr_hd_directory(), map,
-             im->file);
-    data = stbi_load(path, &w, &h, &n, 4);
+    props_path(path, sizeof(path), map, im);
+    data = hdload_get(path, props_bleed, &w, &h);
     if (data == NULL) {
         fprintf(stderr, "lotr: hd: cannot read %s: %s\n", path,
                 stbi_failure_reason());
@@ -738,8 +747,7 @@ props_texture(PropImage *im, int map, int k)
         stbi_image_free(data);
         return NULL;
     }
-    props_mask(im, data, w, h);
-    props_bleed(data, w, h);
+    props_mask(im, data, w, h); /* props_bleed() leaves the alpha */
     for (n = 0; n < level; ++n)
         props_halve(data, &w, &h);
     im->texture = SDL_CreateTexture(f_renderer, SDL_PIXELFORMAT_RGBA32,
@@ -1048,6 +1056,35 @@ hdprops_draw_until(int i)
         SDL_SetTextureAlphaMod(tex, v->alpha);
         SDL_RenderCopyF(f_renderer, tex, NULL, &v->dst);
         ++drawn;
+    }
+}
+
+
+/* have the sprites just outside the window read (hdload.c) before they are
+   walked up to */
+void
+hdprops_ahead(const DrawList *list)
+{
+    char path[1400];
+    PropMap *pm;
+    float vx0, vy0, vx1, vy1;
+    int i;
+
+    if (f_map < 0 || (pm = maps[f_map]) == NULL)
+        return;
+    vx0 = (float)list->view_x - PROPS_AHEAD;
+    vy0 = (float)list->view_y - PROPS_AHEAD;
+    vx1 = (float)(list->view_x + list->w) + PROPS_AHEAD;
+    vy1 = (float)(list->view_y + list->h) + PROPS_AHEAD;
+    for (i = 0; i < pm->nprops; ++i) {
+        const Prop *pr = &pm->props[i];
+        const PropImage *im = &pm->images[pr->image];
+
+        if (pr->x1 < vx0 || pr->x0 > vx1 || pr->y1 < vy0 || pr->y0 > vy1
+            || im->failed || im->texture != NULL)
+            continue;
+        props_path(path, sizeof(path), f_map, im);
+        hdload_ask(path, props_bleed);
     }
 }
 

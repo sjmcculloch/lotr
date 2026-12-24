@@ -44,6 +44,9 @@ extern void hdprops_frame(SDL_Renderer *renderer, const DrawList *list,
 /* draw the props due before draw-list item i (i = list->n: all left) */
 extern void hdprops_draw_until(int i);
 
+/* after drawing: read what stands just outside the window ahead of time */
+extern void hdprops_ahead(const DrawList *list);
+
 /* props drawn in the last frame; for tests */
 extern int hdprops_drawn(void);
 

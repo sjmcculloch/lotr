@@ -633,6 +633,12 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   rock cells (large tile 0) only within `--margin` 4x2 cells of anything
   else (all five ~0.8 GB; write to a real disk, WSL's /tmp is a RAM
   disk).
+  Read ahead (`hdload.c`): a low-priority thread reads and decodes the cell
+  art and props up to 128 map pixels outside the window
+  (`hd_cells_ahead()`, `hdprops_ahead()`, asked every frame);
+  `hdload_get()` hands the pixels over when they are drawn, or reads them
+  then and there. Textures are only made on the renderer's thread; 96 MB
+  ready at most; ended by `hd_flush()`.
   With no pack and the sharp filter, HD equals HD off pixel for pixel;
   the smooth filter is shown as sharp in HD, and CRT in HD is close but
   not identical (brightness added after scaling, sharper on
