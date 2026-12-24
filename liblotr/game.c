@@ -950,7 +950,10 @@ game_load(int n)
     node = lotr_get_subnode(root, (const xmlChar *)"party", 1);
 
     silver_pennies = lotr_load_prop_int(node, "silver");
-    game_moving = lotr_load_prop_int(node, "moving");
+    /* saved while a script held the party in place (the Ford, the webs in
+       Moria): it starts anew as they stand in its spot, which only happens
+       if they can move; "moving" itself is not used any more */
+    game_moving = 1;
     game_follow = lotr_load_prop_int(node, "follow");
 
     game_party_size = lotr_load_prop_field(node, "party", buf, LOTR_PARTY_SIZE);

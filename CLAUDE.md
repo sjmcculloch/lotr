@@ -146,7 +146,9 @@ at a data folder.
   has something; wildcard entries and other types are left out. Rows
   run DIALOG_SKILL's / DIALOG_USE's spot_action call, `gui_cast_spell()`
   (shared with DIALOG_MAGIC outside combat) or `dialog_get_show()` with
-  that member chosen. Hand pointer over the leader when it would open.
+  that member chosen. While the script offers
+  something the leader comes before a member drawn over them
+  (`gui_hover_who()`: at the Ford all stand on one point). Hand pointer over the leader when it would open.
   Harness-checked on real data (outside the repo): Bilbo's chest
   (Picklock, then Get), Bag End key and door.
 - **Giving and taking in one click** (parchment scrolls only):
@@ -457,6 +459,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   fight does the same). Saves are
   plain XML, written to `.tmp` then swapped in; slots 1-9 keep a `.bak`.
   `game_open_save()` validates a file before `game_load()` touches state.
+  After loading the party can always move (`game_moving`): a script that held
+  them (the Ford, 6:1d; the webs in Moria, 9:3b) starts anew.
 - **Talk:** T -> `dialog_talk_main_show()` -> TALK TO WHO ->
   `dialog_talk_show()`; `gui_talk_to(id)` skips the lists and sets
   `talk_direct` (eXit / empty question go back to the map via
