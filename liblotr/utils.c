@@ -525,16 +525,20 @@ lotr_setting_get(const char *key, char *value, int size)
     char line[256];
     char *v;
     int found = 0;
+    int start = 1, ends;        /* line is the start, the end of one */
 
     file = fopen(lotr_settings_path(), "r");
     if (file == NULL)
         return 0;
 
-    while (!found && fgets(line, sizeof(line), file) != NULL)
-        if ((v = lotr_setting_match(line, key)) != NULL) {
+    while (!found && fgets(line, sizeof(line), file) != NULL) {
+        ends = strchr(line, '\n') != NULL;
+        if (start && (v = lotr_setting_match(line, key)) != NULL) {
             snprintf(value, size, "%s", v);
             found = 1;
         }
+        start = ends;
+    }
 
     fclose(file);
     return found;
@@ -563,6 +567,7 @@ lotr_setting_set(const char *key, const char *value)
     char copy[256];
     FILE *in, *out;
     int done = 0;
+    int start = 1, ends;        /* line is the start, the end of one */
 
     if (settings_held)
         return 1;
@@ -578,14 +583,23 @@ lotr_setting_set(const char *key, const char *value)
     if (in != NULL) {
         while (fgets(line, sizeof(line), in) != NULL) {
             memcpy(copy, line, sizeof(line));
-            if (!done && lotr_setting_match(copy, key) != NULL) {
+            ends = strchr(line, '\n') != NULL;
+            if (!done && start && lotr_setting_match(copy, key) != NULL) {
                 fprintf(out, "%s = %s\n", key, value);
                 done = 1;
+                /* the rest of a very long line goes with it */
+                while (!ends && fgets(line, sizeof(line), in) != NULL)
+                    ends = strchr(line, '\n') != NULL;
+                ends = 1;
             } else {
                 fputs(line, out);
             }
+            start = ends;
         }
         fclose(in);
+        /* an editor may leave the last line without its end */
+        if (!start)
+            fputc('\n', out);
     }
 
     if (!done)

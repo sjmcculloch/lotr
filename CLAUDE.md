@@ -27,8 +27,10 @@ in `cd\music\`. To deploy, copy `build-win/pkg/LOTR/lotr.exe` there (the DLLs
 rarely change). He tests by playing; ask him to try a change, then read
 `C:\games\lotr\lotr.log`, where all stderr goes on Windows.
 
-`make check` runs `tests/` (no game data needed; so far `combat_rules`,
-the fight formulas). Run it after touching combat or item rules.
+`make check` runs `tests/` (no game data needed): `combat_rules` (the fight
+formulas), `saves` (people and journal through a file, refused saves),
+`settings` (settings.txt) and `talk` (the keyword matcher). A new saved
+field belongs in `tests/saves.c`. `tests/check.h` gives a home of its own.
 
 There is no game data in the repo, and there must never be any. Test without
 it: write small harnesses that link `liblotr/.libs/liblotr.a` and call engine

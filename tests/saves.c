@@ -1,0 +1,268 @@
+/*
+  Saved games: people and the journal come back as they were, and a file
+  that is not a whole saved game is refused. Needs no game data, so there
+  is no map in it.
+*/
+
+/* lotr.h must be included first */
+#include "lotr.h"
+#include "character.h"
+#include "game.h"
+#include "journal.h"
+#include "utils.h"
+#include "check.h"
+
+extern Character *lotr_characters[CHARACTERS_NUM];
+
+static Character *
+person(int id, const char *name)
+{
+    Character *c = calloc(1, sizeof(Character));
+
+    c->id = c->type_id = id;
+    strcpy(c->name, name);
+    strcpy(c->original_name, name);
+    c->shape_id = c->horse_shape_id = 0xff;
+    return lotr_characters[id] = c;
+}
+
+/* node written to a file and read again, as a save is */
+static xmlDocPtr
+through_a_file(xmlDocPtr doc)
+{
+    xmlDocPtr again;
+
+    if (xmlSaveFormatFileEnc(check_path("test.xml"), doc, "ascii", 1) < 0)
+        exit(99);
+    xmlFreeDoc(doc);
+    again = xmlParseFile(check_path("test.xml"));
+    if (again == NULL)
+        exit(99);
+    return again;
+}
+
+static xmlDocPtr
+new_doc(void)
+{
+    xmlDocPtr doc = xmlNewDoc((const xmlChar *)"1.0");
+
+    xmlDocSetRootElement(doc, xmlNewNode(NULL, (const xmlChar *)"test"));
+    return doc;
+}
+
+static void
+check_people(void)
+{
+    Character *c = person(160, "Frodo"), *s = person(164, "Strider"), was;
+    xmlDocPtr doc = new_doc();
+    int i, same = 1;
+
+    c->x = 1300;
+    c->y = 4000;
+    c->map = 12;
+    c->direction = CHARACTER_LEFT;
+    c->action = CHARACTER_UP;
+    c->state = 3;
+    c->shape_id = 0;
+    c->portrait = 45;
+    c->silver = 300;
+    c->dex = 70;
+    c->end = 15;
+    c->life = -1;
+    c->str = 40;
+    c->luck = 100;
+    c->will = 33;
+    c->actived = 1;
+    c->last_eat = -0x1000;
+    c->willing_join = 1;
+    c->ring_mode = 2;
+    for (i = 0; i < 10; ++i) {
+        c->items[i] = 0xf0 + i;
+        c->item_used[i] = i % 3;
+    }
+    c->items_num = 10;
+    c->skills[0] = 0x41;
+    c->skills_num = 1;
+    c->spells[0] = 1;
+    c->spells[1] = 0xab;
+    c->spells_num = 2;
+    for (i = 0; i < CHARACTER_TALK_LEN; ++i)
+        c->texts[i] = (char)(i * 7 + 200);
+    strcpy(s->name, "Aragorn");
+    was = *c;
+
+    characters_save(xmlDocGetRootElement(doc));
+    doc = through_a_file(doc);
+
+    memset(c->texts, 0, sizeof(c->texts));
+    memset(c->items, 0, sizeof(c->items));
+    memset(c->item_used, 0, sizeof(c->item_used));
+    memset(c->skills, 0, sizeof(c->skills));
+    memset(c->spells, 0, sizeof(c->spells));
+    c->x = c->y = c->map = c->direction = c->action = c->state = -5;
+    c->shape_id = c->portrait = c->silver = c->dex = c->end = c->life = -5;
+    c->str = c->luck = c->will = c->actived = c->last_eat = -5;
+    c->willing_join = c->ring_mode = -5;
+    c->items_num = c->skills_num = c->spells_num = 0;
+    strcpy(s->name, "Strider");
+
+    characters_load(xmlDocGetRootElement(doc));
+    xmlFreeDoc(doc);
+
+#define SAME(field) check("Frodo's " #field, c->field, was.field)
+    SAME(x);
+    SAME(y);
+    SAME(map);
+    SAME(direction);
+    SAME(action);
+    SAME(state);
+    SAME(shape_id);
+    SAME(horse_shape_id);
+    SAME(portrait);
+    SAME(silver);
+    SAME(dex);
+    SAME(end);
+    SAME(life);
+    SAME(str);
+    SAME(luck);
+    SAME(will);
+    SAME(actived);
+    SAME(last_eat);
+    SAME(willing_join);
+    SAME(ring_mode);
+    SAME(items_num);
+    SAME(skills_num);
+    SAME(spells_num);
+    SAME(skills[0]);
+    SAME(spells[0]);
+    SAME(spells[1]);
+    for (i = 0; i < 10; ++i)
+        same &= c->items[i] == was.items[i]
+            && c->item_used[i] == was.item_used[i];
+    check("Frodo's things", same, 1);
+    check("what he was told", !memcmp(c->texts, was.texts,
+                                      CHARACTER_TALK_LEN), 1);
+    check_text("Frodo's name", c->name, "Frodo");
+    check_text("Strider is still Aragorn", s->name, "Aragorn");
+}
+
+static void
+check_journal(void)
+{
+    static const char odd[] =
+        "\"Beware <the> Old Forest & its trees,\" he says, 'and do not sleep'.";
+    xmlDocPtr doc = new_doc();
+    xmlNodePtr journal, topics;
+    const JournalEntry *e;
+
+    journal_clear();
+    journal_add_talk("Gandalf", "RING", odd);
+    journal_add_talk("Gandalf", NULL, "Good morning!");
+    journal_add_talk("Gandalf", "RINGS", odd);      /* told before */
+    journal_add_topic(165, "RING");
+    journal_add_topic(165, "RING");
+    journal_add_topic(-1, "BAG END");
+    check("entries, no repeats", journal_size(), 2);
+    check("topics, no repeats", journal_topics_size(), 2);
+
+    journal = xmlNewChild(xmlDocGetRootElement(doc), NULL,
+                          (const xmlChar *)"journal", NULL);
+    topics = xmlNewChild(xmlDocGetRootElement(doc), NULL,
+                         (const xmlChar *)"topics", NULL);
+    journal_save(journal);
+    journal_topics_save(topics);
+    doc = through_a_file(doc);
+    journal_clear();
+    check("a new game has none", journal_size(), 0);
+
+    journal_load(lotr_get_subnode(xmlDocGetRootElement(doc),
+                                  (const xmlChar *)"journal", 0));
+    journal_topics_load(lotr_get_subnode(xmlDocGetRootElement(doc),
+                                         (const xmlChar *)"topics", 0));
+    xmlFreeDoc(doc);
+
+    check("entries loaded", journal_size(), 2);
+    if (journal_size() == 2) {
+        e = journal_entry(0);
+        check("a talk", e->type, JOURNAL_TALK);
+        check_text("who", e->speaker, "Gandalf");
+        check_text("about", e->topic, "RING");
+        check_text("the words", e->text, odd);
+        check_text("a greeting has no topic", journal_entry(1)->topic, "");
+    }
+    check("topics loaded", journal_topics_size(), 2);
+    if (journal_topics_size() == 2) {
+        check("asked whom", journal_topic(0)->who, 165);
+        check_text("about", journal_topic(0)->keyword, "RING");
+        check_text("of nobody known", journal_topic(1)->keyword, "BAG END");
+    }
+}
+
+/* the least that is a whole save: two people, a map and a party */
+static const char whole[] =
+    "<lotr_savegame><vol>1</vol>"
+    "<characters><character><id>160</id></character></characters>"
+    "<map_saves><map><map_num>0</map_num><map_data>00</map_data></map>"
+    "</map_saves><game_map_id>0</game_map_id>"
+    "<map><frame>0</frame><mode>0</mode><mode_param>0</mode_param>"
+    "<light_mode>0</light_mode></map>"
+    "<party><silver>5</silver><moving>1</moving><follow>1</follow>"
+    "<party>a0a4</party><leader>160</leader></party></lotr_savegame>";
+
+/* the save with from replaced by to: 1 good, -1 refused */
+static void
+check_save(const char *what, const char *from, const char *to, int want)
+{
+    char text[2000];
+    const char *at = strstr(whole, from);
+    int map = -1, leader = -1;
+    time_t when;
+
+    if (at == NULL)
+        exit(99);
+    snprintf(text, sizeof(text), "%.*s%s%s", (int)(at - whole), whole, to,
+             at + strlen(from));
+    check_write("savegame.3", text);
+    check(what, game_save_info(3, &map, &leader, &when), want);
+    if (want == 1)
+        check("its leader", leader, 160);
+}
+
+int
+main(void)
+{
+    static const char *const files[] = { "test.xml", "savegame.3", NULL };
+    char *half;
+    int map, leader;
+    time_t when;
+
+    check_make_home();
+    lotr_homedir_filename("");          /* makes the folder */
+
+    check("no save, no complaint",
+          game_save_info(3, &map, &leader, &when), 0);
+    check_people();
+    check_journal();
+
+    check_save("a whole save", "<vol>1", "<vol>1", 1);
+    check_save("of the other volume", "<vol>1", "<vol>2", -1);
+    check_save("somebody unknown in the party", "a0a4", "a0a5", -1);
+    check_save("an unknown leader", "<leader>160", "<leader>161", -1);
+    check_save("a map there is not", "<game_map_id>0", "<game_map_id>99", -1);
+    check_save("no silver", "<silver>5</silver>", "", -1);
+    check_save("no characters",
+               "<character><id>160</id></character>", "", -1);
+    check_save("a map number too high", "<map_num>0", "<map_num>8", -1);
+    check_save("no light", "<light_mode>0</light_mode>", "", -1);
+    check_save("something else", "lotr_savegame>", "html>", -1);
+
+    half = strdup(whole);
+    half[strlen(half) / 2] = 0;
+    check_write("savegame.3", half);
+    check("half a save", game_save_info(3, &map, &leader, &when), -1);
+    free(half);
+    check_write("savegame.3", "");
+    check("an empty file", game_save_info(3, &map, &leader, &when), -1);
+
+    return check_end(files);
+}

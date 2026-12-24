@@ -93,5 +93,8 @@ tags
 
 # make check
 /tests/combat_rules
+/tests/saves
+/tests/settings
+/tests/talk
 /tests/*.log
 /tests/*.trs
