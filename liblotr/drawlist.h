@@ -44,6 +44,8 @@
 /* palette cycling groups (map_animate_frame()) */
 #define DRAWLIST_MAX_CYCLES 4
 
+#define DRAWLIST_AHEAD  32
+
 typedef struct
 {
     int type;                   /* DRAWLIST_TILE or DRAWLIST_SHAPE */
@@ -113,6 +115,10 @@ typedef struct
     int view_x, view_y;         /* map pixel at the window's top left
                                    (a tile's x is map_x * 32 - view_x) */
 
+    int ahead[DRAWLIST_AHEAD];  /* characters (type_id) in the window or
+                                   soon to come into it, each once */
+    int nahead;
+
     /* palette state now (changes between map_display() calls) */
     int live_fade;
     int live_cycle_step;
@@ -124,6 +130,9 @@ extern const DrawList *drawlist_get(void);
 
 /* forget the record: the map is no longer what is on screen */
 extern void drawlist_invalidate(void);
+
+/* map_display(): this character is on the map in or near the window */
+extern void drawlist_add_ahead(int id);
 
 
 /* map_display(): start after the map window is set */

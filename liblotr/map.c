@@ -123,6 +123,8 @@ int building_desc[BUILDING_WIDTH][BUILDING_HEIGHT];
 #define MAP_CHAR_DIR 2
 #define MAP_CHAR_ID  3
 int map_characters_num;
+#define MAP_AHEAD 320           /* map pixels round the window: 4 s to walk */
+
 int map_characters[MAX_CHARACTERS][4];
 
 
@@ -1416,6 +1418,11 @@ map_display(int x, int y)
 
         xx = 2 * map_characters[i][MAP_CHAR_X] - (x - (map_width + 1) / 2) + 3 * TILESIZE;
         yy = 2 * map_characters[i][MAP_CHAR_Y] - (y - (map_height + 1) / 2) + 2 * TILESIZE;
+
+        /* the HD renderer loads who is about to come into view */
+        if (xx > -MAP_AHEAD && yy > -MAP_AHEAD && xx < map_width + MAP_AHEAD
+            && yy < map_height + MAP_AHEAD)
+            drawlist_add_ahead(character_get(char_id)->type_id);
 
         if (xx > -100 && yy >= -100 && xx < map_width + 100 && yy < map_height + 100) {
             if (map_num_disp_char == MAX_DISPLAYED_CHARACTERS) {

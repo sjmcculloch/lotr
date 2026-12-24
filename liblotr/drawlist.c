@@ -101,6 +101,7 @@ drawlist_begin(int tileset, int map_id, int mode, int fog, int light)
     list.cycle_step = list.live_cycle_step;
     list.scroll_x = list.scroll_y = 0;
     list.view_x = list.view_y = 0;
+    list.nahead = 0;
     list.n = 0;
 
     if (size > map_size) {
@@ -131,6 +132,19 @@ drawlist_begin(int tileset, int map_id, int mode, int fog, int light)
     walk_phase = -1;
     walk_rate = 0;
     attack = 0;
+}
+
+
+void
+drawlist_add_ahead(int id)
+{
+    int i;
+
+    for (i = 0; i < list.nahead; ++i)
+        if (list.ahead[i] == id)
+            return;
+    if (list.nahead < DRAWLIST_AHEAD)
+        list.ahead[list.nahead++] = id;
 }
 
 

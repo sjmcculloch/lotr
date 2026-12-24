@@ -1303,6 +1303,7 @@ hd_draw(SDL_Renderer *renderer, const Uint8 *screen,
     if (!t256) {
         hd_cells_ahead(list, clean);
         hdprops_ahead(list);
+        hd3d_ahead(list->ahead, list->nahead);
     }
 
     /* 3. everything else */

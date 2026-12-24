@@ -26,6 +26,10 @@
 extern void hd3d_set_enabled(int on);
 extern int hd3d_enabled(void);
 
+/* after drawing: load the models of these characters, n of them, before they
+   come into view */
+extern void hd3d_ahead(const int *ids, int n);
+
 /* hd_draw() starts a frame: kx, ky target pixels per game pixel */
 extern void hd3d_frame_begin(SDL_Renderer *renderer, int kx, int ky);
 

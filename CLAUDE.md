@@ -639,6 +639,10 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `hdload_get()` hands the pixels over when they are drawn, or reads them
   then and there. Textures are only made on the renderer's thread; 96 MB
   ready at most; ended by `hd_flush()`.
+  Figures likewise: `map_display()` lists who is within 320 map pixels of
+  the window (`drawlist_add_ahead()`), `hd3d_ahead()` loads their models one
+  at a time in a thread (30-60 ms each); a monster a script makes on the spot
+  is still loaded as it appears.
   With no pack and the sharp filter, HD equals HD off pixel for pixel;
   the smooth filter is shown as sharp in HD, and CRT in HD is close but
   not identical (brightness added after scaling, sharper on

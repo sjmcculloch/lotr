@@ -1177,19 +1177,22 @@ load_clips(Model *m, cgltf_data *d)
 
 /* weld vertices by position, then pair the triangles sharing each edge
    (silhouettes are where one faces the camera and the other not) */
-static const float *weld_pos;
+typedef struct
+{
+    float p[3];
+    int i;
+} Weld;
 
 static int
 weld_cmp(const void *a, const void *b)
 {
-    const float *p = weld_pos + 3 * *(const int *)a;
-    const float *q = weld_pos + 3 * *(const int *)b;
+    const Weld *v = a, *w = b;
     int i;
 
     for (i = 0; i < 3; ++i)
-        if (p[i] != q[i])
-            return p[i] < q[i] ? -1 : 1;
-    return 0;
+        if (v->p[i] != w->p[i])
+            return v->p[i] < w->p[i] ? -1 : 1;
+    return v->i - w->i;
 }
 
 typedef struct
@@ -1211,20 +1214,24 @@ edge_cmp(const void *a, const void *b)
 static int
 build_edges(Model *m)
 {
-    int *sorted = malloc(m->nverts * sizeof(int));
+    Weld *sorted = malloc(m->nverts * sizeof(Weld));
     int *canon = malloc(m->nverts * sizeof(int));
     EdgeKey *ek = malloc((size_t)m->ntris * 3 * sizeof(EdgeKey));
     int i, j, n = m->ntris * 3, ne = 0;
 
     if (sorted == NULL || canon == NULL || ek == NULL)
         goto fail;
-    for (i = 0; i < m->nverts; ++i)
-        sorted[i] = i;
-    weld_pos = m->pos;
-    qsort(sorted, m->nverts, sizeof(int), weld_cmp);
-    for (i = 0; i < m->nverts; ++i)
-        canon[sorted[i]] = i > 0 && !weld_cmp(&sorted[i - 1], &sorted[i])
-            ? canon[sorted[i - 1]] : sorted[i];
+    for (i = 0; i < m->nverts; ++i) {
+        memcpy(sorted[i].p, m->pos + 3 * i, sizeof(sorted[i].p));
+        sorted[i].i = i;
+    }
+    qsort(sorted, m->nverts, sizeof(Weld), weld_cmp);
+    for (i = 0; i < m->nverts; ++i) {
+        const Weld *v = &sorted[i], *u = v - 1;
+
+        canon[v->i] = i > 0 && u->p[0] == v->p[0] && u->p[1] == v->p[1]
+            && u->p[2] == v->p[2] ? canon[u->i] : v->i;
+    }
     for (i = 0; i < m->ntris; ++i)
         for (j = 0; j < 3; ++j) {
             int a = m->idx[3 * i + j], b = m->idx[3 * i + (j + 1) % 3];
@@ -1344,6 +1351,62 @@ index_models(void)
 }
 
 
+/*
+  A model takes some 30 ms to load, much of a game frame. Those of people
+  just outside the window (list->near) are loaded one at a time by a thread
+  of their own, which touches nothing here but its Model.
+*/
+static SDL_Thread *ahead = NULL;
+static int ahead_id;
+static Model *ahead_model;
+static SDL_atomic_t ahead_done;
+
+static int SDLCALL
+ahead_load(void *unused)
+{
+    SDL_SetThreadPriority(SDL_THREAD_PRIORITY_LOW);
+    ahead_model = model_load(ahead_id);
+    SDL_AtomicSet(&ahead_done, 1);
+    return 0;
+}
+
+
+/* take what the thread loaded, waiting for it if need be */
+static void
+ahead_take(void)
+{
+    if (ahead == NULL)
+        return;
+    SDL_WaitThread(ahead, NULL);
+    ahead = NULL;
+    models[ahead_id] = ahead_model;
+    model_state[ahead_id] = ahead_model ? MODEL_READY : MODEL_FAILED;
+    ahead_model = NULL;
+}
+
+
+void
+hd3d_ahead(const int *ids, int n)
+{
+    int i;
+
+    if (!enabled || !indexed)
+        return;
+    if (ahead != NULL && SDL_AtomicGet(&ahead_done))
+        ahead_take();
+    for (i = 0; i < n && ahead == NULL; ++i) {
+        if (ids[i] < 0 || ids[i] >= HD3D_CHARACTERS
+            || model_state[ids[i]] != MODEL_FILE)
+            continue;
+        ahead_id = ids[i];
+        SDL_AtomicSet(&ahead_done, 0);
+        ahead = SDL_CreateThread(ahead_load, "hd model", NULL);
+        if (ahead == NULL)
+            return;             /* loaded when it is drawn */
+    }
+}
+
+
 static Model *
 model_get(int c)
 {
@@ -1351,6 +1414,8 @@ model_get(int c)
         return NULL;
     if (!indexed)
         index_models();
+    if (ahead != NULL && ahead_id == c)
+        ahead_take();
     if (model_state[c] == MODEL_FILE) {
         models[c] = model_load(c);
         model_state[c] = models[c] ? MODEL_READY : MODEL_FAILED;
@@ -2726,6 +2791,7 @@ hd3d_flush(void)
 {
     int i;
 
+    ahead_take();
     for (i = 0; i < MAX_INSTANCES; ++i)
         instance_free(&inst[i]);
     for (i = 0; i < HD3D_CHARACTERS; ++i) {
