@@ -1613,6 +1613,14 @@ gui_died_show(const char *text, int show_cartoon)
 void
 gui_help_show()
 {
+    /* what 1990 did not have, on the new scrolls only */
+    static const char *const more_text[] = {
+        " J    Journal     F5   Quicksave",
+        " Tab  Map         F9   Quickload",
+        " F7   Other look  F12  Make a note",
+        " F8   HD map",
+        ""
+    };
     const char *help_text[] = {
         "",
         gui_wasd ? " W A S D, arrows - move" : " Arrows - move character",
@@ -1637,12 +1645,24 @@ gui_help_show()
         "  Ctrl+Arrows  Noclip mode",
         " Shift+Arrows  Fast noclip",
 #endif
-        ""
+        "",
+        "", "", "", "", ""      /* room for more_text */
     };
-    int lines = sizeof(help_text) / sizeof(const char *);
+    int more = sizeof(more_text) / sizeof(const char *);
+    int lines = sizeof(help_text) / sizeof(const char *) - more;
     int width = 0;
     int xoff, yoff;
     int i;
+
+    if (parchment_enabled) {
+        if (gui_party_bar_shown()) {    /* no menu for Space to open */
+            for (i = 2; i < lines - 1; ++i)
+                help_text[i] = help_text[i + 1];
+            --lines;
+        }
+        for (i = 0; i < more; ++i)
+            help_text[lines++] = more_text[i];
+    }
 
     for (i = 0; i < lines; ++i) {
         int len = strlen(help_text[i]);
@@ -5473,7 +5493,7 @@ dialog_leader_show(void)
     main_menu_show();
     dialog_mode = DIALOG_LEADER;
 
-    dialog_list_name = "SELECT_LEADER";
+    dialog_list_name = "SELECT LEADER";
     dialog_list_offset = 0;
 
     dialog_list_draw(FALSE);
