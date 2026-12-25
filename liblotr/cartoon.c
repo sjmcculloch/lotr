@@ -599,7 +599,7 @@ cartoon_play(char *name)
 
                     checkcommandsize(command, 0);
 
-                    graphics_save_screen(bufscreen->data);
+                    graphics_save_window(bufscreen);
 
                     break;
 
@@ -723,7 +723,7 @@ cartoon_play(char *name)
 
 
                     if (command->type == 0x18) {        /* draw to buffer */
-                        pixmap_draw_to_buffer(bufscreen->data, pixmaps[i],
+                        pixmap_draw_to_pixmap(bufscreen, pixmaps[i],
                                               get_command_par(command,
                                                               registers, 2),
                                               get_command_par(command,

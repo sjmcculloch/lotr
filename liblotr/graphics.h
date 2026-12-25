@@ -81,9 +81,12 @@ extern Pixmap *pixmap_read_from_ndx_archive(Archive *archive, int index);
 /* draws a pixmap to the screen */
 extern void pixmap_draw(Pixmap *pixmap, int x, int y);
 
-/* draws a pixmap to a buffer */
-extern void pixmap_draw_to_buffer(Uint8 *buffer, Pixmap *pixmap, int x,
+/* draws a pixmap onto another one */
+extern void pixmap_draw_to_pixmap(Pixmap *target, Pixmap *pixmap, int x,
                                   int y);
+
+/* copies what the window shows onto a pixmap */
+extern void graphics_save_window(Pixmap *target);
 
 /* frees pixmap */
 extern void pixmap_free(Pixmap *pixmap);

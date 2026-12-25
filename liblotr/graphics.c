@@ -187,24 +187,12 @@ pixmap_free(Pixmap *pixmap)
 
 
 /*
-  draws a pixmap to the screen
+  draws a pixmap to a buffer whose rows are "stride" long, into the part of it
+  "to_w" x "to_h" big that starts at to_x, to_y
 */
-
-void
-pixmap_draw(Pixmap *pixmap, int x, int y)
-{
-    if (main_screen == NULL)
-        return;
-    pixmap_draw_to_buffer(main_screen, pixmap, x, y);
-}
-
-
-/*
-  draws a pixmap to a buffer
-*/
-
-void
-pixmap_draw_to_buffer(Uint8 *buffer, Pixmap *pixmap, int x, int y)
+static void
+pixmap_draw_clipped(Uint8 *buffer, int stride, int to_x, int to_y,
+                    int to_w, int to_h, Pixmap *pixmap, int x, int y)
 {
     Uint8 *data = pixmap->data;
     Uint8 *s;
@@ -219,10 +207,10 @@ pixmap_draw_to_buffer(Uint8 *buffer, Pixmap *pixmap, int x, int y)
         w += x;
         x = 0;
     }
-    if (x >= window_w)
+    if (x >= to_w)
         return;
-    if (x + w > window_w)
-        w = window_w - x;
+    if (x + w > to_w)
+        w = to_w - x;
 
     if (y + h < 0)
         return;
@@ -231,15 +219,15 @@ pixmap_draw_to_buffer(Uint8 *buffer, Pixmap *pixmap, int x, int y)
         h += y;
         y = 0;
     }
-    if (y >= window_h)
+    if (y >= to_h)
         return;
-    if (y + h > window_h)
-        h = window_h - y;
+    if (y + h > to_h)
+        h = to_h - y;
 
-    s = buffer + (window_y + y) * screen_width + (window_x + x);
+    s = buffer + (to_y + y) * stride + (to_x + x);
 
     if (buffer == main_screen)
-        drawlist_note_pixels(window_x + x, window_y + y, data, pixmap->width,
+        drawlist_note_pixels(to_x + x, to_y + y, data, pixmap->width,
                              w, h, pixmap->hasalpha ? pixmap->alpha : -1);
 
     if (pixmap->hasalpha) {
@@ -247,17 +235,60 @@ pixmap_draw_to_buffer(Uint8 *buffer, Pixmap *pixmap, int x, int y)
             for (j = 0; j < w; ++j)
                 if (data[j] != pixmap->alpha)
                     s[j] = data[j];
-            s += screen_width;
+            s += stride;
             data += pixmap->width;
         }
     } else {
         for (i = 0; i < h; ++i) {
             memcpy(s, data, w);
-            s += screen_width;
+            s += stride;
             data += pixmap->width;
         }
     }
+}
 
+
+/*
+  draws a pixmap to the screen
+*/
+
+void
+pixmap_draw(Pixmap *pixmap, int x, int y)
+{
+    if (main_screen == NULL)
+        return;
+    pixmap_draw_clipped(main_screen, screen_width, window_x, window_y,
+                        window_w, window_h, pixmap, x, y);
+}
+
+
+/*
+  draws a pixmap onto another one (which may be narrower than the screen)
+*/
+
+void
+pixmap_draw_to_pixmap(Pixmap *target, Pixmap *pixmap, int x, int y)
+{
+    pixmap_draw_clipped(target->data, target->width, 0, 0, target->width,
+                        target->height, pixmap, x, y);
+}
+
+
+/*
+  copies what the window (graphics_set_window()) shows onto a pixmap; the
+  screen itself may be wider than the pixmap
+*/
+
+void
+graphics_save_window(Pixmap *target)
+{
+    int w = window_w < target->width ? window_w : target->width;
+    int h = window_h < target->height ? window_h : target->height;
+    int i;
+
+    for (i = 0; i < h; ++i)
+        memcpy(target->data + i * target->width,
+               main_screen + (window_y + i) * screen_width + window_x, w);
 }
 
 
@@ -347,7 +378,8 @@ pixmap_subpixmap(Pixmap *pixmap, int startx, int starty, int endx, int endy)
 
 
 /*
-  creates a pixmap from the screen
+  creates a pixmap from the screen; as when drawing, places are those of the
+  window (graphics_set_window())
 */
 
 Pixmap *
@@ -362,7 +394,12 @@ pixmap_subscreen(int startx, int starty, int endx, int endy)
     screen->height = screen_height;
     screen->datasize = screen_width * screen_height;
     screen->hasalpha = 0;
-    screen->data = main_screen;
+    screen->data = main_screen + window_y * screen_width + window_x;
+
+    if (endx > window_w - 1)
+        endx = window_w - 1;
+    if (endy > window_h - 1)
+        endy = window_h - 1;
 
     result = pixmap_subpixmap(screen, startx, starty, endx, endy);
 

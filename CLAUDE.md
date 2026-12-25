@@ -557,6 +557,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   GUI_MOUSE_KEY_BACK, never the letter x.
   Escape on an answer a script waits for (`gui_talk_escape()`) does what eXit
   does, its paragraphs too, or what the answer sets going would be lost.
+  At a yes / no question Escape does nothing (the script would go on with
+  whatever it tested last: at Elrond's council No, the game over).
   Seen offers what was asked of anyone or read, plus NEWS always (the
   universal opener gives nothing away); order: asked of this NPC, NEWS,
   the rest.
@@ -582,7 +584,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   multiple of 8, max 864 (32:9 with 4:3 pixels; Scott's monitor is
   5120x1440); `graphics_apply_screen_mode()` reallocates.
   The engine's large-screen path draws the map full height with the menu
-  bar (centred) over it. Cartoons and .av frames are centred. With the
+  bar (centred) over it. Cartoons and .av frames are centred. In
+  cartoons every place, also of what is copied from the screen, is the
+  window's (`graphics_set_window()`), and their buffer is 320 wide. With the
   4:3 pixel shape the backend's logical size is w x 240 (no integer
   scale; sharp mode prescales by whole numbers, then linear) and mouse y
   is mapped back to 200 rows. Settings: `aspect` (4:3|square),
