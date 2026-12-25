@@ -5069,6 +5069,8 @@ static Topic question_topics[TOPICS_MAX];
 static int question_topics_num = 0;     /* 0: no rows, as the original */
 static int question_topics_offset = 0;
 static int question_lines = 7;
+/* parchment scrolls: a last row to click for leaving, the original has none */
+static int question_exit = 0;
 static char question_rows[QUESTION_TOPIC_ROWS][DEFAULT_SCROLL_WIDTH + 1];
 
 
@@ -5108,7 +5110,10 @@ dialog_question_rows(void)
     }
 
     if (question_topics_num > QUESTION_TOPIC_ROWS)
-        dialog_question_scroll_text[question_lines - 1] = "   UP DOWN";
+        dialog_question_scroll_text[question_lines - 1] =
+            question_exit ? "   UP DOWN eXit" : "   UP DOWN";
+    else if (question_exit)
+        dialog_question_scroll_text[question_lines - 1] = "eXit";
 }
 
 
@@ -5147,6 +5152,10 @@ dialog_question_show()
         question_lines = 2 + question_topics_num;
     else
         question_lines = 3 + QUESTION_TOPIC_ROWS;
+    question_exit = parchment_enabled && !wizard_mode;
+    if (question_exit && question_topics_num >= 5
+        && question_topics_num <= QUESTION_TOPIC_ROWS)
+        question_lines = 3 + question_topics_num;
 
     dialog_question_scroll_text[0] = "ABOUT WHAT?";
     dialog_question_scroll_text[1] = dialog_question_text;
@@ -5176,13 +5185,13 @@ dialog_question_key(int key)
     if (key == KEY_BACKSPACE && dialog_question_len > 0)
         dialog_question_len--;
 
-    if (question_topics_num > 0) {
-        /* right click: leave, as Enter on an empty line does */
-        if (key == GUI_MOUSE_KEY_BACK) {
-            dialog_talk_leave();
-            return;
-        }
+    /* right click or eXit: leave, as Enter on an empty line does */
+    if (key == GUI_MOUSE_KEY_BACK) {
+        dialog_talk_leave();
+        return;
+    }
 
+    if (question_topics_num > 0) {
         if (key == KEY_UP || key == KEY_DOWN) {
             int last = (question_topics_num - 1) / QUESTION_TOPIC_ROWS
                 * QUESTION_TOPIC_ROWS;
@@ -5759,6 +5768,8 @@ gui_here_show(int clicked)
     dialog_list_name = simple ? game_get_leader()->name : "HERE";
     dialog_list_offset = 0;
 
+    if (simple)
+        gui_scroll_face(game_get_leader());
     dialog_list_draw(FALSE);
     return 1;
 }
@@ -6484,6 +6495,9 @@ gui_mouse_key(void)
             if (dialog_mode == MAIN_MENU && fight_ui_on())
                 return fight_ui_click(x, y);
             hit = gui_clickmap_hit(x, y);
+            /* eXit where one types: the letter is not meant */
+            if (hit == 'x' && dialog_mode == DIALOG_QUESTION)
+                return GUI_MOUSE_KEY_BACK;
             if (hit > 0)
                 return hit;
             if (hit < 0 && gui_menu_hidden())
@@ -6560,7 +6574,8 @@ gui_mouse_key(void)
                     /* in combat X would end the character's turn */
                     return combat_get_mode() ? 0 : 'x';
                 case DIALOG_QUESTION:  /* typing; with topics: back */
-                    return question_topics_num > 0 ? GUI_MOUSE_KEY_BACK : 0;
+                    return question_topics_num > 0 || question_exit
+                        ? GUI_MOUSE_KEY_BACK : 0;
                 case DIALOG_MESSAGE_YN:
                 case DIALOG_DIED:
                     return 0;

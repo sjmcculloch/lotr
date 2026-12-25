@@ -484,6 +484,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `topics.c` picks the rows for "ABOUT WHAT?" (setting `talk_topics`):
   each row sends the stored keyword through the same Enter path; digits
   pick rows (keywords never contain digits); Off is pixel identical.
+  On parchment scrolls the last row is eXit (`question_exit`): a click on it is
+  GUI_MOUSE_KEY_BACK, never the letter x.
   Seen offers what was asked of anyone or read, plus NEWS always (the
   universal opener gives nothing away); order: asked of this NPC, NEWS,
   the rest.
