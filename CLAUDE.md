@@ -620,6 +620,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `paint_bridges.py` (numpy), after paint_wilds: the wooden bridges with
   stone walls (maps 0, 2) drawn anew, lone specks of the original taken off
   roads (0, 2, 4);
+  `paint_ditch.py` (numpy, 7 s), after paint_bridges: the dry ditch round Bree's
+  wall and the plank bridge at its west gate (map 4), then whole_map;
   `paint_lands.py` (numpy, a few minutes a map) does maps 6, 12 (set 290) and
   10 (set 322) alone, water and all, with the rules of the three; then
   whole_map. Set 322 is set 2's drawing in other colours (`LORIEN` turns them
