@@ -286,7 +286,7 @@ object_is_item(int index)
 
 
 /*
-  food value
+  food value, as in LORD.EXE's table (DS:0x179e)
 */
 
 int
@@ -294,9 +294,9 @@ object_food_value(int index)
 {
     if (index == 0xac)
         return 1;
-    if (index == 0xa4 || index == 0xec || index == 0xb8)
+    if (index == 0xa4 || index == 0xb8)
         return 2;
-    if (index == 0xe1 || index == 0xb5)
+    if (index == 0xe1 || index == 0xb5 || index == 0xec)
         return 3;
     if (index == 0xb7 || index == 0xbe)
         return 4;

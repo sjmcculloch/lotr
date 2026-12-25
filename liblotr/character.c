@@ -37,6 +37,8 @@
 #include "spot.h"
 #include "utils.h"
 #include "drawlist.h"
+#include "fightui.h"
+#include "sound.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -235,6 +237,7 @@ characters_init()
         lotr_characters[i]->actived = 0;
         lotr_characters[i]->converted = 0;
         lotr_characters[i]->last_eat = -0x1000;
+        lotr_characters[i]->last_drink = -0x1000;
 
         lotr_characters[i]->texts[0] = 0x0;
         lotr_characters[i]->texts[1] = 0xff;
@@ -376,6 +379,8 @@ characters_save(xmlNodePtr node)
 #endif
             lotr_save_prop_int(cur, "actived", lotr_characters[i]->actived);
             lotr_save_prop_int(cur, "last_eat", lotr_characters[i]->last_eat);
+            lotr_save_prop_int(cur, "last_drink",
+                               lotr_characters[i]->last_drink);
             lotr_save_prop_int(cur, "willing_join",
                                lotr_characters[i]->willing_join);
             lotr_save_prop_int(cur, "ring_mode",
@@ -487,6 +492,8 @@ characters_load(xmlNodePtr node)
             lotr_characters[i]->actived = lotr_load_prop_int(cur, "actived");
             lotr_characters[i]->last_eat =
                 lotr_load_prop_int(cur, "last_eat");
+            lotr_characters[i]->last_drink =
+                lotr_load_prop_int_default(cur, "last_drink", -0x1000);
             lotr_characters[i]->willing_join =
                 lotr_load_prop_int(cur, "willing_join");
             lotr_characters[i]->ring_mode =
@@ -1256,6 +1263,75 @@ character_unuse(Character *character, int index)
 
 
 /*
+  whether they had food (or, for ale, a drink) too short a time ago for
+  this one to do them good
+*/
+
+int
+character_is_full(const Character *character, int item)
+{
+    return map_get_frame() - (item == OBJECT_ALE ? character->last_drink
+                              : character->last_eat) <= 0x800;
+}
+
+
+/*
+  what athelas would do in their hands, as in LORD.EXE (0x160ec): with herb
+  lore a leaf heals everybody in the party. Unlike there it is not used up
+  when nobody is hurt.
+*/
+
+int
+character_athelas(const Character *character)
+{
+    Character *party[LOTR_PARTY_SIZE];
+    int i, n;
+
+    for (i = 0; i < character->skills_num; ++i)
+        if (character->skills[i] == SKILL_HERB_LORE)
+            break;
+    if (i == character->skills_num)
+        return ATHELAS_NO_LORE;
+
+    n = game_get_party_characters(party);
+    for (i = 0; i < n; ++i)
+        if (party[i]->life > 0 && party[i]->life < party[i]->end)
+            return ATHELAS_HEALS;
+    return ATHELAS_NOT_HURT;
+}
+
+static void
+character_use_athelas(Character *character, int index)
+{
+    Character *party[LOTR_PARTY_SIZE];
+    char text[60];
+    int i, n, amount;
+
+    if (character_athelas(character) != ATHELAS_HEALS)
+        return;
+
+    character_discard_item(character, index);
+    music_spell_performed();
+    n = game_get_party_characters(party);
+    for (i = 0; i < n; ++i) {
+        if (party[i]->life <= 0 || party[i]->life >= party[i]->end)
+            continue;
+        amount = lotr_rnd(6);
+        if (amount > party[i]->end - party[i]->life)
+            amount = party[i]->end - party[i]->life;
+        party[i]->life += amount;
+        if (combat_get_mode())
+            fight_ui_healed(party[i], amount);
+    }
+    if (combat_get_mode()) {
+        snprintf(text, sizeof(text), "%s heals all with athelas.",
+                 character->name);
+        fight_ui_say(text);
+    }
+}
+
+
+/*
   let character use object
 */
 
@@ -1296,10 +1372,15 @@ character_use(Character *character, int index)
         if (item == OBJECT_TORCH)       /* torch */
             map_set_light(1);
 
-        if (object_food_value(item) > 0) {
+        if (item == OBJECT_ATHELAS)
+            character_use_athelas(character, index);
+        else if (object_food_value(item) > 0) {
             character_discard_item(character, index);
-            if (map_get_frame() - character->last_eat > 0x800) {
-                character->last_eat = map_get_frame();
+            if (!character_is_full(character, item)) {
+                if (item == OBJECT_ALE)
+                    character->last_drink = map_get_frame();
+                else
+                    character->last_eat = map_get_frame();
                 character->life += object_food_value(item);
                 if (character->life > character->end)
                     character->life = character->end;

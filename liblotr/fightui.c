@@ -1415,14 +1415,24 @@ row_item(Row *row, const Character *c, int index)
     else if (object_is_ring(item))
         snprintf(text, size, used ? "Take it off (worn)" : "Put it on");
     else if (object_food_value(item) > 0) {
-        if (map_get_frame() - c->last_eat <= 0x800) {
-            snprintf(text, size, "Not hungry yet");
+        if (character_is_full(c, item)) {
+            snprintf(text, size, item == OBJECT_ALE ? "Not thirsty yet"
+                     : "Not hungry yet");
             row->usable = 0;
         } else if (c->life >= c->end) {
             snprintf(text, size, "Not hurt");
             row->usable = 0;
         } else
-            snprintf(text, size, "Eat: %d life", object_food_value(item));
+            snprintf(text, size, "%s: %d life",
+                     item == OBJECT_ALE ? "Drink" : "Eat",
+                     object_food_value(item));
+    } else if (item == OBJECT_ATHELAS) {
+        int does = character_athelas(c);
+
+        snprintf(text, size, does == ATHELAS_HEALS ? "Heals all 1-6"
+                 : does == ATHELAS_NO_LORE ? "Needs herb lore"
+                 : "Nobody is hurt");
+        row->usable = does == ATHELAS_HEALS;
     } else {
         snprintf(text, size, "No use in a fight");
         row->usable = 0;

@@ -238,5 +238,32 @@ main(void)
         check("script, dexterity 0 does not kill", c.life, 13);
     }
 
+    /* food, as in LORD.EXE's table; ale counts for itself */
+    {
+        Character c;
+
+        check("rations", object_food_value(0xa4), 2);
+        check("red fungus", object_food_value(0xec), 3);
+        check("lembas", object_food_value(0xf5), 6);
+        fighter(&c, 50, 50, 50);
+        c.last_eat = c.last_drink = -0x1000;
+        c.life = 3;
+        c.end = 30;
+        give(&c, 0xa4, 0);
+        give(&c, 0xb5, 0);
+        give(&c, 0xac, 0);
+        give(&c, 0xaa, 0);
+        character_use(&c, 0);
+        check("rations eaten", c.life, 5);
+        character_use(&c, 0);
+        check("no second meal", c.life, 5);
+        character_use(&c, 0);
+        check("but an ale", c.life, 6);
+        check("all three gone", c.items_num, 1);
+        character_use(&c, 0);
+        check("athelas without herb lore stays", c.items_num, 1);
+        check("and is told apart", character_athelas(&c), ATHELAS_NO_LORE);
+    }
+
     return failed;
 }

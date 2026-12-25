@@ -183,6 +183,10 @@ at a data folder.
   off the map (map -1), not to be recruited. Script damage
   (`spot_change_stat()`, LORD.EXE's 0x17): stats stay 0-100, life, endurance
   or will at 0 kills, a wound that does not kill leaves at least 6 life.
+- **Eating** (`character_use()`, LORD.EXE 0x1609d and its table DS:0x179e):
+  food once a day (`last_eat`), ale apart (`last_drink`); athelas (0xaa) with
+  herb lore (0x5b: Strider, Elrond...) heals the whole party 1-6, in fights
+  too (`character_athelas()`); unlike there it is kept if nobody is hurt.
 - **Taking from a pile** (parchment scrolls): the scroll's second line says why
   something was not taken (`dialog_get_note`: carries ten, knows the skill).
 - **Shop:** GET with `dialog_get_to_buy` shows the silver on the scroll's

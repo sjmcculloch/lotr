@@ -3902,6 +3902,7 @@ sheet_item_use(const Character *c, int index)
     int item = c->items[index];
 
     return c->item_used[index] ? "Unequip"
+        : item == OBJECT_ALE ? "Drink"
         : object_food_value(item) > 0 ? "Eat"
         : object_is_weapon(item) || object_is_armour(item)
         || object_is_shield(item) || object_is_ring(item)

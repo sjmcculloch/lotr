@@ -244,6 +244,10 @@ the old menu.
            nothing in a fight. The original fight screen has them too.
            Outside fights Healing Hand heals the others in the same way,
            and Illuminate lights the dark.
+  Athelas  in the hands of somebody with herb lore (Strider has it) a leaf
+           heals 1-6 life to everyone in the party, in fights and outside
+           them, as in 1990. It is only used up if somebody is hurt.
+  Food     does good once a day; ale counts for itself.
 The last three blows are written at the right. Arrow keys and the letters
 work as before. Dodge and Block protect better than in 1990, when they
 gave only 3% and 2%.

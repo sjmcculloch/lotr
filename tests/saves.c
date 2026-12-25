@@ -74,6 +74,7 @@ check_people(void)
     c->will = 33;
     c->actived = 1;
     c->last_eat = -0x1000;
+    c->last_drink = 0x1234;
     c->willing_join = 1;
     c->ring_mode = 2;
     for (i = 0; i < 10; ++i) {
@@ -102,6 +103,7 @@ check_people(void)
     c->x = c->y = c->map = c->direction = c->action = c->state = -5;
     c->shape_id = c->portrait = c->silver = c->dex = c->end = c->life = -5;
     c->str = c->luck = c->will = c->actived = c->last_eat = -5;
+    c->last_drink = -5;
     c->willing_join = c->ring_mode = -5;
     c->items_num = c->skills_num = c->spells_num = 0;
     strcpy(s->name, "Strider");
@@ -128,6 +130,7 @@ check_people(void)
     SAME(will);
     SAME(actived);
     SAME(last_eat);
+    SAME(last_drink);
     SAME(willing_join);
     SAME(ring_mode);
     SAME(items_num);

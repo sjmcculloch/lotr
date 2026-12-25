@@ -32,6 +32,10 @@
 #define OBJECT_SILVER      0x00
 
 #define OBJECT_TORCH       0x78
+#define OBJECT_ATHELAS     0xaa
+#define OBJECT_ALE         0xac
+
+#define SKILL_HERB_LORE    0x5b
 
 #define SPELL_ILLUMINATE   0x01
 

@@ -75,6 +75,7 @@ typedef struct
                                    them, until their next turn */
     int silver;
     int last_eat;
+    int last_drink;             /* ale: apart from food */
     int items[10];
     int item_used[10];
     int items_num;
@@ -170,6 +171,15 @@ extern void character_command_npc_init(Character *character, int type,
 
 /* let character use object */
 extern void character_use(Character *character, int index);
+
+/* whether food (or ale) does them no good yet: once a day */
+extern int character_is_full(const Character *character, int item);
+
+/* what a leaf of athelas would do in their hands */
+#define ATHELAS_NO_LORE    0
+#define ATHELAS_NOT_HURT   1
+#define ATHELAS_HEALS      2
+extern int character_athelas(const Character *character);
 
 /* get ringbearer */
 extern Character *character_get_ringbearer();
