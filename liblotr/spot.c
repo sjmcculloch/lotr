@@ -157,7 +157,7 @@
 #define COMMAND_47              0x47
 
 #define COMMAND_UNKNOWN1        0x32
-#define COMMAND_UNKNOWN6        0x19    /* proceed frames */
+#define COMMAND_PAUSE           0x19    /* ticks of 1/18.2 s */
 #define COMMAND_UNKNOWN7        0x4e
 #define COMMAND_PARAGRAPHS      0x44    /* several, one after the other */
 #define COMMAND_UNKNOWNc        0x49
@@ -369,7 +369,7 @@ new_parsing:
                 i += 5;
                 break;
 
-            case COMMAND_UNKNOWN6:
+            case COMMAND_PAUSE:
                 i += 3;
                 break;
 
@@ -907,13 +907,29 @@ static int spot_people_known;   /* 0x02 ran */
 static int spot_people_one;     /* it chose among people picked by chance */
 static int spot_doer = -1;      /* who did what the script waited for */
 
+static int spot_pause = 0;      /* ticks a script still waits (0x19) */
+
 void
 spot_people_clear(void)
 {
+    spot_pause = 0;
     spot_people_known = 0;
     spot_people_num[0] = spot_people_num[1] = 0;
     spot_people_one = 0;
     spot_doer = -1;
+}
+
+int
+spot_pausing(void)
+{
+    return spot_pause > 0;
+}
+
+void
+spot_pause_end(void)
+{
+    if (spot_pause > 1)
+        spot_pause = 1;
 }
 
 /* for the save game: known, one, doer, how many in each, their numbers */
@@ -1295,7 +1311,6 @@ spot_get_string(const CommandSpot *spot)
         switch (command) {
 
             case COMMAND_UNKNOWN1:
-            case COMMAND_UNKNOWN6:
             case COMMAND_UNKNOWN7:
             case COMMAND_PARAGRAPHS:
             case COMMAND_UNKNOWNc:
@@ -1319,6 +1334,10 @@ spot_get_string(const CommandSpot *spot)
                 spot_string_print(" (hex)");
 
 
+                break;
+
+            case COMMAND_PAUSE:
+                spot_string_print("PAUSE: %d", readint(spot->data + i + 1));
                 break;
 
             case COMMAND_NPC_INIT:
@@ -2078,6 +2097,9 @@ spot_continue(CommandSpot *spot)
         return pythonspot_continue(spot->id);
 #endif
 
+    if (spot_pause > 0 && --spot_pause > 0)
+        return 1;
+
     party_size = game_get_party_characters(party);
 
     while (spot->pos < spot->commands_num) {
@@ -2134,7 +2156,6 @@ spot_continue(CommandSpot *spot)
 #endif
 
             case COMMAND_UNKNOWN1:
-            case COMMAND_UNKNOWN6:
 #ifndef TTT
             case COMMAND_UNKNOWN42:
             case COMMAND_UNKNOWNm:
@@ -2142,6 +2163,14 @@ spot_continue(CommandSpot *spot)
                 spot->pos++;
                 break;
 
+
+            case COMMAND_PAUSE:
+                /* the map is shown as it is now, in mist mostly */
+                spot->pos++;
+                spot_pause = (readint(spot->data + i + 1) * 11 + 5) / 10;
+                if (spot_pause > 0)
+                    return 1;
+                break;
 
             case COMMAND_NPC_INIT:
                 spot->pos++;
@@ -2446,14 +2475,17 @@ spot_continue(CommandSpot *spot)
                     spot_if_result(spot, j < party_size);
                     break;
                 }
-                /* Hack for one probably broken spot in barrow hills */
-                if (spot->data[i + 1] == 0x5c
+                /* Hack for two broken spots, in the barrow hills (Ranger
+                   lore) and by the road to the Buckland Ferry (Hobbit
+                   lore): a skill where somebody's number belongs */
+                if ((spot->data[i + 1] == 0x5c || spot->data[i + 1] == 0x59)
                     && spot->data[i + 2] == 0x0a
                     && spot->data[i + 3] == 0x20
                     && spot->data[i + 4] == 0xff) {
                     for (j = 0; j < party_size; ++j)
                         if (spot_if_party
-                            (party[j], IF_PARTY_CONDITION_HAS_SKILL, 0x5c,
+                            (party[j], IF_PARTY_CONDITION_HAS_SKILL,
+                             spot->data[i + 1],
                              0x00))
                             break;
 

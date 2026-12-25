@@ -422,6 +422,13 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
 - **Scripts that do not add up:** `spot_repair_action()` counts in the choice
   Buckland Gate's ACTION leaves out (picklock). "does not end at level 0" is
   harmless on maps 4 / 5 (orc camps) and 9.
+- **Where a fight is:** its area is round the last map picture's centre
+  (`map_get_center()`); `combat_start()` draws the map first if the leader is
+  outside it (moved, not drawn yet), or the party would end up at the old place.
+- **Pauses in scripts** (command 0x19, `spot_pausing()`): the map as it is
+  (mist: blinded, blindfolded, Gandalf before the Balrog; the tumble down a
+  cliff) for n/18.2 s. No menus meanwhile; Space, Enter, Esc or a click ends it.
+  Still ignored: 0x32 (nobody leaves the window in the fight that follows), 0x42.
 - **Script commands** (`spot.c`) follow LORD.EXE's own interpreter (read
   with its EXEPACK removed): 0x34 GAME_REG_OFF; 0x44 n paragraphs in a row;
   0x02 sorts people into 0xfa passed / 0xfb failed (0xfc / 0xfd one of them at

@@ -113,6 +113,10 @@ extern int spot_start(CommandSpot *spot);
 /* continue running command spot */
 extern int spot_continue(CommandSpot *spot);
 
+/* a script waits a moment (command 0x19); and end that wait early */
+extern int spot_pausing(void);
+extern void spot_pause_end(void);
+
 /* spot action */
 extern int spot_action(CommandSpot *spot, int type, int what, int on_who);
 

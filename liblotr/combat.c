@@ -662,6 +662,14 @@ combat_start(void)
     int i, j;
     int leader_x, leader_y;
 
+    /* moved here and not drawn yet: the fight would be where the last
+       picture was, and the party with it
+       (before combat_mode: the view stays in a fight) */
+    map_get_center(&combat_x, &combat_y);
+    if (abs(combat_x / 8 - game_get_leader()->x / 4) > COMBAT_C_X
+        || abs(combat_y / 8 - game_get_leader()->y / 4) > COMBAT_C_Y)
+        game_draw_map();
+
     fprintf(stderr, "lotr: combat - start\n");
     combat_mode = 1;
     music_combat_started();

@@ -2858,7 +2858,14 @@ game_frame(void)
     }
     predict_next = 0;
 
-    if (gui_frame()) {
+    if (game_spot_running && !gui_mode() && spot_pausing()) {
+        /* no menus in the middle of a script; Space or a click goes on */
+        int key = lotr_get_key(), x, y;
+
+        if (lotr_get_mouse(&x, &y) || key == ' ' || key == KEY_ENTER
+            || key == 27)
+            spot_pause_end();
+    } else if (gui_frame()) {
         /* a dialog stops a walk; one to talk to someone only pauses */
         if (talk_target >= 0 && (walk_active || talk_paused))
             talk_paused = 1;
