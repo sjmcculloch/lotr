@@ -235,7 +235,8 @@ Magic, Skill and Use open a scroll with what each spell, skill or item
 does in a fight. Click one (or press its number); the grey ones do nothing
 now. For a spell at a foe, then click the foe, near or far. X or a right
 click goes back. Equipping and eating take no time; "Drop or trade" opens
-the old menu.
+the old menu. A pony with more than ten things shows nine at a time:
+"Next things" or N turns the page.
   Spells   as in the original they never miss and armour does not help.
            They cost 1-4 life, and you need more than 5 left. Firefinger
            does 3-18 damage, Vinecrush and Winterchill 2-12, Healing Hand

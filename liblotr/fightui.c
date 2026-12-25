@@ -140,6 +140,7 @@ enum { LIST_NONE, LIST_MAGIC, LIST_SKILL, LIST_USE };
 
 static int list_open = LIST_NONE;
 static int aim_spell = -1;      /* place in their list: choosing at whom */
+static int list_first = 0;      /* of the things shown */
 static Character *list_owner = NULL;    /* both end with their turn */
 
 static void
@@ -1328,6 +1329,7 @@ fight_ui_on(void)
 */
 
 #define ROWS_MAX   11
+#define LIST_PAGE  9            /* things at a time if over ten (ponies) */
 #define LIST_X     100          /* the paper */
 #define LIST_W     362
 #define LIST_BOTTOM 281
@@ -1338,7 +1340,9 @@ fight_ui_on(void)
 typedef struct {
     char name[32], text[64];
     int usable;
-    int index;                  /* in their list; -1 the last row of Use */
+    int index;                  /* in their list, or: */
+#define ROW_DROP   -1           /* the last row of Use */
+#define ROW_MORE   -2           /* the next page of it */
 } Row;
 
 /* forgets a scroll left open by a turn that is over */
@@ -1496,16 +1500,27 @@ list_rows(Row *rows)
     else if (list_open == LIST_SKILL) {
         for (i = 0; i < c->skills_num && i < 10; ++i)
             row_skill(rows + n++, c->skills[i]);
-    } else if (list_open == LIST_USE)
-        for (i = 0; i < c->items_num && i < 10; ++i)
+    } else if (list_open == LIST_USE) {
+        if (list_first >= c->items_num)
+            list_first = 0;
+        for (i = list_first; i < c->items_num
+             && n < (c->items_num > 10 ? LIST_PAGE : 10); ++i)
             row_item(rows + n++, c, i);
+    }
     for (i = 0; i < n; ++i)
-        rows[i].index = i;
+        rows[i].index = (list_open == LIST_USE ? list_first : 0) + i;
     if (list_open == LIST_USE) {
+        if (c->items_num > 10) {
+            snprintf(rows[n].name, sizeof(rows[n].name), "Next things");
+            snprintf(rows[n].text, sizeof(rows[n].text), "%d-%d of %d shown",
+                     list_first + 1, list_first + n, c->items_num);
+            rows[n].usable = 1;
+            rows[n++].index = ROW_MORE;
+        }
         snprintf(rows[n].name, sizeof(rows[n].name), "Drop or trade");
         rows[n].text[0] = 0;
         rows[n].usable = 1;
-        rows[n++].index = -1;
+        rows[n++].index = ROW_DROP;
     }
     return n;
 }
@@ -1553,6 +1568,7 @@ list_show(int which)
     if (combat_is_busy() || old == which)
         return;
     list_open = which;
+    list_first = 0;
     list_owner = combat_get_active();
 }
 
@@ -1564,7 +1580,9 @@ row_choose(const Row *row)
 
     if (!row->usable)
         return;
-    if (row->index < 0) {
+    if (row->index == ROW_MORE)
+        list_first += LIST_PAGE;        /* list_rows() begins anew */
+    else if (row->index == ROW_DROP) {
         list_close();
         dialog_use_main_show();
     } else if (which == LIST_MAGIC) {
@@ -1623,9 +1641,10 @@ fight_ui_key(int key)
         }
         n = list_rows(rows);
         i = key == 'd' && list_open == LIST_USE ? n - 1
+            : key == 'n' && n > 1 && rows[n - 2].index == ROW_MORE ? n - 2
             : key == '0' ? 9 : key >= '1' && key <= '9' ? key - '1' : -1;
         if (i >= 0) {
-            if (i < n && (key == 'd' || rows[i].index >= 0))
+            if (i < n && (key == 'd' || key == 'n' || rows[i].index >= 0))
                 row_choose(rows + i);
             return 1;
         }
@@ -2422,7 +2441,8 @@ list_draw(void)
         if (i == over && rows[i].usable)
             unit_rect(LIST_X + 3, y - 1, LIST_W - 6, ROW_H - 1, 0xffe09a58);
         snprintf(number, sizeof(number), "%c.",
-                 rows[i].index < 0 ? 'D' : i == 9 ? '0' : '1' + i);
+                 rows[i].index == ROW_DROP ? 'D'
+                 : rows[i].index == ROW_MORE ? 'N' : i == 9 ? '0' : '1' + i);
         write_text(number, LIST_X + 8, y + 3, 56, ink, 0, 0);
         write_text(rows[i].name, LIST_X + 26, y + 3, 56, ink, 0, 0);
         write_text(rows[i].text, LIST_X + 166, y + 4, 48, ink, 0, 0);

@@ -195,7 +195,8 @@ at a data folder.
   something was not taken (`dialog_get_note`: carries ten, knows the skill).
 - **Ponies** (0x0c-0x0e: Rivendell, Bree, the Shire) carry 30 things, all others 10
   (`character_carries()`, LORD.EXE 0x17912): never write 10 for it. Lists and
-  the sheet show ten at a time (UP DOWN; PgUp PgDn, `sheet_first`); the Ring
+  the sheet show ten at a time (UP DOWN; PgUp PgDn, `sheet_first`), the fight's
+  Use list nine (N, `list_first`); the Ring
   goes to a pony only if nobody else is left (`gui_ring_room()`).
 - **Shop:** GET with `dialog_get_to_buy` shows the silver on the scroll's
   second line, or what came of the last choice (`dialog_buy_note`:
