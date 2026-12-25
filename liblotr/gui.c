@@ -5596,10 +5596,7 @@ dialog_leader_show(void)
 int
 gui_do_skill(int skill)
 {
-    if (skill == 0x48)          /* climb */
-        map_set_climb_mode(1);
-    else
-        map_set_climb_mode(0);
+    map_skill_used(skill);
     if (!spot_action(game_get_actual_spot(), SPOT_ACTION_SKILL, skill, 0xff))
         return 0;
     quit_menu();
@@ -5937,7 +5934,7 @@ gui_here_do(int i)
     switch (here_kind[i]) {
         case HERE_SKILL:
             /* what DIALOG_SKILL does */
-            map_set_climb_mode(here_what[i] == 0x48);
+            map_skill_used(here_what[i]);
             spot_action(game_get_actual_spot(), SPOT_ACTION_SKILL,
                         here_what[i], 0xff);
             quit_menu();

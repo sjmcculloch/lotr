@@ -1327,6 +1327,11 @@ game_walk_search(int x0, int y0, int w, int h, int lx, int ly,
             if (walk_prev[n] != -2
                 || !map_can_move_to(leader, x0 + x, y0 + y))
                 continue;
+            /* on thin ice only if that is where they clicked, or to get off */
+            if (map_on_thin_ice(x0 + x, y0 + y)
+                && (talk || !map_on_thin_ice(walk_goal_x, walk_goal_y))
+                && !map_on_thin_ice(x0 + c % w, y0 + c / w))
+                continue;
             walk_prev[n] = c;
             walk_steps[n] = walk_steps[c] + 1;
             walk_queue[tail++] = n;
@@ -1855,7 +1860,9 @@ travel_free(int x, int y)
 {
     return x >= 0 && y >= 0 && x <= WALK_LAST_X && y <= WALK_LAST_Y
         && map_is_explored(game_map_id, (x + 1) / 16, (y + 1) / 16)
-        && map_terrain_free(x, y);
+        && map_terrain_free(x, y)
+        && (!map_on_thin_ice(x, y)
+            || map_on_thin_ice(leader->x / 4, leader->y / 4));
 }
 
 

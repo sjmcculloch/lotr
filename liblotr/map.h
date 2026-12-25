@@ -253,7 +253,7 @@ extern void map_attacking_character(int id);
 extern int map_is_displayed(int x, int y);
 
 /* set climb mode */
-extern void map_set_climb_mode(int mode);
+extern void map_skill_used(int skill);
 
 /* set map light mode */
 extern void map_set_light(int mode);
@@ -306,6 +306,7 @@ extern int map_character_hover(int sx, int sy, int *box);
 /* could anyone stand on cell x, y as far as the ground goes (the terrain
    test of map_can_move_to, characters not counted) */
 extern int map_terrain_free(int x, int y);
+extern int map_on_thin_ice(int x, int y);
 
 /* a place a script puts somebody: off blocked ground, towards "to" */
 extern void map_place_towards(const Character *to, int *px, int *py);

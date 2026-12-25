@@ -1782,6 +1782,34 @@ terrain_get(int x, int y)
 
 
 /*
+  the original lets one walk on all ice: also out of the ice cave into the
+  mass around it, surely not meant. Here only on the two thin places in the
+  floor of the cave before Caradhras's bird (spot 7:72), where it breaks
+  (7:71).
+*/
+static int
+map_thin_ice(int x, int y)
+{
+    return map_id == 7 && x >= 430 && x < 470 && y >= 45 && y < 70;
+}
+
+
+/* would someone on cell x, y stand on thin ice: clicked walks go round it */
+int
+map_on_thin_ice(int x, int y)
+{
+    int i;
+
+    if (map_id != 7)
+        return 0;
+    for (i = 0; i < 3; ++i)
+        if (terrain_get(x + i, y + 1) == TERRAIN_ICE)
+            return 1;
+    return 0;
+}
+
+
+/*
   is terrain passable?
 */
 
@@ -1813,7 +1841,7 @@ terrain_free(int x, int y)
         case TERRAIN_HARDER:
             return 1;
         case TERRAIN_ICE:
-            return 0;
+            return map_thin_ice(x, y);
         case TERRAIN_ICEPATH:
             return 1;
         case TERRAIN_WATER:
@@ -2551,9 +2579,11 @@ map_attacking_character(int id)
 */
 
 void
-map_set_climb_mode(int mode)
+map_skill_used(int skill)
 {
-    map_climb_mode = mode;
+    /* climbing goes on until they swim or jump, as in the original */
+    if (skill >= 0x48 && skill <= 0x4a)
+        map_climb_mode = skill == 0x48;
 }
 
 
