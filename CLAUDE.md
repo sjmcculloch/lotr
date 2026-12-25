@@ -194,6 +194,9 @@ at a data folder.
   (`map_frame`) runs underground too, for hunger; not in dialogs or fights.
 - **Taking from a pile** (parchment scrolls): the scroll's second line says why
   something was not taken (`dialog_get_note`: carries ten, knows the skill).
+- **Sent home by a script** (DISMISS): willing no more, but for the ponies 0x0c, 0x0d
+  and Bilbo, who can be fetched again as in the original (it only clears 0x20, in
+  the party; 0x10, willing, is in the record's flags).
 - **Ponies** (0x0c-0x0e: Rivendell, Bree, the Shire) carry 30 things, all others 10
   (`character_carries()`, LORD.EXE 0x17912): never write 10 for it. Lists and
   the sheet show ten at a time (UP DOWN; PgUp PgDn, `sheet_first`), the fight's

@@ -2342,7 +2342,12 @@ spot_continue(CommandSpot *spot)
                             spot_hand_over(character, text, sizeof(text));
                     }
                     game_dismiss(character);
-                    character->willing_join = 0;
+                    /* the original leaves them as willing as they were: the
+                       ponies can be fetched from their stables, Bilbo from
+                       his room */
+                    if (character->id != 0x0c && character->id != 0x0d
+                        && character->id != 0xbe)
+                        character->willing_join = 0;
                     if (text[0]) {
                         snprintf(message, sizeof(message),
                                  "%s leaves you: %s.", character->name, text);
