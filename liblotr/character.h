@@ -114,6 +114,15 @@ extern void characters_save(xmlNodePtr node);
 
 /* load characters */
 extern int characters_complete(xmlNodePtr node);
+
+/* nameless people, several under one number (ghosts, men, trolls...), and
+   the places they are missing from for good */
+#define CHARACTER_PLACES_SIZE 40
+extern int character_is_kind(int id);
+extern void character_place_gone(int id, int map_num, int x, int y);
+extern void character_places_reset(void);
+extern void character_places_save(xmlNodePtr root);
+extern void character_places_load(xmlNodePtr root);
 extern void characters_load(xmlNodePtr node);
 
 #ifdef TTT

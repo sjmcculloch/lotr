@@ -354,6 +354,7 @@ game_new(void)
 
     for (i = 0; i < 8; ++i)
         game_map_saved[i] = 0;
+    character_places_reset();
     loaded_map_spots = loaded_map_desc = loaded_map_graphics = -1;
     game_map_id = -1;
 
@@ -746,6 +747,7 @@ game_save_path(const char *path, int backup)
     xmlAddChild(root, node);
 
     characters_save(node);
+    character_places_save(root);
 
 
     node = xmlNewNode(NULL, (const xmlChar *)"map_saves");
@@ -913,6 +915,7 @@ game_load(int n)
 
     node = lotr_get_subnode(root, (const xmlChar *)"characters", 1);
     characters_load(node);
+    character_places_load(root);
 
 
     node = lotr_get_subnode(root, (const xmlChar *)"map_saves", 1);

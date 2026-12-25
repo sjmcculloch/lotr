@@ -2806,7 +2806,16 @@ spot_continue(CommandSpot *spot)
                     if (character_exists(spot->data[i + 1]))
                         character_get(spot->data[i + 1])->willing_join = 1;
                 }
-                if (spot->data[i + 1] == 0xf4 && spot->data[i + 3] == 0x00) {
+                if ((spot->data[i + 2] == 0x7f || spot->data[i + 2] == 0xd7)
+                    && spot->data[i + 3] == 0x00) {
+                    /* they are no more: killed by the barrow wight (0x7f),
+                       the leader turned to stone (0xd7) */
+                    n = spot_who(spot->data[i + 1], who);
+                    for (j = 0; j < n; ++j)
+                        game_character_dead(who[j]);
+                }
+                if (spot->data[i + 1] == 0xf4 && spot->data[i + 2] >= 0xf0
+                    && spot->data[i + 3] == 0x00) {
                     /* set leader */
                     character = spot_character_get(spot->data[i + 2]);
                     if (character != NULL)

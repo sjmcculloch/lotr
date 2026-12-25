@@ -194,6 +194,12 @@ at a data folder.
   (`map_frame`) runs underground too, for hunger; not in dialogs or fights.
 - **Taking from a pile** (parchment scrolls): the scroll's second line says why
   something was not taken (`dialog_get_note`: carries ten, knows the skill).
+- **Nameless kinds** (`character_is_kind()`: ids 0x81-0x9f placed more than once: ghosts,
+  men, trolls): never set `actived` for one, or none of them is placed on any map again.
+  Sent off the map by a script, those in sight go (`map_kind_away()`) and their places
+  are kept in `<places_gone>`; `character_places_load()` repairs older saves.
+- **SET_FLAGS** with 0x7f / 0xd7 and 0: dead (the barrow wight's prey, 3:51; the leader
+  turned to stone, 13:42).
 - **Sent home by a script** (DISMISS): willing no more, but for the ponies 0x0c, 0x0d
   and Bilbo, who can be fetched again as in the original (it only clears 0x20, in
   the party; 0x10, willing, is in the record's flags).

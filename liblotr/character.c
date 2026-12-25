@@ -686,6 +686,93 @@ character_get(int i)
 
 
 
+/* the places of characters_pos[] whose nameless one (a ghost, a man) was
+   sent away for good, a bit each */
+static Uint8 places_gone[CHARACTER_PLACES_SIZE];
+
+
+/* nameless people, several under one number: what happens to one of them
+   says nothing about the others */
+int
+character_is_kind(int id)
+{
+#ifndef TTT
+    int i, n = 0;
+
+    if (id < 0x81 || id > 0x9f)
+        return 0;
+    for (i = 0; characters_pos[i][0] != 0xffff; ++i)
+        n += characters_pos[i][3] == id;
+    return n > 1;
+#else
+    return 0;
+#endif
+}
+
+
+/* the one of kind id placed at x, y is not to come back */
+void
+character_place_gone(int id, int map_num, int x, int y)
+{
+    int i;
+
+    for (i = 0; characters_pos[i][0] != 0xffff
+         && i < 8 * CHARACTER_PLACES_SIZE; ++i)
+        if (characters_pos[i][3] == id && characters_pos[i][2] == map_num
+            && characters_pos[i][0] == x && characters_pos[i][1] == y)
+            places_gone[i / 8] |= 1 << (i % 8);
+}
+
+
+void
+character_places_reset(void)
+{
+    memset(places_gone, 0, sizeof(places_gone));
+}
+
+
+void
+character_places_save(xmlNodePtr root)
+{
+    lotr_save_prop_field(root, "places_gone", places_gone,
+                         sizeof(places_gone));
+}
+
+
+/* after characters_load() */
+void
+character_places_load(xmlNodePtr root)
+{
+    int i, id, map_num;
+
+    character_places_reset();
+    if (lotr_get_subnode(root, (const xmlChar *)"places_gone", 0))
+        lotr_load_prop_field(root, "places_gone", places_gone,
+                             sizeof(places_gone));
+
+    /* older saves: one sent away was taken for all of the kind, on every
+       map. They are back, but for the ghost of Brandy Hall and, if that was
+       the last, the three of Moria who ask Balin's question */
+    for (id = 0x81; id <= 0x9f; ++id) {
+        if (!character_exists(id) || !character_is_kind(id)
+            || !lotr_characters[id]->actived)
+            continue;
+        lotr_characters[id]->actived = 0;
+        if (id != 0x93)
+            continue;
+        for (i = 0; characters_pos[i][0] != 0xffff; ++i) {
+            map_num = characters_pos[i][2];
+            if (characters_pos[i][3] == id
+                && (map_num == 0 || (map_num == 9
+                                     && lotr_characters[id]->map == 9
+                                     && characters_pos[i][0] == 0x864)))
+                character_place_gone(id, map_num, characters_pos[i][0],
+                                     characters_pos[i][1]);
+        }
+    }
+}
+
+
 /*
   put characters to the map
 */
@@ -701,6 +788,9 @@ character_fill_map(int map_num, int building)
     for (i = 0; characters_pos[i][0] != 0xffff; ++i) {
         const int id = characters_pos[i][3];
         character = lotr_characters[id];
+        if (i < 8 * CHARACTER_PLACES_SIZE
+            && (places_gone[i / 8] & (1 << (i % 8))))
+            continue;
         if (!character->actived && characters_pos[i][2] == map_num)
 #ifdef TTT
             if (characters_pos[i][6] == building)

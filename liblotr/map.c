@@ -2342,6 +2342,24 @@ map_set_register(int index, int value)
 
 
 
+/* the nameless ones of number id near the leader are gone for good */
+static void
+map_kind_away(int id)
+{
+    const Character *leader = game_get_leader();
+    int i;
+
+    for (i = 0; i < map_characters_num; ++i)
+        if (map_characters[i][MAP_CHAR_ID] == id
+            && abs(map_characters[i][MAP_CHAR_X] - leader->x) < 120
+            && abs(map_characters[i][MAP_CHAR_Y] - leader->y) < 75) {
+            character_place_gone(id, map_id, map_characters[i][MAP_CHAR_X],
+                                 map_characters[i][MAP_CHAR_Y]);
+            map_characters[i][MAP_CHAR_ID] = 0;
+        }
+}
+
+
 /*
   teleport character
 */
@@ -2353,6 +2371,14 @@ map_character_teleport(Character *character, int rel, int x, int y, int dir,
     Character *leader;
 
     leader = game_get_leader();
+
+    /* sent off the map, with others like them elsewhere: those in sight go */
+    if (!rel && x >= 0x8000 && y >= 0x8000 && map == map_id
+        && character_is_kind(character->id)) {
+        map_kind_away(character->id);
+        return;
+    }
+
     character->actived = 1;
 
     if (rel) {

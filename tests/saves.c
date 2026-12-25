@@ -274,6 +274,44 @@ check_save(const char *what, const char *from, const char *to, int want)
         check("its leader", leader, 160);
 }
 
+/* the places of nameless ones gone for good (the ghost of Brandy Hall) */
+static void
+check_places(void)
+{
+    xmlNodePtr root = xmlNewNode(NULL, (const xmlChar *)"lotr_savegame");
+    xmlNodePtr old = xmlNewNode(NULL, (const xmlChar *)"lotr_savegame");
+    Uint8 gone[CHARACTER_PLACES_SIZE];
+    int i, bits = 0;
+
+    character_places_reset();
+    character_place_gone(0x93, 0, 0x0b54, 0x0a48);
+    character_place_gone(0x93, 0, 1, 1);        /* nobody's */
+    character_places_save(root);
+    character_places_reset();
+    character_places_load(root);
+    xmlFreeNode(root);
+    root = xmlNewNode(NULL, (const xmlChar *)"lotr_savegame");
+    character_places_save(root);
+    check("places read", lotr_load_prop_field(root, "places_gone", gone,
+                                              sizeof(gone)), sizeof(gone));
+    for (i = 0; i < 8 * (int) sizeof(gone); ++i)
+        bits += (gone[i / 8] >> (i % 8)) & 1;
+    check("one place gone", bits, 1);
+    character_places_load(old);         /* a save of before: none */
+    xmlFreeNode(root);
+    root = xmlNewNode(NULL, (const xmlChar *)"lotr_savegame");
+    character_places_save(root);
+    lotr_load_prop_field(root, "places_gone", gone, sizeof(gone));
+    for (bits = i = 0; i < (int) sizeof(gone); ++i)
+        bits += gone[i];
+    check("none gone in an older save", bits, 0);
+    check("ghosts are a kind", character_is_kind(0x93), 1);
+    check("Frodo is not", character_is_kind(0xa0), 0);
+    xmlFreeNode(root);
+    xmlFreeNode(old);
+}
+
+
 int
 main(void)
 {
@@ -290,6 +328,7 @@ main(void)
     check_people();
     check_pony();
     check_journal();
+    check_places();
 
     check_save("a whole save", "<vol>1", "<vol>1", 1);
     check_save("of the other volume", "<vol>1", "<vol>2", -1);
