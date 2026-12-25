@@ -701,6 +701,11 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   stone walls (maps 0, 2) drawn anew, lone specks of the original taken off
   roads (0, 2, 4); those lying east to
   west and a jetty (map 0) with `--lying` (`across()`, also Bree's);
+  map 10's three bridges and its landing on posts are listed in `LORIEN` there;
+  `paint_talans.py` (numpy, 6 s): Lothlorien's houses (map 10, cells 53-62,
+  0-18), floors with leaves for walls: boards anew, walls put together from the
+  crowns of that map's tree props (so after those), furniture taken out;
+  then whole_map;
   `paint_ditch.py` (numpy, 7 s), after paint_bridges: the dry ditch round Bree's
   wall and the plank bridge at its west gate (map 4), then whole_map;
   `paint_hills.py` (numpy, 10 s a map): the slopes of the hills on maps 2 and 4,

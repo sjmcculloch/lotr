@@ -44,6 +44,16 @@ stand and where the things that are not in the repo live.
   boss fights in 1990 (script command 0x32), here one can; the original marks
   the wounded in its lists of names; pits killed the leader in 1990, here
   they are shut.
+- Lothlorien's houses (2026-12-25, no credits; NOT installed, waiting for
+  Scott's yes): 13 houses and the hall (`paint_talans.py`), furniture, three
+  bridges and the landing (`paint_bridges.py --map 10 --lying`), and planks
+  that paint_lands.py had painted on grass and on half a standing stone
+  (`NO_DECKS`). Workspace `~/.cache/lotr-lorien`: `go.sh` painter, furniture
+  and test pack; `f/` the furniture (`models.py` on `hd-source/3d/houses`'s,
+  `place.py`, `assemble.py`, `render.sh`); `scraps.py` the planks; `all/` what
+  goes in; `install.sh`, `install.sh undo` (tried on a copy, exact). Seen in
+  the harness, party standing. Thrones are part of the cells, or they hide who
+  sits there. Left: the ruins and the standing stone as they were.
 - Rivendell's trees (2026-12-23, no credits, installed): 1907 trees, 477
   bushes, 32 woods as props on map 6, new `_clean` cells, `walk.txt`.
   Workspace `~/.cache/lotr-fighttest/trees6/` (`make6.sh`), scripts copied to

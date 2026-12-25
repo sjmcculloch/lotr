@@ -120,6 +120,9 @@ BARE = HILLS | FLOWERS | ids(93, 203, (212, 218), 236, 245, 247, (268, 270),
 # docks, bridges, porches: of these the planks are painted
 DECKS = ids(111, 150, 156, (160, 162), (166, 174), 176, 177, 183,
             (628, 640), 654)
+# (in set 322 many of these are grass, earth, and a standing stone)
+NO_DECKS = {'290': set(), '322': ids(150, (160, 162), 166, 168, 169, 173, 174,
+                                     176, 177)}
 # the wooden scales of Rivendell's roofs, and their browns
 SCALES = ids((411, 414), (421, 428), (492, 494), (496, 498), 292, 293, 295)
 BROWN = np.array([(26, 10, 8), (66, 27, 17), (108, 50, 29), (142, 74, 40),
@@ -488,7 +491,7 @@ def paint(job):
         for i in range(4):
             tid = t[j + 1][i + 1]
             box = (slice(j * n, j * n + n), slice(i * n, i * n + n))
-            if tid in DECKS:
+            if tid in DECKS - NO_DECKS[G['set']]:
                 wooden, wood = boards(tid, box, ax, ay)
                 out[box] = np.where(wooden[..., None], wood, out[box])
                 alpha[box] = np.maximum(alpha[box], wooden)
