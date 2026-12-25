@@ -63,7 +63,8 @@ stand and where the things that are not in the repo live.
   38_37): a painting pass made the half clear shore solid (which one is not
   known; `hard.py` there finds such cells: compare after painting). Mended
   pictures in `~/.cache/lotr-show/watfix`, those before in `watfix-old`
-  (`fixw.py`); to be installed when Scott has seen them.
+  (`fixw.py`). Installed 2026-12-26; the old ones also in
+  `hd-source/backup-mill-water`.
 - Sound effects cleaned up (2026-12-26, installed in `hd/sounds`, setting "Sound
   effects", Scott's still on Original until he changes it). Scott heard a
   reel of four and could not tell them apart on his speakers; these are a
