@@ -187,6 +187,10 @@ at a data folder.
   food once a day (`last_eat`), ale apart (`last_drink`); athelas (0xaa) with
   herb lore (0x5b: Strider, Elrond...) heals the whole party 1-6, in fights
   too (`character_athelas()`); unlike there it is kept if nobody is hurt.
+- **Wearing the Ring** (`game_ring_weighs()`, LORD.EXE 0x446 / 0x6916): 1 will
+  when put on, 1 every 7 hours of the original's clock (46 s of play; ours has
+  other hours); 0 = game over. Warnings at 10, 5, 2 are ours. The clock
+  (`map_frame`) runs underground too, for hunger; not in dialogs or fights.
 - **Taking from a pile** (parchment scrolls): the scroll's second line says why
   something was not taken (`dialog_get_note`: carries ten, knows the skill).
 - **Shop:** GET with `dialog_get_to_buy` shows the silver on the scroll's

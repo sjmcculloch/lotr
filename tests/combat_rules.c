@@ -263,6 +263,14 @@ main(void)
         character_use(&c, 0);
         check("athelas without herb lore stays", c.items_num, 1);
         check("and is told apart", character_athelas(&c), ATHELAS_NO_LORE);
+        give(&c, 0x94, 0);
+        c.ring_mode = 1;
+        c.will = 90;
+        character_use(&c, 1);
+        check("the Ring on, worn", c.ring_mode, 2);
+        check("the Ring on, will", c.will, 89);
+        character_use(&c, 1);
+        check("the Ring off, will", c.will, 89);
     }
 
     return failed;

@@ -248,6 +248,9 @@ the old menu.
            heals 1-6 life to everyone in the party, in fights and outside
            them, as in 1990. It is only used up if somebody is hurt.
   Food     does good once a day; ale counts for itself.
+  The Ring hides who wears it, but wears them down, as in 1990: 1 will
+           each time it is put on and 1 more for every 46 seconds. With no
+           will left the game is over; you are warned at 10, 5 and 2.
 The last three blows are written at the right. Arrow keys and the letters
 work as before. Dodge and Block protect better than in 1990, when they
 gave only 3% and 2%.

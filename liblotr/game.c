@@ -143,6 +143,10 @@ static int timed_save_ticks = -1;
 
 static int walk_off_id = -1, walk_off_x, walk_off_y;       /* game_walk_off() */
 
+#ifndef TTT
+static void game_ring_weighs(void);
+#endif
+
 /* game timer */
 int game_timer = -1;
 
@@ -2986,6 +2990,10 @@ exit_found:
         game_draw_map();
         predict_next = 0;
         map_shown = !game_spot_running;
+#ifndef TTT
+        if (map_shown && !combat_get_mode())
+            game_ring_weighs();
+#endif
     }
 
 end_next_frame:
@@ -3499,6 +3507,54 @@ game_dismiss(Character *character)
 
 
 
+
+
+#ifndef TTT
+/*
+  The Ring wears down who wears it, as in LORD.EXE (0x446, 0x6916): a point
+  of will when it is put on (character_use()) and one every seven hours of
+  its clock, 46 seconds; with none left the game is over. The warnings are
+  ours. Called once a tick while the map is shown and nothing runs.
+*/
+#define RING_HOURS (46000 / FRAME_TIME)
+
+static int ring_ticks = 0;      /* worn since the last point */
+static int ring_warned = -1;    /* the will they were last warned at */
+
+static void
+game_ring_weighs(void)
+{
+    Character *who = character_get_ringbearer();
+    char text[120];
+
+    if (who == NULL || who->ring_mode != 2 || !game_in_party(who)) {
+        ring_ticks = 0;
+        return;
+    }
+
+    if (++ring_ticks >= RING_HOURS) {
+        ring_ticks = 0;
+        who->will--;
+    }
+
+    if (who->will <= 0) {
+        who->will = 0;
+        ring_ticks = 0;
+        gui_died_show("The ringbearer has become evil.", FALSE);
+        return;
+    }
+
+    if (who->will != ring_warned
+        && (who->will == 10 || who->will == 5 || who->will == 2)) {
+        snprintf(text, sizeof(text), who->will == 10
+                 ? "The Ring weighs heavily on %s."
+                 : "%s can hardly bear the Ring any more. Take it off!",
+                 who->name);
+        gui_message(text, 1);
+    }
+    ring_warned = who->will;
+}
+#endif
 
 
 /*

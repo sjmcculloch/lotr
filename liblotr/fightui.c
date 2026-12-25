@@ -1413,7 +1413,8 @@ row_item(Row *row, const Character *c, int index)
                  object_defence(item),
                  used ? " (in hand)" : "");
     else if (object_is_ring(item))
-        snprintf(text, size, used ? "Take it off (worn)" : "Put it on");
+        snprintf(text, size, used ? "Take it off (worn)"
+                 : "Put it on: 1 will");
     else if (object_food_value(item) > 0) {
         if (character_is_full(c, item)) {
             snprintf(text, size, item == OBJECT_ALE ? "Not thirsty yet"

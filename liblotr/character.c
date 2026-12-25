@@ -1364,6 +1364,11 @@ character_use(Character *character, int index)
 
             character->item_used[index] = 1;
             character->ring_mode = 2;
+#ifndef TTT
+            /* game_ring_weighs() has the rest */
+            if (character->will > 0)
+                character->will--;
+#endif
         }
 
         if (character_unuse(character, index))

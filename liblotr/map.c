@@ -1589,6 +1589,10 @@ map_animate_frame(void)
 
     /* animate day/night changes */
 
+    /* time goes on underground too, as in the original: hunger */
+    if (map_id % 2 != 0 && !gui_mode())
+        ++map_frame;
+
     if (map_id % 2 == 0 && !gui_mode()) {
         ++map_frame;
         if (map_fade != NIGHT_FADE && map_fade != DAY_FADE) {
