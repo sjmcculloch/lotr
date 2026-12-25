@@ -1648,13 +1648,36 @@ gui_help_show()
         "",
         "", "", "", "", ""      /* room for more_text */
     };
+    /* what the keys do on the new fight screen */
+    const char *const fight_text[] = {
+        "",
+        gui_wasd ? " W A S D, arrows - walk" : " Arrows - walk",
+        " Click a lit square - walk there",
+        " Click an enemy - go and attack",
+        "",
+        gui_wasd ? " F  Attack     1-5  Way to fight"
+            : " A  Attack     1-5  Way to fight",
+        gui_wasd ? " M  Magic      K    Skill"
+            : " M  Magic      S    Skill",
+        " U  Use        V    View char.",
+        " X  End turn   Esc  Close a list",
+        " H  Help       Q    Quit game",
+        "",
+        " F7  Other look    F9   Quickload",
+        " F8  HD map        F12  Make a note",
+        ""
+    };
     int more = sizeof(more_text) / sizeof(const char *);
     int lines = sizeof(help_text) / sizeof(const char *) - more;
     int width = 0;
     int xoff, yoff;
     int i;
 
-    if (parchment_enabled) {
+    if (parchment_enabled && fight_ui_on()) {
+        lines = sizeof(fight_text) / sizeof(const char *);
+        for (i = 0; i < lines; ++i)
+            help_text[i] = fight_text[i];
+    } else if (parchment_enabled) {
         if (gui_party_bar_shown()) {    /* no menu for Space to open */
             for (i = 2; i < lines - 1; ++i)
                 help_text[i] = help_text[i + 1];
@@ -7222,6 +7245,8 @@ gui_frame(void)
             exit(0);
 #endif
             lotr_reset_keyboard();
+            if (dialog_mode == MAIN_MENU)
+                fight_ui_back();        /* the list of spells and so on */
             quit_menu();
         }
 

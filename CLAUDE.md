@@ -334,7 +334,7 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   5/8 game pixel. Clicks: `gui_mouse_key()` -> `fight_ui_click()`: style
   pictures (keys 1-5), End turn, Magic / Skill / Use (M S U: a scroll
   over the pictures, `list_rows()`, with what each spell, skill or item
-  does in a fight; a spell at a foe is then aimed, `aim_spell`; X or a
+  does in a fight; a spell at a foe is then aimed, `aim_spell`; X, Escape or a
   right click backs out; "Drop or trade" opens the old USE menu),
   enemy or their face on the strip (walk up, attack), lit cell (walk).
   combat.c: `combat_reach()` (BFS, a step costs 15, an attack needs
@@ -347,7 +347,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   not advance per-tick counters), and an attack lands on its 4th tick
   (`combat_strike()`). Off is pixel
   identical to before (harness, HD on and off), except that closing Help
-  no longer ends the turn.
+  no longer ends the turn. Help there lists the fight's own keys (`fight_text`,
+  parchment scrolls only).
 - **Parchment** (`parchment.c`, setting `scrolls` = original|parchment,
   row "Scrolls"; without the key it goes with `menu_bar`): `draw_scroll()`
   hands its text to `parchment_show()` and draws nothing into the 320x200
