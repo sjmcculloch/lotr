@@ -2552,6 +2552,10 @@ map_attacking_character(int id)
     int i, new_id;
     int x, y, dir;
     Character *character;
+    /* in the original who is on its screen joins the fight; a wide window
+       must not bring in people from further away */
+    int width = map_width < SCREEN_WIDTH ? map_width : SCREEN_WIDTH;
+
     character = character_get(id);
 
     for (i = 0; i < map_characters_num; ++i)
@@ -2560,8 +2564,8 @@ map_attacking_character(int id)
             y = map_characters[i][MAP_CHAR_Y];
             dir = map_characters[i][MAP_CHAR_DIR];
 
-            if (2 * x - map_last_x > -3 * (map_width + 1) / 4 &&
-                2 * x - map_last_x < 3 * (map_width + 1) / 4 &&
+            if (2 * x - map_last_x > -3 * (width + 1) / 4 &&
+                2 * x - map_last_x < 3 * (width + 1) / 4 &&
                 2 * y - map_last_y > -3 * (map_height + 1) / 4 &&
                 2 * y - map_last_y < 3 * (map_height + 1) / 4) {
                 new_id = combat_enemy(character, x, y, dir, i);
