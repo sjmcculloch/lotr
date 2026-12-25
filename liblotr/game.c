@@ -916,6 +916,8 @@ game_load(int n)
     node = lotr_get_subnode(root, (const xmlChar *)"characters", 1);
     characters_load(node);
     character_places_load(root);
+    /* loaded in the middle of a scene somebody else led */
+    game_original_leader = game_tmp_leader = NULL;
 
 
     node = lotr_get_subnode(root, (const xmlChar *)"map_saves", 1);
@@ -3768,7 +3770,7 @@ game_set_tmp_leader(Character *tmp_leader)
 {
     if (game_tmp_leader) {
         fprintf(stderr, "lotr: game tmp leader already active\n");
-        exit(1);
+        game_dismiss_tmp_leader();
     }
 
     game_must_dismiss_tmp_leader = 0;
@@ -3796,7 +3798,7 @@ game_dismiss_tmp_leader(void)
 {
     if (!game_tmp_leader) {
         fprintf(stderr, "lotr: game tmp leader not active\n");
-        exit(1);
+        return;
     }
 
     if (game_must_dismiss_tmp_leader)

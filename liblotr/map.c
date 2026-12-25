@@ -1666,20 +1666,39 @@ map_animate_frame(void)
 void
 map_add_character(Character *character)
 {
-    if (map_characters_num + 1 > MAX_CHARACTERS) {
-        fprintf(stderr, "lotr: too many characters\n");
-        exit(1);
+    int i = map_characters_num;
+
+    /* full, after dozens of fights without leaving the map (the statues of
+       12:7d are five each time): the place of somebody gone, else of the
+       first a script made who is out of the way */
+    if (i == MAX_CHARACTERS) {
+        for (i = 0; i < MAX_CHARACTERS; ++i)
+            if (!map_characters[i][MAP_CHAR_ID])
+                break;
+        if (i == MAX_CHARACTERS)
+            for (i = 0; i < MAX_CHARACTERS; ++i)
+                if (map_characters[i][MAP_CHAR_ID] < 0x100
+                    && !character_has_place(map_characters[i][MAP_CHAR_ID],
+                                            map_id, map_places[i][0],
+                                            map_places[i][1]))
+                    break;
+        if (i == MAX_CHARACTERS) {
+            fprintf(stderr, "lotr: too many characters\n");
+            exit(1);
+        }
     }
 #ifdef DEBUG
     printf("map add character: 0x%02x %s at %04d,%04d\n", character->id, character->name, character->x, character->y);
 #endif
 
-    map_characters[map_characters_num][MAP_CHAR_ID] = character->id;
-    map_seen[map_characters_num] = 0;
-    map_places[map_characters_num][0] = character->x;
-    map_places[map_characters_num][1] = character->y;
-    map_fled[map_characters_num] = 0;
-    character->map_id = map_characters_num++;
+    map_characters[i][MAP_CHAR_ID] = character->id;
+    map_seen[i] = 0;
+    map_places[i][0] = character->x;
+    map_places[i][1] = character->y;
+    map_fled[i] = 0;
+    character->map_id = i;
+    if (i == map_characters_num)
+        ++map_characters_num;
     character->map = map_id;
     map_character_update(character);
 }
