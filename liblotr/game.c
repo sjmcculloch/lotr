@@ -3502,6 +3502,21 @@ game_dismiss(Character *character)
 
 
 /*
+  somebody of the party is dead: their things go to the others, and they are
+  gone, also when the map is entered again or the game loaded
+*/
+void
+game_character_dead(Character *character)
+{
+    gui_player_dead(character, 1);
+    map_remove_character(character->id);
+    character->map = -1;
+    character->willing_join = 0;
+    game_dismiss(character);
+}
+
+
+/*
   teleport leader
 */
 

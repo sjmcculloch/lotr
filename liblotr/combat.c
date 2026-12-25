@@ -343,8 +343,7 @@ combat_character_killed(Character *character)
     combat_character_remove(character);
     if (game_in_party(character)) {
         fprintf(stderr, "lotr: combat - %s dismissed\n", character->name);
-        gui_player_dead(character, 1);
-        game_dismiss(character);
+        game_character_dead(character);
     }
     if (combat_party_size == 0 && game_get_party(NULL) == 0)
         fprintf(stderr, "lotr: combat - all dead or out cold\n");

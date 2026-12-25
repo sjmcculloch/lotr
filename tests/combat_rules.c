@@ -13,6 +13,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* spot.c */
+extern void spot_change_stat(Character *character, int stat, int sign,
+                             int value);
+
 static int failed = 0;
 
 static void
@@ -211,6 +215,27 @@ main(void)
         check("late fights, three standing, life", a.life, 20);
         check("late fights, three standing, strength", a.str, 22);
         combat_late_harder = 0;
+    }
+
+    /* what a script does to somebody (LORD.EXE's command 0x17) */
+    {
+        Character c;
+
+        fighter(&c, 50, 50, 99);
+        c.life = 9;
+        c.end = 15;
+        c.will = 30;
+        spot_change_stat(&c, 0x11, 0xff, 5);
+        check("script, a wound leaves at least 6", c.life, 6);
+        spot_change_stat(&c, 0x11, 1, 100);
+        check("script, healed to endurance", c.life, 15);
+        spot_change_stat(&c, 0x16, 0xff, 2);
+        check("script, less endurance, life", c.life, 13);
+        spot_change_stat(&c, 0x15, 1, 9);
+        check("script, luck at most 100", c.luck, 100);
+        spot_change_stat(&c, 0x10, 0xff, 60);
+        check("script, dexterity not under 0", c.dex, 0);
+        check("script, dexterity 0 does not kill", c.life, 13);
     }
 
     return failed;

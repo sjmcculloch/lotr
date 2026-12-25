@@ -179,6 +179,10 @@ at a data folder.
   has no such text). It only changes hands if there is room for it. One who leaves
   by a script hands it over (`spot_keep_ring()`). With no room anywhere
   somebody leaves a thing behind (`character_make_room()`).
+- **The dead** (`game_character_dead()`, fights and scripts): out of the party,
+  off the map (map -1), not to be recruited. Script damage
+  (`spot_change_stat()`, LORD.EXE's 0x17): stats stay 0-100, life, endurance
+  or will at 0 kills, a wound that does not kill leaves at least 6 life.
 - **Taking from a pile** (parchment scrolls): the scroll's second line says why
   something was not taken (`dialog_get_note`: carries ten, knows the skill).
 - **Shop:** GET with `dialog_get_to_buy` shows the silver on the scroll's

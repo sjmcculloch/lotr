@@ -182,6 +182,9 @@ extern int game_recruit(Character *character, int force);
 /* dismiss character */
 extern int game_dismiss(Character *character);
 
+/* somebody of the party is dead: hands over their things, and is gone */
+extern void game_character_dead(Character *character);
+
 /* teleport leader return 1 if the map was changed */
 extern int game_leader_teleport(int rel, int x, int y, int dir, int map);
 

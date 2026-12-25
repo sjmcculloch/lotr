@@ -1845,12 +1845,16 @@ invalid_address:
 
 
 /*
-   change characters stat
+   change characters stat, as the original does: between 0 and 100; who has
+   no life, endurance or will left is dead and gone, while a lesser wound
+   leaves at least 6, so that nobody is knocked out by a script
 */
 
 void
 spot_change_stat(Character *character, int stat, int sign, int value)
 {
+    int *what;
+
     if (sign == 0xff)
         value = -value;
     if (sign != 0xff && sign != 1)
@@ -1859,36 +1863,51 @@ spot_change_stat(Character *character, int stat, int sign, int value)
 
     switch (stat) {
         case 0x10:
-            character->dex += value;
+            what = &character->dex;
             break;
         case 0x11:
-            character->life += value;
+            what = &character->life;
             break;
         case 0x12:
-            character->str += value;
+            what = &character->str;
             break;
         case 0x13:
-            character->will += value;
+            what = &character->will;
             break;
         case 0x15:
-            character->luck += value;
+            what = &character->luck;
             break;
         case 0x16:
-            character->end += value;
+            what = &character->end;
             if (value > 0)
                 character->life += value;
             break;
         default:
             fprintf(stderr, "lotr: WARNING unknown stat number=%02x\n", stat);
-            break;
+            return;
     }
+
+    *what += value;
+    if (*what > 100)
+        *what = 100;
+    if (*what <= 0) {
+        *what = 0;
+        if (value < 0 && (stat == 0x11 || stat == 0x13 || stat == 0x16))
+            character->life = 0;
+    } else if (stat == 0x11 && value < 0 && *what < 6)
+        *what = 6;
 
     if (character->life > character->end)
         character->life = character->end;
 
     if (character->life <= 0) {
         character->life = 0;
-        gui_player_dead(character, 1);
+        if (game_in_party(character))
+            game_character_dead(character);
+        else {
+            map_remove_character(character->id);
+            character->map = -1;
+        }
     }
 
 }

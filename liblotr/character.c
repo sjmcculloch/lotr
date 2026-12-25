@@ -671,6 +671,10 @@ character_fill_map(int map_num, int building)
                 character->map = characters_pos[i][2];
                 map_add_character(character);
             }
+        /* saves of older versions keep the dead of the party on the map */
+        if (character->actived && character->life <= 0 && character->end > 0
+            && character->party_id == 0xff && character->map == map_num)
+            character->map = -1;
         if (character->actived && character->map == map_num) {
             map_unique_add_character(character);
         }
