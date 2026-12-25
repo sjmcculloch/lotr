@@ -6410,6 +6410,16 @@ gui_menu_hidden(void)
 }
 
 
+/* a key that has nothing to list: with a party bar there is no menu to show
+   for it, so say why */
+static void
+gui_nothing(const char *text)
+{
+    if (gui_menu_hidden())
+        gui_message(text, 1);
+}
+
+
 /* the pointer with a dialog open: a hand over what a click does something
    to. Words of a story can look like hotspots ("I."), so where there is
    text only the keys the dialog knows count */
@@ -7093,6 +7103,7 @@ gui_frame(void)
 
             case 'a':
                 dialog_attack_show();
+                gui_nothing("There is nobody near you to attack.");
                 break;
 
             case 'c':
@@ -7139,6 +7150,7 @@ gui_frame(void)
 
             case 'g':
                 dialog_get_show();
+                gui_nothing("There is nothing here to take.");
                 break;
 
             case 'v':
