@@ -87,6 +87,9 @@ int combat_late_harder = 0;
 #define COMBAT_AREA_MOVE 1
 #define COMBAT_AREA_OPEN 1000
 
+/* how far a foe steps aside at the start (combat_spread()), in cells */
+#define COMBAT_SPREAD 9
+
 #define COMBAT_PARTY_AP(c) \
     ((c && c->life >= 6 && combat_character_in_bounds(c)) ? c->ap : -1)
 
@@ -547,6 +550,67 @@ combat_move_to_area(Character *character)
 
 
 /*
+  new fight screen: the scripts put foes where the leader's friends stand, or
+  on one another. Whoever stands so steps aside to the nearest ground that can
+  be reached and has room, three cells from everybody, else two; without any
+  they stay. The party keeps its places.
+*/
+static int
+combat_has_room(const Character *who, int x, int y, int foes, int apart)
+{
+    int i;
+
+    for (i = 0; i < combat_party_size + foes; ++i) {
+        const Character *c = i < combat_party_size ? combat_party[i]
+            : combat_enemies[i - combat_party_size];
+        if (c != who && abs(c->x / 4 - x) < apart && abs(c->y / 4 - y) < apart)
+            return 0;
+    }
+    return 1;
+}
+
+static void
+combat_spread(void)
+{
+    int n, i, j, d, best, x, y, bx = 0, by = 0, apart;
+
+    for (n = 0; n < combat_enemies_num; ++n) {
+        Character *c = combat_enemies[n];
+
+        x = c->x / 4;
+        y = c->y / 4;
+        if (!strcmp(c->name, "Tentacles") || combat_has_room(c, x, y, n, 2))
+            continue;
+        best = COMBAT_SPREAD * COMBAT_SPREAD + 1;
+        for (apart = 3; apart >= 2 && best > COMBAT_SPREAD * COMBAT_SPREAD;
+             --apart)
+            for (i = 0; i < COMBAT_WIDTH; ++i)
+                for (j = 0; j < COMBAT_HEIGHT; ++j) {
+                    int dx = combat_x + i - x, dy = combat_y + j - y;
+
+                    d = dx * dx + dy * dy;
+                    if (d < best && combat_area[i][j] < COMBAT_AREA_OPEN
+                        && combat_area[i][j] != COMBAT_AREA_BLOCKED
+                        && combat_has_room(c, combat_x + i, combat_y + j,
+                                           combat_enemies_num, apart)) {
+                        best = d;
+                        bx = combat_x + i;
+                        by = combat_y + j;
+                    }
+                }
+        if (best > COMBAT_SPREAD * COMBAT_SPREAD)
+            continue;
+        c->x = bx * 4;
+        c->y = by * 4;
+        map_character_update(c);
+        /* as in combat_move_to_area() */
+        map_display(0, 0);
+    }
+}
+
+
+
+/*
   harder late fights: the foes, copies made for this fight, are stronger in
   Moria (maps 9 and 11) and Dol Guldur (12, 13). Not their dexterity, which
   is also how often they act. Friends who turn on the party stay as they are.
@@ -675,6 +739,9 @@ combat_start(void)
             }
 
     }
+
+    if (fight_ui_on())
+        combat_spread();
 
     for (i = j = 0; i < combat_party_size; ++i)
         j += combat_party[i]->life >= 6;

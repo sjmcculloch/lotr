@@ -347,7 +347,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   not advance per-tick counters), and an attack lands on its 4th tick
   (`combat_strike()`). Off is pixel
   identical to before (harness, HD on and off), except that closing Help
-  no longer ends the turn. Help there lists the fight's own keys (`fight_text`,
+  no longer ends the turn. The scripts put foes on top of the party or of one
+  another in half the fights: `combat_spread()` (this screen only) moves such a
+  foe to the nearest free ground the leader can reach. Help there lists the fight's own keys (`fight_text`,
   parchment scrolls only).
 - **Parchment** (`parchment.c`, setting `scrolls` = original|parchment,
   row "Scrolls"; without the key it goes with `menu_bar`): `draw_scroll()`
