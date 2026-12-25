@@ -224,6 +224,47 @@ LORIEN = ((56, 149, 8, 'bridge'), (123, 117, 6, 'bridge'),
 BROWN = .8                      # its boards, as those of its houses
 
 
+# Rivendell: one of the same kind, and a short one from north to south
+RIVENDELL = ((11, 105, 6, 'bridge'), (164, 55.5, 4, 'standing'))
+LISTED = {6: RIVENDELL, 10: LORIEN}
+
+
+def standing(a, x, y):
+    """Rivendell's bridge from north to south, 154 game pixels long; x, y:
+    its tiles' corner on a, some cells (cell px)"""
+    y0, y1 = y + 3 * F, y + 157 * F                 # boards
+    w0, w1 = y0 + 13 * F, y1 - 14 * F               # walls
+    # the bank and the water west of it, as further east; the road beside
+    # its ends, and what is left of the original east of it
+    carry_on(a, x - 6 * F, x + 17 * F, y0 - 4 * F, y1 + 8 * F, 128 * F)
+    for t, b in ((y0 - 4 * F, w0), (w1, y1 + 8 * F)):
+        mirror(a, x + 17 * F, x + 36 * F, t, b, True)
+        mirror(a, x + 84 * F, x + 106 * F, t, b, False)
+    mirror(a, x + 94 * F, x + 106 * F, y0 - 4 * F, y1 + 8 * F, False)
+    unmark(a, x + 14 * F, x + 106 * F, y0 - 14 * F, y0)
+    n = 9 * F
+    b = np.s_[x + 14 * F:x + 106 * F]
+    a[y0 - n:y0, b] = a[y0 - 2 * n:y0 - n, b][::-1]
+    a[y1:y1 + n, b] = a[y1 + n:y1 + 2 * n, b][::-1]
+    x0, x1 = x + 33 * F, x + 88 * F
+    dark(a, x0 - 10, x0, y0 - 6, y1 - 4, 0.3)
+    put(a, x0 - 3, x1 + 3, y0 - 3, y1 + 3, INK)
+    v, u = np.mgrid[y0:y1, x0:x1]
+    s, rgb = plank(v, u - x0)
+    wood = np.array(rgb, float)
+    put(a, x0, x1, y0, y1,
+        s[..., None] * wood * np.array((1.16, 1.06, 0.98)))
+    for t in (y0, y1 - 14):                         # beams across the ends
+        v, u = np.mgrid[0:14, 0:x1 - x0]
+        s = 0.8 + 0.08 * np.sin(u * 0.05 + v * 0.7)
+        s = np.where(v < 2, s * 1.2, np.where(v > 11, s * 0.45, s))
+        put(a, x0, x1, t, t + 14, s[..., None] * wood)
+    for t, w in ((x + 17 * F, 36), (x + 81 * F, 26)):
+        k = np.linspace(0, 0.55, w)[None, :]
+        dark(a, t - w, t, w0 - 10, w1 - 8, np.minimum(k * 1.6, 0.5))
+        wall(a, t, w0, w1)
+
+
 def unmark(a, x0, x1, y0, y1):
     """dark bits of the original on the earth: as it is further down"""
     p = a[y0:y1, x0:x1].astype(int)
@@ -282,8 +323,10 @@ def pier(a, x, y, w):
         put(a, e, e + 14, y0, y1, t[..., None] * wood)
 
 
-def lorien(a, x, y, w, kind):
-    """one of LORIEN on a, some cells; x, y: its corner there, cell px"""
+def lorien(a, x, y, w, kind, tone=BROWN):
+    """one of LISTED on a, some cells; x, y: its corner there, cell px"""
+    if kind == 'standing':
+        return standing(a, x, y)
     if kind == 'pier':
         unmark(a, x, x + 19 * F - 12, y - 4 * F, y + 66 * F)
         return pier(a, x, y, w)
@@ -294,8 +337,13 @@ def lorien(a, x, y, w, kind):
     b = np.s_[x + (e - 4) * F:x + (w + 4 - e) * F]
     a[north - n:north, b] = a[north - 2 * n:north - n, b][::-1]
     if e:
-        unmark(a, x - 4 * F, x + 19 * F - 12, y - 4 * F, y + 72 * F)
-        unmark(a, x + (w - 19) * F + 8, x + (w + 4) * F, y - 4 * F, y + 72 * F)
+        n = 12 if tone == BROWN else 0
+        unmark(a, x - 4 * F, x + 19 * F - n, y - 4 * F, y + 72 * F)
+        unmark(a, x + (w - 19) * F + n * 2 // 3, x + (w + 4) * F, y - 4 * F, y + 72 * F)
+        if not n:               # the ends of the original's boards
+            q = x + 19 * F, x + (w - 19) * F
+            mirror(a, q[0] - 12, q[0], y - 3 * F, y + 68 * F, True)
+            mirror(a, q[1], q[1] + 12, y - 3 * F, y + 68 * F, False)
     else:                       # leaves hang near there: earth from beside it
         m = 26 * F
         r = np.s_[north - n:north]
@@ -321,7 +369,7 @@ def lorien(a, x, y, w, kind):
     c = np.s_[x + e * F:x + (w - e) * F]
     dark(a, c.start, c.stop, north - 7 * F, north, k)
     across(a, x // F, y // F, w, (-15, 0, 48), flush=kind == 'flush',
-           tone=BROWN)
+           tone=tone)
 
 
 def lying(layout):
@@ -452,10 +500,11 @@ def main():
                 wr(os.path.join(out, n[i]), a[i * C:i * C + C])
         print('map %d: bridge at cell %d,%d (%s)' % (o.map, cx, cy,
                                                      ', '.join(two)))
-    if o.map == 10:
-        for x, y, n, kind in LORIEN:
-            cx0, cy0 = x // 4 - 1, y // 4 - 1
-            cx1, cy1 = (x + n - 1) // 4 + 2, (y + 1) // 4 + 2
+    if o.map in LISTED:
+        for x, y, n, kind in LISTED[o.map]:
+            cx0, cy0 = x // 4 - 1, int(y) // 4 - 1
+            cx1, cy1 = (x + n - 1) // 4 + 2, \
+                (int(y) + (5 if kind == 'standing' else 1)) // 4 + 2
             for clean in ('', '_clean'):
                 had = {}
                 a = np.zeros(((cy1 - cy0) * C, (cx1 - cx0) * C, 4), np.uint8)
@@ -466,14 +515,14 @@ def main():
                     a[q[0] * C:q[0] * C + C, q[1] * C:q[1] * C + C] = \
                         rd(os.path.join(src, f))
                 was = a.copy()
-                lorien(a, (x * 32 - cx0 * 128) * F, (y * 32 - cy0 * 128) * F,
-                       n * 32, kind)
+                lorien(a, (x * 32 - cx0 * 128) * F, int(y * 32 - cy0 * 128) * F,
+                       n * 32, kind, BROWN if o.map == 10 else 1)
                 for q, f in had.items():
                     b = np.s_[q[0] * C:q[0] * C + C, q[1] * C:q[1] * C + C]
                     if f and not np.array_equal(a[b], was[b]):
                         wr(os.path.join(out, f), a[b])
-            print('map 10: %s at tile %d,%d' % (kind, x, y))
-    for x, y, n, jetty in lying(layout) if o.map != 10 else []:
+            print('map %d: %s at tile %d,%d' % (o.map, kind, x, y))
+    for x, y, n, jetty in lying(layout) if o.map not in LISTED else []:
         some = 0
         for name in names:
             cx, cy = (int(v) for v in name.split('_')[:2])

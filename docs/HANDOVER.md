@@ -44,6 +44,16 @@ stand and where the things that are not in the repo live.
   boss fights in 1990 (script command 0x32), here one can; the original marks
   the wounded in its lists of names; pits killed the leader in 1990, here
   they are shut.
+- Leftovers (2026-12-25, no credits; NOT installed, waiting for Scott's yes):
+  Rivendell's two bridges (`paint_bridges.py --map 6 --lying`), its 1253
+  smallest plants as props (bush_6), the "posts" along its path taken out (the
+  original has none: paint_lands.py took specks for leaves), Moria's puddles
+  (moving water) and stepped basin, the "oven" of Dol Guldur (a tub, tile 411),
+  the mill's lamps (the cell is clear where tile 505 flickers). Workspace
+  `~/.cache/lotr-last`: `sprigs.py` (at most three at once: each takes GBs of
+  memory at its start, eight or ten brought WSL down), `bare2.py`,
+  `leftovers.py`, `mk.sh` (test pack), `all/` (the files), `install.sh [undo]`.
+  The field's crops on map 6 (tiles 434-463) are still flat.
 - Lothlorien's houses (2026-12-25, no credits, installed; sources also in
   `hd-source/3d/talans`): 13 houses and the hall (`paint_talans.py`), furniture, three
   bridges and the landing (`paint_bridges.py --map 10 --lying`), and planks
@@ -62,9 +72,8 @@ stand and where the things that are not in the repo live.
   maps paint_lands.py painted: keeps what paint_houses.py and others did.
   `props.txt` is the trees' and the furniture's together. What it replaced:
   `~/.cache/lotr-fighttest/backup-before-trees6`; to make the cells again put
-  those back first (`--now`). Seen in the harness, 59 walks. Still flat there:
-  the smallest sprigs, the posts along the paths; the bridge has the old
-  stonework.
+  those back first (`--now`). Seen in the harness, 59 walks. What was
+  still flat there: see Leftovers.
 - Rivendell (2026-12-23, no credits, installed): both floors, bell tower, roofs,
   stable and smithy of map 6, by `paint_houses.py --map 6`; furniture as for the
   houses (`place.py`: `OWN` has set 290's numbers; 53 images, 121 props, the
@@ -85,7 +94,7 @@ stand and where the things that are not in the repo live.
   Still the original's pixels: Lothlorien's (set 322). Seen in the
   harness, standing only: behind
   a shop counter it fades, round tables and stools the order is right. The
-  mill machine's three blinking lights are painted on, they no longer blink.
+  mill machine's three blinking lights: see Leftovers.
 - An afternoon of small rounds while Scott was away (2026-12-23, no
   credits), each installed; the exe before them is `lotr.exe.pre-loop` in
   `C:\games\lotr`. None of it tried by hand on Windows. Harnesses in
@@ -139,8 +148,7 @@ stand and where the things that are not in the repo live.
   Workspace `~/.cache/lotr-fighttest/hfurn`: `render.sh`, `comp.py` (original
   beside new), `missing.py` (objects without a piece), `check.py` (edges),
   `whole.py` (small maps), `new/` the result; `halls/furn.sh MAP x,y ...` shows
-  places in the running game. Still the original's: the oven, a puddle and
-  the stepped basin.
+  places in the running game. The tub, puddles and basin: see Leftovers.
 - Radagast, Olog-hai, Drisnak as 3D figures (2026-12-23, no credits),
   installed with them: `hd-source/3d/wild_set.py OUT`, output
   `~/.cache/lotr-fighttest/wild/set`. `duel.sh` there stages fights with the
