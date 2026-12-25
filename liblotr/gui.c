@@ -3236,6 +3236,10 @@ int dialog_get_to_buy;
 char dialog_buy_texts[11][24];
 static const char *dialog_buy_note = NULL;
 
+/* TRADE: whom the last thing was for has no room (new scrolls only) */
+static int dialog_trade_full = 0;
+#define DIALOG_TRADE_FULL "Can carry no more"
+
 
 /*
   draw list dialog
@@ -3278,6 +3282,9 @@ dialog_list_draw(int can_change_character)
         if (dialog_mode == DIALOG_GET && dialog_get_to_buy)
             snprintf(lines[text_lines++], sizeof(lines[0]), "%.20s",
                      dialog_buy_texts[10]);
+        else if (dialog_mode == DIALOG_TRADE && dialog_trade_full)
+            snprintf(lines[text_lines++], sizeof(lines[0]), "%s",
+                     DIALOG_TRADE_FULL);
         else
             strncpy(lines[text_lines++], "", 20);
     }
@@ -3768,10 +3775,11 @@ dialog_trade_show(int to_who)
         dialog_list_names[i] = object_name(choosed_character->items[i]);
     }
 
-    dialog_list_name = "TRADE";
+    dialog_list_name = dialog_trade_full ? DIALOG_TRADE_FULL : "TRADE";
     dialog_list_offset = 0;
 
     dialog_list_draw(TRUE);
+    dialog_trade_full = 0;
 
 }
 
@@ -4101,10 +4109,11 @@ gui_sheet_give_to(int id)
             character_discard_item(c, sheet_item);
             if (item == OBJECT_TORCH)
                 game_check_light();
-        }
-        if (object_is_ring(item)) {
-            to->ring_mode = 1;
-            c->ring_mode = 0;
+            /* only if they could carry it: else the Ring was lost */
+            if (object_is_ring(item)) {
+                to->ring_mode = 1;
+                c->ring_mode = 0;
+            }
         }
         gui_sheet_show();
     } else if (spot_has_action(game_get_actual_spot(), SPOT_ACTION_TRADE,
@@ -6189,12 +6198,14 @@ dialog_list_key(int key)
 
                     if (item == OBJECT_TORCH)
                         game_check_light();
-                }
 
-                if (object_is_ring(item)) {
-                    character->ring_mode = 1;
-                    choosed_character->ring_mode = 0;
-                }
+                    /* only if they could carry it: else the Ring was lost */
+                    if (object_is_ring(item)) {
+                        character->ring_mode = 1;
+                        choosed_character->ring_mode = 0;
+                    }
+                } else
+                    dialog_trade_full = parchment_enabled;
 
                 dialog_trade_show(dialog_trade_to_who);
             } else {
@@ -7422,6 +7433,71 @@ gui_get_font(void)
 
 
 /*
+  the Ring of somebody dead that was given to nobody (the list was closed, or
+  all have their hands full) goes to the leader, else to the first who lives;
+  with no room they leave something they do not wear. Else a slip of the
+  finger would end the quest. 0 if nobody is left.
+*/
+static int
+gui_pass_ring(Character *from)
+{
+    Character *party[LOTR_PARTY_SIZE], *to = NULL;
+    char message[128];
+    const char *left = NULL;
+    int i, ring, size;
+
+    for (ring = 0; ring < from->items_num; ++ring)
+        if (object_is_ring(from->items[ring]))
+            break;
+    if (ring == from->items_num)
+        return 0;
+
+    size = game_get_party_characters(party);
+    /* with room for it, the leader first; else anybody alive */
+    for (i = 0; i < size; ++i) {
+        Character *c = party[i];
+
+        if (c == from || c->life <= 0)
+            continue;
+        if (to == NULL || (to->items_num == 10 && c->items_num < 10)
+            || (c == game_get_leader()
+                && (c->items_num < 10 || to->items_num == 10)))
+            to = c;
+    }
+    if (to == NULL)
+        return 0;
+
+    if (to->items_num == 10) {
+        /* arms they do not use rather than what a riddle may need */
+        for (i = 9; i >= 0; --i)
+            if (!to->item_used[i]
+                && (object_is_weapon(to->items[i])
+                    || object_is_armour(to->items[i])
+                    || object_is_shield(to->items[i])))
+                break;
+        if (i < 0)
+            for (i = 9; i > 0 && to->item_used[i]; --i);
+        left = object_name(to->items[i]);
+        character_discard_item(to, i);
+        game_check_light();
+    }
+    character_add_item(to, from->items[ring]);
+    character_discard_item(from, ring);
+    from->ring_mode = 0;
+
+    if (left != NULL)
+        snprintf(message, sizeof(message),
+                 "%s leaves the %s behind and takes the Ring.", to->name,
+                 left);
+    else
+        snprintf(message, sizeof(message), "%s takes the Ring.", to->name);
+    gui_message(message, 1);
+    gui_dialog_wait(DIALOG_MESSAGE);
+    return 1;
+}
+
+
+/*
   player is dead dialog
 */
 
@@ -7453,7 +7529,7 @@ gui_player_dead(Character *who, int show_message)
         lotr_timer(50);
     }
 
-    if (who->ring_mode) {
+    if (who->ring_mode && !gui_pass_ring(who)) {
         /* Ringbearer is dead but nobody carries the ring further */
         gui_died_show
             ("The ringbearer is dead and nobody is willing to take the Burden.",

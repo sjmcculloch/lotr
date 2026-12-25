@@ -173,6 +173,10 @@ at a data folder.
   scrolls, `gui_scroll_face()`; not with the original menu bar, which shows
   it). The dogs (3, 132) have the wolf's portrait in the original;
   `fightui.c` shows ours (`dogface.h`).
+- **The Ring of the dead:** `gui_pass_ring()`: if the list of a dead
+  Ringbearer's things is closed with the Ring still on it, the leader, else
+  the first alive with room, takes it (upstream ended the game; the original
+  has no such text). It only changes hands if there is room for it.
 - **Shop:** GET with `dialog_get_to_buy` shows the silver on the scroll's
   second line, or what came of the last choice (`dialog_buy_note`:
   bought, can carry no more, too little silver); the list stays open.
