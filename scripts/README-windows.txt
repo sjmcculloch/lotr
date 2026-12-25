@@ -303,7 +303,7 @@ locked.") are left out. The journal is part of each saved game; games
 saved before this version start with an empty one.
 
 POINTS FOR DEEDS
-
+----------------
 Puzzles solved and good deeds done can earn points, as in the old Sierra
 games. It is off at first: open the journal (J), choose Deeds, then Start.
 Each deed is then told as you do it, and the Deeds page lists what you did,
