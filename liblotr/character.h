@@ -91,6 +91,7 @@ typedef struct
     int map_id;
     int party_id;               /* used in TTT for multiple party implementation */
     int willing_join;
+    int hostile;                /* by nature: orcs, trolls, wolves... */
     int ring_mode;
     int actived;
     int converted;

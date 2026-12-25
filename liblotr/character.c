@@ -61,7 +61,8 @@ typedef struct
     Uint8 shape;                /* 6 */
     Uint8 unknown6[3];          /* 7 */
     Uint8 direction;            /* 10 */
-    Uint8 unknown7[2];          /* 11 */
+    Uint8 flags;                /* 11 */
+    Uint8 unknown7;             /* 12 */
     Uint8 silver;               /* 13 */
     Uint8 horse_shape;          /* 14 */
     Uint8 unknown8;             /* 15 */
@@ -222,6 +223,10 @@ characters_init()
         if (lotr_characters[i]->direction == 4)
             lotr_characters[i]->direction = CHARACTER_DOWN;
 #endif
+
+        /* 0xef: a thing (door, raft, swan ship), no flags */
+        lotr_characters[i]->hostile = chardata->flags != 0xef
+            && (chardata->flags & 0x04) != 0;
 
         lotr_characters[i]->silver = chardata->silver;
         lotr_characters[i]->dex = chardata->dex;

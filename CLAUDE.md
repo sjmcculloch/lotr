@@ -435,7 +435,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   (`map_get_center()`); `combat_start()` draws the map first if the leader is
   outside it (moved, not drawn yet), or the party would end up at the old place.
   Who joins (`map_attacking_character()`) goes by the 320 wide screen, never the
-  window's width: in 1990 those on the screen did.
+  window's width: in 1990 those on the screen did. Those hostile by nature
+  (`Character.hostile`, byte 11 & 4 of their record: orcs, trolls, wolves, spiders,
+  Nazgul...) join unnamed (`map_attacking_by_nature()`): the guards of 9:6d.
 - **Thin ice** (map 7, the cave before Caradhras's bird): one can walk on it and
   fall through (7:71), as in the original (`map_thin_ice()`; there all ice, 13, is
   free); clicked walks go round it (`map_on_thin_ice()`). Pits (6) stay shut here:

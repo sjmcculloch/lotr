@@ -2579,6 +2579,31 @@ map_attacking_character(int id)
 
 
 /*
+  in the original orcs, trolls, wolves and the like are hostile from the
+  start: any of them in sight joins when a fight begins, named by the
+  script or not. The orcs on guard in Moria (9:6d) never are: it names
+  Uruks, of whom there are none.
+*/
+
+void
+map_attacking_by_nature(void)
+{
+#ifndef TTT
+    int i, id;
+
+    for (i = 0; i < map_characters_num; ++i) {
+        id = map_characters[i][MAP_CHAR_ID];
+        if (id > 0 && id < 0x100 && character_exists(id)
+            && character_get(id)->hostile)
+            map_attacking_character(id);
+    }
+#endif
+}
+
+
+
+
+/*
   set climb mode
 */
 

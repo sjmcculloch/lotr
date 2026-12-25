@@ -2819,6 +2819,7 @@ spot_continue(CommandSpot *spot)
 
             case COMMAND_COMBAT:
                 spot->pos++;
+                map_attacking_by_nature();
                 combat_start();
                 return 1;
 

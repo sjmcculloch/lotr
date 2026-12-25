@@ -249,6 +249,9 @@ extern int map_get_id(void);
 /* set attacking character */
 extern void map_attacking_character(int id);
 
+/* those hostile by nature near enough, whom no script has to name */
+extern void map_attacking_by_nature(void);
+
 /* return if a character at this position is in displayed area */
 extern int map_is_displayed(int x, int y);
 
