@@ -623,6 +623,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   west and a jetty (map 0) with `--lying` (`across()`, also Bree's);
   `paint_ditch.py` (numpy, 7 s), after paint_bridges: the dry ditch round Bree's
   wall and the plank bridge at its west gate (map 4), then whole_map;
+  `paint_hills.py` (numpy, 10 s a map): the slopes of the hills on maps 2 and 4,
+  as paint_lands has them; once only over the same cells; then whole_map;
   `paint_lands.py` (numpy, a few minutes a map) does maps 6, 12 (set 290) and
   10 (set 322) alone, water and all, with the rules of the three; then
   whole_map. Set 322 is set 2's drawing in other colours (`LORIEN` turns them
