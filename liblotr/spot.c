@@ -2343,6 +2343,14 @@ spot_continue(CommandSpot *spot)
                             spot_hand_over(character, text, sizeof(text));
                     }
                     game_dismiss(character);
+#ifndef TTT
+                    /* Gandalf falls at the bridge of Moria: Galadriel asks
+                       for him (10:52) if this is set. No script does; the
+                       original forgot, and nobody ever saw it */
+                    if (character->id == 0xa5 && spot->map == 9
+                        && spot->id == 0x1e)
+                        game_set_register(0x14, 1);
+#endif
                     /* the original leaves them as willing as they were: the
                        ponies can be fetched from their stables, Bilbo from
                        his room */

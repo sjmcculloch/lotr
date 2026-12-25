@@ -460,6 +460,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
 - **Climbing** (`map_climb_mode`, rock, terrain 3, outdoors only): on with skill
   0x48, off with 0x49 / 0x4a and on a new map; whoever stands on rock after a
   load or a map change is climbing (`map_climb_where_stands()`), or they were stuck.
+- **Gandalf mourned:** game register 0x14 is set when he falls at the bridge (9:1e), so
+  that Galadriel (10:52) asks for him; no script of the original sets it, her words
+  were never seen. Also tested but never set: game 01, 0e; harmless leftovers.
 - **Pauses in scripts** (command 0x19, `spot_pausing()`): the map as it is
   (mist: blinded, blindfolded, Gandalf before the Balrog; the tumble down a
   cliff) for n/18.2 s. No menus meanwhile; Space, Enter, Esc or a click ends it.
