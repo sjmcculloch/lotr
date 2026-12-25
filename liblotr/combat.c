@@ -574,6 +574,13 @@ combat_spread(void)
 {
     int n, i, j, d, best, x, y, bx = 0, by = 0, apart;
 
+    /* first let the party end their steps, as combat_next_turn() does */
+    for (i = 0; i < combat_party_size; ++i)
+        while (combat_party[i]->action != CHARACTER_STAY) {
+            character_frame(combat_party[i]);
+            map_display(0, 0);
+        }
+
     for (n = 0; n < combat_enemies_num; ++n) {
         Character *c = combat_enemies[n];
 
