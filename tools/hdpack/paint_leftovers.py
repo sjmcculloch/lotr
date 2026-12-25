@@ -335,10 +335,10 @@ def paint_stones(out, cx, cy, ax, ay):
         if not what:
             rad = np.hypot(dx, dy * 1.12) / (size * (1 + 0.10 * np.cos(
                 3 * ang + turn) + 0.06 * np.cos(5 * ang - turn)))
-            mix(q, 0.5 * step(np.hypot(dx + 1.0, dy + 0.9) / size, 1.25, 0.8),
+            mix(q, 0.5 * step(np.hypot(dx - 1.0, dy - 0.9) / size, 1.25, 0.8),
                 np.array((8, 7, 7)))
             mix(q, step(rad, 1.12, 1.02), np.array((20, 18, 18)))
-            light = (dx + dy) / size / 1.4
+            light = -(dx + dy) / size / 1.4     # as the caves' rock
             c = 74 + 16 * noise(ix, iy, 82) + 22 * step(light, -0.35, -0.2) \
                 + 22 * step(light, 0.2, 0.35)
             mix(q, step(rad, 0.92, 0.84), c[..., None] *
@@ -346,7 +346,7 @@ def paint_stones(out, cx, cy, ax, ay):
         else:
             # a tuft of fern: leaves all round, the lit ones lighter
             leaves = 9 + int(4 * noise(ix, iy, 83))
-            mix(q, 0.5 * step(np.hypot(dx + 1.3, dy + 1.1) / size, 1.1, 0.6),
+            mix(q, 0.5 * step(np.hypot(dx - 1.3, dy - 1.1) / size, 1.1, 0.6),
                 np.array((8, 7, 7)))
             for ring, long, col in ((0, 1.0, (30, 74, 38)),
                                     (1, 0.72, (52, 112, 50)),
@@ -359,7 +359,7 @@ def paint_stones(out, cx, cy, ax, ay):
                 leaf = far + 0.55 * side ** 2
                 mix(q, step(leaf, 1.10, 1.0), np.array((14, 26, 16)))
                 mix(q, step(leaf, 0.94, 0.86), np.array(col) *
-                    (0.92 + 0.16 * step((dx + dy) / size, -0.2, 0.4))
+                    (0.92 + 0.16 * step(-(dx + dy) / size, -0.2, 0.4))
                     [..., None])
     return True
 

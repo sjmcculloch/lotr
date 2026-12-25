@@ -26,6 +26,8 @@ PIL, no ffmpeg), except `paint_indoor.py`, `paint_wilds.py` and `paint_lands.py`
 | `paint_edges.py`        | forest where the map ends in black (outdoor maps; numpy) |
 | `paint_slopes.py`       | the round hills shaded as mounds (maps 2, 4, 6, 10, 12; numpy) |
 | `paint_leftovers.py`    | lava, coals, holes, cave stones and ferns, the wall of ice (numpy) |
+| `paint_caves.py`        | clean cave edges with a rim of boulders, snow drifts (indoor maps; numpy) |
+| `paint_mood.py`         | Dol Guldur's own colours (maps 12, 13; numpy) |
 | `whole_map.py`          | shrink a map's painted cells to `maps/<map>/whole.png` for the simple bar's round map (run it last) |
 | `swing_up.py`           | turn the sword arm of a model's `Attack_0` out, so a blade swung upwards shows beside the body (needs numpy) |
 | `walk_trees.py`         | which ground under the crowns of the HD trees can be walked (`props/<map>/walk.txt`) |

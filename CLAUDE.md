@@ -724,6 +724,14 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   and coals (9, 13). Lava is a second water: `lava.png`, `lava.txt`
   (`waters[]` in hd.c, slower, glowing ripples). Each once only over the same
   cells, then whole_map;
+  `paint_caves.py` (numpy, a minute a map; 3, 5, 7, 9, 11, 13), after
+  paint_leftovers: the line between cave floor and rock drawn clean with a rim
+  of whole boulders (`RIM`, `RIM_314`: the tiles with both), snow in drifts
+  where its tiles end (7);
+  `paint_mood.py` (numpy, ~10 min for 12; maps 12, 13), last of all but
+  whole_map: Dol Guldur's own colours, cells, props and water.png: sick grass
+  with dead patches, more so near the great fortress (`gloom()`); inside
+  violet iron walls on greenish stone, not Moria's;
   `paint_fields.py` (numpy, 2 s a map; maps 0, 4, 6, 10): ploughed earth in
   furrows for the fields' bare sand; once only over the same cells, then
   whole_map;
