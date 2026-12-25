@@ -244,6 +244,9 @@ the old menu.
            nothing in a fight. The original fight screen has them too.
            Outside fights Healing Hand heals the others in the same way,
            and Illuminate lights the dark.
+  Out cold a friend below 6 life loses 1 every round of the fight and dies
+           at 0. The fight says how many rounds are left. Win before that
+           and they get up; Healing Hand or athelas helps them too.
   Ponies   carry thirty things, everybody else ten. Their lists turn ten
            at a time: Up and Down on the page, or PgUp and PgDn
   Athelas  in the hands of somebody with herb lore (Strider has it) a leaf

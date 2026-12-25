@@ -1050,6 +1050,29 @@ fight_ui_healed(const Character *who, int life)
 }
 
 
+/* out cold they lose 1 life a round, and nobody would know that there is
+   still time to heal them */
+static void
+say_rounds_left(const Character *who)
+{
+    char name[32], line[LOG_SIZE];
+
+    fighter_name(who, name, sizeof(name));
+    snprintf(line, sizeof(line), "%s has %d round%s to live.", name,
+             who->life, who->life == 1 ? "" : "s");
+    fight_ui_say(line);
+}
+
+void
+fight_ui_bleeds(const Character *who)
+{
+    if (!fight_ui_on())
+        return;
+    fight_ui_float(who, "-1", 0xfff04020);
+    say_rounds_left(who);
+}
+
+
 void
 fight_ui_attacked(const Character *who, const Character *whom, int hit,
                   int damage)
@@ -1078,6 +1101,9 @@ fight_ui_attacked(const Character *who, const Character *whom, int hit,
             snprintf(line, sizeof(line), "%s hits %s for %d.", a, b, damage);
     }
     fight_ui_say(line);
+    if (hit && damage > 0 && whom->life > 0 && whom->life < 6
+        && game_in_party((Character *) whom))
+        say_rounds_left(whom);
 }
 
 

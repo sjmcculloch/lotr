@@ -2623,6 +2623,14 @@ map_get_center(int *x, int *y)
 
 
 
+int
+map_in_fog(void)
+{
+    return map_mode == MAP_FOG;
+}
+
+
+
 /*
   get map building_id
 */

@@ -390,6 +390,9 @@ combat_next_turn(void)
             i = -1;             /* the list moved up: start again */
         }
     }
+    for (i = 0; i < combat_party_size; ++i)
+        if (combat_party[i]->life < 6)
+            fight_ui_bleeds(combat_party[i]);
 
     active_character = NULL;
     for (i = 0; i < combat_party_size; ++i) {

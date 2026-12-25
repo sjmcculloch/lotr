@@ -328,6 +328,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   however weak the caster is. Words ("!") cost no life. Nobody left
   standing = the
   fight is lost: the knocked out die, those who escaped live.
+- **Out cold** (party below 6 life in a fight, as LORD.EXE 0x5078): -1 life a round,
+  dead at 0, 6 again once the fight is won. The fight screen says the rounds left
+  (`fight_ui_bleeds()`); the original's does not.
 - **Harder late fights** (setting `late_fights` = original|harder, default
   original, row "Late fights"): `combat_harden()` gives each foe's copy, on
   maps 9, 11, 12, 13, 15 life and 18 strength, times those of the party who

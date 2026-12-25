@@ -273,6 +273,9 @@ extern void map_set_fight_center(int x, int y);
 
 extern void map_get_center(int *x, int *y);
 
+/* mist, or blindfolded: nothing to be seen but the party */
+extern int map_in_fog(void);
+
 #ifdef EXTENDED
 /* add new python spot */
 extern void map_add_pythonspot(int map, int x, int y, int w, int h);

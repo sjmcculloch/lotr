@@ -37,6 +37,9 @@ extern void fight_ui_start(Character **enemies, int n);
 extern void fight_ui_attacked(const Character *who, const Character *whom,
                               int hit, int damage);
 extern void fight_ui_healed(const Character *who, int life);
+
+/* a new round: who is out cold has lost 1 life */
+extern void fight_ui_bleeds(const Character *who);
 extern void fight_ui_say(const char *text);
 
 /* map.c: marks on the ground, under the characters, where HD does not

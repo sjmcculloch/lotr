@@ -307,6 +307,7 @@ typedef struct {
 static Lens *lens = NULL;
 static int eye_map = -1, eye_x, eye_y, eye_hd;
 static Uint32 eye_known;
+static int eye_fog;             /* in the mist it shows only the party */
 
 /* 1 inside, 0 outside, between on the edge */
 static float
@@ -420,7 +421,7 @@ eye_draw(int px, int py, Uint32 *out)
                 rgb[k] = l->rim[k];
         } else {
             float x = px + l->dx, y = py + l->dy;
-            float known = x < 0 || y < 0 || x >= MAP_PIXELS
+            float known = eye_fog || x < 0 || y < 0 || x >= MAP_PIXELS
                 || y >= MAP_PIXELS ? 0 : known_at(map, x, y);
 
             if (known > 0)
@@ -440,7 +441,7 @@ eye_draw(int px, int py, Uint32 *out)
     }
 
     /* those whose dot is wholly on it */
-    for (k = map_people(people, PEOPLE) - 1; k >= 0; --k) {
+    for (k = eye_fog ? -1 : map_people(people, PEOPLE) - 1; k >= 0; --k) {
         float x = (people[k][0] - px) / HUD_SCALE;
         float y = (people[k][1] - py) / HUD_SCALE;
 
@@ -472,13 +473,15 @@ eye_make(void)
             known = known * 31 + people[cx][0] * 8192 + people[cx][1];
 
     if (images[HUD_MAP] != 0 && eye_map == map && eye_x == x && eye_y == y
-        && eye_hd == lotr_hd() && eye_known == known)
+        && eye_hd == lotr_hd() && eye_known == known
+        && eye_fog == map_in_fog())
         return;
     eye_map = map;
     eye_x = x;
     eye_y = y;
     eye_hd = lotr_hd();
     eye_known = known;
+    eye_fog = map_in_fog();
 
     whole_make();
     if (lens == NULL)
