@@ -72,6 +72,9 @@ extern int effects_get_volume(void);        /* 0-100 */
 extern void effects_set_volume(int percent);    /* not remembered */
 extern void effects_store_volume(int percent);  /* remembered */
 extern void effects_preview(void);
+extern int effects_clean_available(void);   /* hd/sounds/ is there */
+extern int effects_are_clean(void);
+extern void effects_set_clean(int on);      /* remembered */
 
 /* what a creature (Character.type_id) says in a fight, if they have a voice
    and the setting is on */

@@ -464,6 +464,26 @@ sample_find(Uint8 **data, int *size)
 #endif
 
 
+#ifdef HAVE_LIBSDL_MIXER
+/* plays n frames of pcm (made for this, freed when played) that percent
+   loud; cut: the sound went on after them, so they are faded out */
+static void
+play_pcm_part(Uint8 *pcm, int n, int percent, int cut, const void *source)
+{
+    Sint16 *s = (Sint16 *) (void *)pcm;
+    int i, fade = cut ? SDL_min(n, 44 * 80) : 0;
+
+    if (percent != 100 || fade)
+        for (i = 0; i < 2 * n; ++i) {
+            int v = s[i] * percent / 100, left = n - 1 - i / 2;
+
+            s[i] = (Sint16) (left < fade ? v * left / fade : v);
+        }
+    play_pcm(pcm, n * 4, source, 1);
+}
+#endif
+
+
 /*
   play part of a sound sample (8 bit unsigned, 22 kHz, or a Creative voice
   file of that): ms milliseconds from from_ms on, percent of its loudness;
@@ -475,8 +495,7 @@ play_sample_part(Uint8 *data, int size, int from_ms, int ms, int percent)
 #ifdef HAVE_LIBSDL_MIXER
     const Uint8 *source = data;
     Uint8 *pcm;
-    Sint16 *s;
-    int from, n, i, fade;
+    int from, n;
 
     /* Do not play non-existent or too short samples */
     if (data == NULL || size <= 0)
@@ -491,16 +510,58 @@ play_sample_part(Uint8 *data, int size, int from_ms, int ms, int percent)
         return;
     sample_convert(pcm, data + from, n, 0, n, 0);
 
-    s = (Sint16 *) (void *)pcm;
-    fade = from + n < size ? SDL_min(n, 22 * 80) : 0;
-    if (percent != 100 || fade)
-        for (i = 0; i < 4 * n; ++i) {
-            int v = s[i] * percent / 100, left = n - 1 - i / 4;
-
-            s[i] = (Sint16) (left < fade ? v * left / fade : v);
-        }
-    play_pcm(pcm, n * SAMPLE_GROWTH, source, 1);
+    play_pcm_part(pcm, 2 * n, percent, from + n < size, source);
 #endif
+}
+
+
+void
+play_sample_converted_part(const Uint8 *pcm, int size, int from_ms, int ms,
+                           int percent)
+{
+#ifdef HAVE_LIBSDL_MIXER
+    int frames = size / 4;
+    int from = from_ms * 44 + from_ms / 10;     /* 44100 a second */
+    int n;
+    Uint8 *part;
+
+    if (pcm == NULL || from >= frames)
+        return;
+    n = ms > 0 ? SDL_min(ms * 44 + ms / 10, frames - from) : frames - from;
+    if (n <= 0 || (part = SDL_malloc((size_t) n * 4)) == NULL)
+        return;
+    memcpy(part, pcm + (size_t) from * 4, (size_t) n * 4);
+    play_pcm_part(part, n, percent, from + n < frames, pcm);
+#endif
+}
+
+
+Uint8 *
+sample_load_wav(const char *path, int *size)
+{
+    SDL_AudioSpec spec;
+    SDL_AudioCVT cvt;
+    Uint8 *data, *out = NULL;
+    Uint32 len;
+
+    if (SDL_LoadWAV(path, &spec, &data, &len) == NULL)
+        return NULL;
+    if (len > 0 && len < 64 * 1024 * 1024
+        && SDL_BuildAudioCVT(&cvt, spec.format, spec.channels, spec.freq,
+                             AUDIO_S16SYS, 2, 44100) >= 0
+        && (out = SDL_malloc((size_t) len * cvt.len_mult)) != NULL) {
+        memcpy(out, data, len);
+        cvt.buf = out;
+        cvt.len = (int) len;
+        cvt.len_cvt = (int) len;
+        if (cvt.needed && SDL_ConvertAudio(&cvt) < 0) {
+            SDL_free(out);
+            out = NULL;
+        } else
+            *size = cvt.len_cvt & ~3;
+    }
+    SDL_FreeWAV(data);
+    return out;
 }
 
 

@@ -74,6 +74,12 @@ extern void sample_convert(Uint8 *out, const Uint8 *data, int size, int from,
                            int to, int is_signed);
 extern void play_sample_converted(Uint8 *pcm, int size);
 
+/* a .wav file in the mixer's format (SDL_free() it), NULL if there is none
+   that can be read; and playing part of it, as play_sample_part() */
+extern Uint8 *sample_load_wav(const char *path, int *size);
+extern void play_sample_converted_part(const Uint8 *pcm, int size,
+                                       int from_ms, int ms, int percent);
+
 /* stop sample */
 extern void stop_sample(Uint8 *data);
 

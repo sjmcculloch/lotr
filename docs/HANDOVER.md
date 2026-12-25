@@ -44,6 +44,11 @@ stand and where the things that are not in the repo live.
   boss fights in 1990 (script command 0x32), here one can; the original marks
   the wounded in its lists of names; pits killed the leader in 1990, here
   they are shut.
+- Sound effects cleaned up (2026-12-26, installed in `hd/sounds`, setting "Sound
+  effects", Scott's still on Original until he changes it). Scott heard a
+  reel of four and could not tell them apart on his speakers; these are a
+  little stronger. Brand new ones for four are in `~/.cache/lotr-show/up`
+  (`up.py`). He likes the original portraits: leave them.
 - Leftovers (2026-12-25, no credits, installed; sources in `hd-source/3d/leftovers`):
   Rivendell's two bridges (`paint_bridges.py --map 6 --lying`), its 1253
   smallest plants as props (bush_6), the "posts" along its path taken out (the

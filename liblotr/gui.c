@@ -2246,6 +2246,7 @@ enum {
     SETTING_MUSIC,
     SETTING_MUSIC_VOLUME,
     SETTING_EFFECTS_VOLUME,
+    SETTING_EFFECTS,
     SETTING_DISPLAY,
     SETTING_FULLSCREEN,
     SETTING_ASPECT,
@@ -2288,7 +2289,8 @@ static void
 dialog_settings_draw(void)
 {
     static const char *labels[SETTINGS_NUM] = {
-        "Music", "Music volume", "Effects volume", "Display", "Fullscreen",
+        "Music", "Music volume", "Effects volume", "Sound effects",
+        "Display", "Fullscreen",
         "Pixel shape", "Widescreen", "HD map", "HD 3D figures",
         "HD props", "W A S D", "Click to talk", "Click leader",
         "Talk topics", "Names on hover", "Mouse pointer", "Menu bar",
@@ -2303,10 +2305,14 @@ dialog_settings_draw(void)
     char lines[SETTINGS_NUM + 2][SETTINGS_LINE_SIZE];
     char value[24];
     const char *text[SETTINGS_NUM + 2];
-    int n = 0;
+    int n = 0, first;
     int i;
 
-    snprintf(lines[n++], SETTINGS_LINE_SIZE, "Settings (arrows choose, change)");
+    /* the original scroll has room for the rows alone */
+    if (parchment_enabled)
+        snprintf(lines[n++], SETTINGS_LINE_SIZE,
+                 "Settings (arrows choose, change)");
+    first = n;
 
     for (i = 0; i < SETTINGS_NUM; ++i) {
         switch (i) {
@@ -2321,6 +2327,11 @@ dialog_settings_draw(void)
             case SETTING_EFFECTS_VOLUME:
                 settings_volume_bar(value, sizeof(value),
                                     effects_get_volume());
+                break;
+            case SETTING_EFFECTS:
+                snprintf(value, sizeof(value), "%s",
+                         !effects_clean_available() ? "Original only"
+                         : effects_are_clean() ? "Cleaned up" : "Original");
                 break;
             case SETTING_DISPLAY:
                 snprintf(value, sizeof(value), "%s",
@@ -2410,7 +2421,7 @@ dialog_settings_draw(void)
 
     /* mouse: click a line to choose it, click it again to change it */
     for (i = 0; i < SETTINGS_NUM; ++i)
-        gui_clickmap_add_scroll_line(i + 1, GUI_MOUSE_KEY_ROW + i);
+        gui_clickmap_add_scroll_line(first + i, GUI_MOUSE_KEY_ROW + i);
 }
 
 
@@ -2464,6 +2475,12 @@ dialog_settings_key(int key)
             case SETTING_EFFECTS_VOLUME:
                 effects_store_volume(effects_get_volume() + 10 * delta);
                 effects_preview();
+                break;
+            case SETTING_EFFECTS:
+                if (effects_clean_available()) {
+                    effects_set_clean(!effects_are_clean());
+                    effects_preview();
+                }
                 break;
             case SETTING_DISPLAY:
                 lotr_display_filter_step(delta);

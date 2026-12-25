@@ -33,6 +33,7 @@
 #include "utils.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 
 #ifdef CD_VERSION
@@ -49,6 +50,16 @@ Uint8 *sound_data[SOUNDS_NUM];
 int sound_sizes[SOUNDS_NUM];
 
 #define MUSIC_MAIN_INDEX 8
+
+#ifdef CD_VERSION
+/* the same effects cleaned up, hd/sounds/<name>.wav (made from one's own CD
+   by tools/hdpack/clean_sounds.py), read when first heard */
+static int effects_clean;       /* setting sound_effects = original|clean */
+static struct {
+    Uint8 *pcm;
+    int size, tried;
+} clean[SOUNDS_NUM];
+#endif
 
 /* settings menu state, stored in settings.txt */
 static int effects_volume = 100;
@@ -138,7 +149,10 @@ sound_init(void)
         effects_set_volume(effects_volume);
         if (lotr_setting_get("creature_sounds", v, sizeof(v)))
             creature_sounds = SDL_strcasecmp(v, "on") == 0;
-#ifndef CD_VERSION
+#ifdef CD_VERSION
+        if (lotr_setting_get("sound_effects", v, sizeof(v)))
+            effects_clean = SDL_strcasecmp(v, "clean") == 0;
+#else
         if (lotr_setting_get("music", v, sizeof(v)))
             midi_music_on = SDL_strcasecmp(v, "off") != 0;
         if (lotr_setting_get("music_volume", v, sizeof(v)))
@@ -166,6 +180,95 @@ sound_close(void)
     for (i = 0; i < SOUNDS_NUM; ++i)
         if (sound_data[i])
             free(sound_data[i]);
+#ifdef CD_VERSION
+    for (i = 0; i < SOUNDS_NUM; ++i) {
+        SDL_free(clean[i].pcm);
+        clean[i].pcm = NULL;
+        clean[i].tried = 0;
+    }
+#endif
+}
+
+
+/*
+  the effects of the CD, as they are or cleaned up
+*/
+
+#ifdef CD_VERSION
+static void
+clean_path(int i, char *path, size_t size)
+{
+    snprintf(path, size, "%s/sounds/%.*s.wav", lotr_hd_directory(),
+             (int) strcspn(sound_names[i], "."), sound_names[i]);
+}
+
+
+static void
+play_effect(int i, int from, int ms, int percent)
+{
+    if (effects_clean && !clean[i].tried) {
+        char path[1200];
+
+        clean[i].tried = 1;
+        clean_path(i, path, sizeof(path));
+        clean[i].pcm = sample_load_wav(path, &clean[i].size);
+        if (clean[i].pcm == NULL)
+            fprintf(stderr, "lotr: can not read %s: the original is heard\n",
+                    path);
+    }
+    if (effects_clean && clean[i].pcm != NULL)
+        play_sample_converted_part(clean[i].pcm, clean[i].size, from, ms,
+                                   percent);
+    else
+        play_sample_part(sound_data[i], sound_sizes[i], from, ms, percent);
+}
+#endif
+
+
+/* are there cleaned up effects? */
+int
+effects_clean_available(void)
+{
+#ifdef CD_VERSION
+    static int there = -1;
+
+    if (there < 0) {
+        char path[1200];
+        FILE *f;
+
+        clean_path(0, path, sizeof(path));
+        f = fopen(path, "rb");
+        there = f != NULL;
+        if (f != NULL)
+            fclose(f);
+    }
+    return there;
+#else
+    return 0;
+#endif
+}
+
+
+int
+effects_are_clean(void)
+{
+#ifdef CD_VERSION
+    return effects_clean;
+#else
+    return 0;
+#endif
+}
+
+
+void
+effects_set_clean(int on)
+{
+#ifdef CD_VERSION
+    effects_clean = on;
+    lotr_setting_set("sound_effects", on ? "clean" : "original");
+#else
+    (void) on;
+#endif
 }
 
 
@@ -186,7 +289,7 @@ sound_play(int index)
     /* as in the CD edition's LORD.EXE: 0-10 are CD music, 11 and up the
        effects MAGICS, MAGICF, HIT1-4, MISS1-3, ... */
     if (index >= 11 && index - 11 < SOUNDS_NUM)
-        play_sample(sound_data[index - 11], sound_sizes[index - 11]);
+        play_effect(index - 11, 0, 0, 100);
     else if (index >= 0 && index < 11)
         cdmusic_cue(index);     /* the original played a CD track here */
 #endif
@@ -286,8 +389,7 @@ sound_creature(int type, int what)
             } else
                 v = what == CREATURE_DIES ? &creatures[i].death
                     : &creatures[i].start;
-            play_sample_part(sound_data[v->sound], sound_sizes[v->sound],
-                             v->from, v->ms, v->percent);
+            play_effect(v->sound, v->from, v->ms, v->percent);
             return;
         }
 #else
@@ -425,8 +527,12 @@ effects_store_volume(int percent)
 void
 effects_preview(void)
 {
+#ifdef CD_VERSION
+    play_effect(0, 0, 0, 100);
+#else
     if (sound_sizes[0] > 0)
         play_sample(sound_data[0], sound_sizes[0]);
+#endif
 }
 
 
@@ -440,7 +546,7 @@ music_spell_performed(void)
 #ifndef CD_VERSION
     play_midi(sound_data[15], sound_sizes[15], 0);
 #else
-    play_sample(sound_data[0], sound_sizes[0]);
+    play_effect(0, 0, 0, 100);
 #endif
 }
 
@@ -455,7 +561,7 @@ music_spell_failed(void)
 #ifndef CD_VERSION
     play_midi(sound_data[16], sound_sizes[16], 0);
 #else
-    play_sample(sound_data[1], sound_sizes[1]);
+    play_effect(1, 0, 0, 100);
 #endif
 }
 

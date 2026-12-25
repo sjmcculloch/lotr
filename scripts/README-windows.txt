@@ -302,12 +302,14 @@ saved before this version start with an empty one.
 SETTINGS
 --------
 Options (O), then C (Configure) opens the settings: music on/off, music
-volume, effects volume, display filter, fullscreen, pixel shape,
+volume, effects volume, sound effects, display filter, fullscreen, pixel shape,
 widescreen, HD map, HD 3D figures, HD props, Click to talk, Click
 leader, Talk
 topics (see TALKING), Names on hover and Mouse pointer (see MOUSE) and
 Menu bar (Original, Party or Simple, see PARTY BAR and SIMPLE BAR), Fight screen (Original or
 New, see FIGHT SCREEN),
+Sound effects (Original, or Cleaned up: the same sounds with less hiss,
+more body and a little room around them; it needs the folder hd\sounds),
 Creature sounds (Off or On: wolves, orcs, trolls, Nazgul and others are
 heard in fights, with the CD's own sounds; Off as in the original),
 Late fights (Original, or Harder: foes in Moria and Dol Guldur have more

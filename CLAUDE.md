@@ -911,7 +911,7 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `settings.txt` ("key = value", other lines kept): next to the exe on
   Windows, `~/.lotr` elsewhere. Keys: `display`, `fullscreen` (F11 too),
   `music` (on/off, also Options M), `music_volume` (overrides music.txt),
-  `effects_volume`, `wasd` (on|off), `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
+  `effects_volume`, `sound_effects` (original|clean), `wasd` (on|off), `click_talk` (on|off), `here_menu` (on|off), `talk_topics` (off|seen|all),
   `hover_names` (on|off), `cursor` (game|system), `menu_bar`
   (original|party|simple), `fight_screen` (original|new),
   `scrolls` (original|parchment), `creature_sounds` (on|off), `late_fights` (original|harder), `hd`, `hd_models` (on|off), `aspect`, `widescreen`.
@@ -934,6 +934,14 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   effects when a fight starts, when an enemy attacks (two times in three)
   and when one dies; the table there says who has which. Its random numbers
   are its own, so the rules' stay the same.
+- **Cleaned up effects** (setting `sound_effects` = original|clean, default
+  original, row "Sound effects"): `play_effect()` in sound.c plays
+  `hd/sounds/<name>.wav` (read when first heard; one that is missing: the
+  original's) instead of the CD's. Made by `tools/hdpack/clean_sounds.py CD OUT`
+  (numpy, 12 s): same loudness and same place in time, since
+  `sound_creature()` plays parts. They are the game's data: never in the repo.
+  With this row the settings fill the original scroll (22 rows and Exit, no
+  title there): the next row needs another way.
 - **Sound output:** the mixer runs at 44.1 kHz, 16 bit, stereo
   (`lotr_system_init()`). The effect files (`*.adl`) are unsigned 8 bit,
   22 kHz, mono; MOAN, QMISS and CRY still have a Creative .voc header.
