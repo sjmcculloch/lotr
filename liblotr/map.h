@@ -218,6 +218,7 @@ extern int map_npc_stay_near(Character *character, int codes[10],
 
 /* get map obejcts */
 extern Uint8 *map_get_objects(void);
+extern void map_foe_stays(const Character *foe);
 
 /* get map register */
 extern int map_get_register(int index);

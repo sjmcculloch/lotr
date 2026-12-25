@@ -200,6 +200,10 @@ at a data folder.
   are kept in `<places_gone>`; `character_places_load()` repairs older saves.
   So are those of the foes killed in a fight (`character_foe_dead()`; not of those one
   ran from) and of whom NPC_DELETE takes away (the star door): the dead stay dead.
+- **Foes the party ran from** stay where they stand, as in the original (`map_foe_stays()`,
+  `map_fled`); ours can be walked past, since only a script can start a fight (Attack
+  needs a spot waiting for it). Those a script made are gone once out of sight. At most
+  ten join a fight (`combat_enemies_full()`), the others look on.
 - **SET_FLAGS** with 0x7f / 0xd7 and 0: dead (the barrow wight's prey, 3:51; the leader
   turned to stone, 13:42).
 - **Sent home by a script** (DISMISS): willing no more, but for the ponies 0x0c, 0x0d

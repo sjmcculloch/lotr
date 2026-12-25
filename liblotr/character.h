@@ -125,6 +125,9 @@ extern void character_place_gone(int id, int map_num, int x, int y);
    script: not to be placed on the map again */
 extern void character_foe_dead(const Character *foe, int map_num);
 extern void character_deleted(int id, int map_num);
+/* does a new visit to the map bring them back, from this place or where a
+   script sent them */
+extern int character_has_place(int id, int map_num, int x, int y);
 extern void character_places_reset(void);
 extern void character_places_save(xmlNodePtr root);
 extern void character_places_load(xmlNodePtr root);

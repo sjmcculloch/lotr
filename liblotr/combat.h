@@ -46,9 +46,12 @@ extern void combat_start(void);
 /* genocide monsters */
 extern void combat_genocide(void);
 
-/* add new enemy -- returns new id */
+/* no room for another foe */
+extern int combat_enemies_full(void);
+
+/* add new enemy, first placed on the map at place_x, place_y -- returns new id */
 extern int combat_enemy(Character *character, int x, int y, int dir,
-                        int map_id);
+                        int map_id, int place_x, int place_y);
 
 /* return enemy */
 extern Character *combat_get_enemy(int id);

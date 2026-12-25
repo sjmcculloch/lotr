@@ -251,7 +251,7 @@ combat_done(void)
         music_combat_fled();
         for (i = 0; i < combat_enemies_num; ++i)
         {
-            map_remove_character(combat_enemies[i]->id);
+            map_foe_stays(combat_enemies[i]);
             free(combat_enemies[i]);
             combat_enemies[i] = NULL;
         }
@@ -797,12 +797,20 @@ combat_genocide(void)
 
 
 
+int
+combat_enemies_full(void)
+{
+    return combat_enemies_num >= COMBAT_MAX_ENEMIES;
+}
+
+
 /*
   add new enemy -- returns new id
 */
 
 int
-combat_enemy(Character *character, int x, int y, int dir, int map_id)
+combat_enemy(Character *character, int x, int y, int dir, int map_id,
+             int place_x, int place_y)
 {
     Character *new_character;
 
@@ -819,8 +827,8 @@ combat_enemy(Character *character, int x, int y, int dir, int map_id)
     new_character->y = y;
     new_character->direction = dir;
     new_character->map_id = map_id;
-    new_character->place_x = x;
-    new_character->place_y = y;
+    new_character->place_x = place_x;
+    new_character->place_y = place_y;
 
     combat_enemies[combat_enemies_num++] = new_character;
 

@@ -127,6 +127,16 @@ int map_characters_num;
 
 int map_characters[MAX_CHARACTERS][4];
 
+/* where each was put on the map (a fight moves them) */
+static int map_places[MAX_CHARACTERS][2];
+
+/* foes the party ran from: they do not hold anybody up (only a script can
+   start a fight, so they could close a passage for good), and those a script
+   made are gone once out of sight */
+#define FLED_STAYS 1
+#define FLED_PASSING 2
+static Uint8 map_fled[MAX_CHARACTERS];
+
 
 #define MAX_DISPLAYED_CHARACTERS MAX_CHARACTERS
 int map_num_disp_char;
@@ -1419,6 +1429,13 @@ map_display(int x, int y)
         xx = 2 * map_characters[i][MAP_CHAR_X] - (x - (map_width + 1) / 2) + 3 * TILESIZE;
         yy = 2 * map_characters[i][MAP_CHAR_Y] - (y - (map_height + 1) / 2) + 2 * TILESIZE;
 
+        if (map_fled[i] == FLED_PASSING && !combat_get_mode()
+            && (xx <= -100 || yy <= -100 || xx >= map_width + 100
+                || yy >= map_height + 100)) {
+            map_characters[i][MAP_CHAR_ID] = 0;
+            continue;
+        }
+
         /* the HD renderer loads who is about to come into view */
         if (xx > -MAP_AHEAD && yy > -MAP_AHEAD && xx < map_width + MAP_AHEAD
             && yy < map_height + MAP_AHEAD)
@@ -1659,6 +1676,9 @@ map_add_character(Character *character)
 
     map_characters[map_characters_num][MAP_CHAR_ID] = character->id;
     map_seen[map_characters_num] = 0;
+    map_places[map_characters_num][0] = character->x;
+    map_places[map_characters_num][1] = character->y;
+    map_fled[map_characters_num] = 0;
     character->map_id = map_characters_num++;
     character->map = map_id;
     map_character_update(character);
@@ -1698,6 +1718,26 @@ map_remove_all_characters(void)
     bzero(map_characters, sizeof(map_characters));
 }
 
+
+
+/* the party ran from this foe (a copy, in the fight): it stays where it
+   stands, as in the original */
+void
+map_foe_stays(const Character *foe)
+{
+    const int i = foe->map_id, id = foe->type_id;
+
+    if (i < 0 || i >= map_characters_num
+        || map_characters[i][MAP_CHAR_ID] != foe->id)
+        return;
+    map_characters[i][MAP_CHAR_ID] = id;
+    map_characters[i][MAP_CHAR_X] = foe->x;
+    map_characters[i][MAP_CHAR_Y] = foe->y;
+    map_characters[i][MAP_CHAR_DIR] = foe->direction;
+    character_get(id)->map_id = i;
+    map_fled[i] = character_has_place(id, map_id, foe->place_x, foe->place_y)
+                  ? FLED_STAYS : FLED_PASSING;
+}
 
 
 /*
@@ -1874,7 +1914,8 @@ map_can_move_to(Character *character, int x, int y)
             game_in_party(character_get(map_displayed_characters[5 * i + 2])))
             continue;
         id = map_displayed_characters[5 * i + 4];
-        if (id == character->map_id)
+        if (id == character->map_id
+            || (map_fled[id] && !combat_get_mode()))
             continue;
 
         if (abs(x * 4 - map_characters[id][MAP_CHAR_X]) < 4
@@ -2353,8 +2394,8 @@ map_kind_away(int id)
         if (map_characters[i][MAP_CHAR_ID] == id
             && abs(map_characters[i][MAP_CHAR_X] - leader->x) < 120
             && abs(map_characters[i][MAP_CHAR_Y] - leader->y) < 75) {
-            character_place_gone(id, map_id, map_characters[i][MAP_CHAR_X],
-                                 map_characters[i][MAP_CHAR_Y]);
+            character_place_gone(id, map_id, map_places[i][0],
+                                 map_places[i][1]);
             map_characters[i][MAP_CHAR_ID] = 0;
         }
 }
@@ -2594,7 +2635,11 @@ map_attacking_character(int id)
                 2 * x - map_last_x < 3 * (width + 1) / 4 &&
                 2 * y - map_last_y > -3 * (map_height + 1) / 4 &&
                 2 * y - map_last_y < 3 * (map_height + 1) / 4) {
-                new_id = combat_enemy(character, x, y, dir, i);
+                if (combat_enemies_full())
+                    return;
+                new_id = combat_enemy(character, x, y, dir, i,
+                                      map_places[i][0], map_places[i][1]);
+                map_fled[i] = 0;
                 map_characters[i][MAP_CHAR_ID] = new_id;
             }
         }

@@ -752,6 +752,21 @@ character_deleted(int id, int map_num)
 }
 
 
+int
+character_has_place(int id, int map_num, int x, int y)
+{
+    int i;
+
+    if (lotr_characters[id]->actived)
+        return 1;
+    for (i = 0; characters_pos[i][0] != 0xffff; ++i)
+        if (characters_pos[i][3] == id && characters_pos[i][2] == map_num
+            && characters_pos[i][0] == x && characters_pos[i][1] == y)
+            return 1;
+    return 0;
+}
+
+
 void
 character_places_reset(void)
 {
