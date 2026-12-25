@@ -6,6 +6,13 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- 26 December, the four worst flaws of a tour through every area, all without
+  credits: soft shadows under the figures (exe), forest beyond the world's end,
+  hills as round mounds, and what was left of the original's pixels: lava (it
+  moves, like the water; needs the new exe), coals, holes, cave stones and
+  ferns, the wall of ice. Pictures: `~/.cache/lotr-show/edge/all`; to install,
+  `~/.cache/lotr-show/top4.sh` (`undo` takes it back; tried on a copy).
+  **Waiting for Scott's yes: neither exe nor pictures are installed.**
 - The loop of 2026-12-25 (eight hours, 56 rounds, no credits). `C:\games\lotr`
   runs `90a617a`; the exe before is `lotr.exe.pre-loop-2026-12-25`. What each
   round did, with numbers: `~/.cache/lotr-loop/log.md` (`W` below; `T` is

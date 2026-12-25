@@ -23,6 +23,9 @@ PIL, no ffmpeg), except `paint_indoor.py`, `paint_wilds.py` and `paint_lands.py`
 | `paint_rooms.py`        | then the insides of the houses on it: plank floors, the original's walls and furniture |
 | `paint_wilds.py`        | then what is left of the original outdoors: rivers with their banks, boulders, ruins; writes the moving water's files (numpy) |
 | `paint_lands.py`        | the outdoor maps of the later regions in one go: Rivendell (6), Lothlórien (10), Dol Guldur (12) (numpy) |
+| `paint_edges.py`        | forest where the map ends in black (outdoor maps; numpy) |
+| `paint_slopes.py`       | the round hills shaded as mounds (maps 2, 4, 6, 10, 12; numpy) |
+| `paint_leftovers.py`    | lava, coals, holes, cave stones and ferns, the wall of ice (numpy) |
 | `whole_map.py`          | shrink a map's painted cells to `maps/<map>/whole.png` for the simple bar's round map (run it last) |
 | `swing_up.py`           | turn the sword arm of a model's `Attack_0` out, so a blade swung upwards shows beside the body (needs numpy) |
 | `walk_trees.py`         | which ground under the crowns of the HD trees can be walked (`props/<map>/walk.txt`) |

@@ -29,7 +29,7 @@
   per metre; three flat light bands from a key light at the lower right
   front; dark brown lines on silhouettes (outer and inner, none on faces
   of materials whose name starts with "noline"); a black outline and a
-  hard black shadow up-left behind the figure.
+  soft shadow up-left behind the figure, as the trees' and houses'.
 
   Model (glTF 2.0 binary): one or more meshes, skinned (4 weights) or
   rigid under a node; base colour texture (PNG or JPEG) or a flat colour
@@ -117,6 +117,8 @@
 #define LINE_FRONT   0.15f      /* behind / in front of the edge, metres */
 #define OUTLINE_PX   2          /* black outline, pixels at 96 */
 #define SHADOW_OFF   3.0f       /* shadow up-left, game pixels */
+#define SHADOW_DARK  0.42f      /* how dark, as the trees' */
+#define SHADOW_SOFT  0.35f      /* its edge blurred by this, game pixels */
 #define SHADOW_OPEN_PX 3        /* shadow opened by this, pixels at 96 */
 /* squared radius at k pixels per game pixel of a disc of r pixels at 96
    (4 per game pixel; dx^2 + dy^2 <= r^2 + r, as the sprites' dilate) */
@@ -2157,11 +2159,22 @@ render(const Model *m, const Pose *ps, int S, int *ow, int *oh, int *ox0,
         for (y = 0; y < OH; ++y)
             for (x = 0; x < OW; ++x) {
                 Uint32 c = obuf[y * OW + x];
-                int a = c >> 24, sx2 = x + off, sy2 = y + off;
-                int shadow = sx2 < OW && sy2 < OH && mbuf2[sy2 * OW + sx2];
+                int a = c >> 24;
 
-                if (shadow && a < 255)
-                    a = 255;    /* figure (premultiplied) over black */
+                if (a < 255) {
+                    /* what of the square round it is shadow */
+                    int soft = (int)(SHADOW_SOFT * S + 0.5f), n = 0;
+                    int side = 2 * soft + 1, xx, yy;
+
+                    for (yy = y + off - soft; yy <= y + off + soft; ++yy)
+                        for (xx = x + off - soft; xx <= x + off + soft; ++xx)
+                            if (yy >= 0 && yy < OH && xx >= 0 && xx < OW
+                                && mbuf2[yy * OW + xx])
+                                ++n;
+                    /* figure (premultiplied) over black */
+                    a += (int)((255 - a) * SHADOW_DARK * n / (side * side)
+                               + 0.5f);
+                }
                 if (a == 0) {
                     obuf[y * OW + x] = 0;
                     continue;

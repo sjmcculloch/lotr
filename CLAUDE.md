@@ -711,6 +711,19 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   wall and the plank bridge at its west gate (map 4), then whole_map;
   `paint_hills.py` (numpy, 10 s a map): the slopes of the hills on maps 2 and 4,
   as paint_lands has them; once only over the same cells; then whole_map;
+  `paint_edges.py` (numpy; maps 0, 2, 4, 6, 10, 12): the black beyond the
+  world's end, where it can be seen, as forest of the map's own tree props
+  (cells `<cx>_<cy>_0.png`, and props `edge_*.png` for the crowns that hang
+  over); refuses a pack that has them; then `prop_sizes.py`;
+  `paint_slopes.py` (numpy, 10 s a map; maps 2, 4, 6, 10, 12), after
+  paint_hills / paint_lands: takes their hill shading off and shades the two
+  round hills all others are made of (`MOUNDS`) as mounds lit from the lower
+  right; the bank of map 2's pond by the original's light;
+  `paint_leftovers.py` (numpy, seconds), after all others: holes in the ground
+  (0, 2, 6, 12), stones, ferns and the wall of ice in caves (3, 5, 7, 11), lava
+  and coals (9, 13). Lava is a second water: `lava.png`, `lava.txt`
+  (`waters[]` in hd.c, slower, glowing ripples). Each once only over the same
+  cells, then whole_map;
   `paint_fields.py` (numpy, 2 s a map; maps 0, 4, 6, 10): ploughed earth in
   furrows for the fields' bare sand; once only over the same cells, then
   whole_map;
@@ -781,7 +794,7 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `Walking`/`Idle`), sprite-look tweaks baked into them offline. CPU
   skinning, oblique ortho (40 deg, lean 0.4, 13.5 px/m at 4x), 2x
   supersampled z-buffer raster, 3 toon bands, silhouette-edge lines,
-  outline, hard shadow; rendered at the HD scale (4..6x) into a streaming
+  outline, soft half-dark shadow (`SHADOW_DARK`, `SHADOW_SOFT`); rendered at the HD scale (4..6x) into a streaming
   texture per instance (keyed by character + nearest previous position,
   so duplicates keep their own turn/blend state), re-rendered only when
   the pose changes. Turn eases 120 ms, walk/idle blend 150 ms, real

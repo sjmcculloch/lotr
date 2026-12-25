@@ -32,6 +32,7 @@ SLOPES = HILLS | ids((674, 679), 713, (744, 761), 783, (789, 793), 840, 841,
                      910, 911, 927, (989, 1034))
 M = 2                           # tiles of margin round a cell
 G = {}
+LAST = None
 
 
 def blur(m, r):
@@ -96,6 +97,8 @@ def shade(cx, cy):
     was = np.clip((np.maximum(up(filled(lum, m, 5)), 1) / REF[0]) ** 0.25,
                   0.8, 1.08)
     on = up(blur(hill.repeat(T, 0).repeat(T, 1), 4))
+    global LAST                 # for paint_slopes.py: the rest, and what of
+    LAST = 1 - on, on / was     # it is the slope's
     return 1 + (slope / was - 1) * on
 
 

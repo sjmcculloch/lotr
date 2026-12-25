@@ -42,6 +42,7 @@
     hd/shapes/<character>/<id>_<frame>_<sub>.png  in-between walking
                                  frames (sub 1, 2, ...) after <frame>
     hd/maps/<map>/water.png, water.txt  moving water under clear cell art
+    hd/maps/<map>/lava.png, lava.txt    the same, slower, with a fiery glow
     hd/maps/<map>/<cx>_<cy>_<large>.png  map cell cx, cy (0..63) of map
                                  <map>: its 128x128 game pixels (4x4
                                  tiles), painted for large tile <large>
@@ -192,8 +193,17 @@ static Uint32 cell_drawn[HD_CELLS];     /* cell_clock when drawn */
 #define WATER_SIZE 512
 #define WATER_TILE 128          /* pixels of it to a map tile */
 static int water_map = -1;      /* map it was read for */
-static Uint16 *water_mask = NULL;       /* per cell, NULL: none */
-static SDL_Texture *water_deep = NULL, *water_ripples = NULL;
+static struct {
+    const char *name;           /* of its two files */
+    Uint8 r, g, b;              /* its ripples */
+    float speed;
+    Uint16 *mask;               /* per cell, NULL: none */
+    SDL_Texture *deep, *ripples;
+} waters[] = {
+    {"water", 118, 186, 208, 1.0f, NULL, NULL, NULL},
+    {"lava", 255, 190, 60, 0.35f, NULL, NULL, NULL},
+};
+#define WATERS (int)(sizeof(waters) / sizeof(waters[0]))
 static int water_shown = 0;     /* in the last frame */
 
 static Uint32 *pixels = NULL;           /* conversion buffer */
@@ -643,13 +653,17 @@ hd_cells_ahead(const DrawList *list, int clean)
 static void
 hd_free_water(void)
 {
-    free(water_mask);
-    water_mask = NULL;
-    if (water_deep != NULL)
-        SDL_DestroyTexture(water_deep);
-    if (water_ripples != NULL)
-        SDL_DestroyTexture(water_ripples);
-    water_deep = water_ripples = NULL;
+    int i;
+
+    for (i = 0; i < WATERS; ++i) {
+        free(waters[i].mask);
+        waters[i].mask = NULL;
+        if (waters[i].deep != NULL)
+            SDL_DestroyTexture(waters[i].deep);
+        if (waters[i].ripples != NULL)
+            SDL_DestroyTexture(waters[i].ripples);
+        waters[i].deep = waters[i].ripples = NULL;
+    }
     water_map = -1;
 }
 
@@ -657,7 +671,7 @@ hd_free_water(void)
 /* one layer of the water, with its first tile again at the right and the
    bottom, so that a tile's worth can be taken from anywhere */
 static SDL_Texture *
-hd_water_layer(SDL_Renderer *renderer, const Uint8 *data, int ripples)
+hd_water_layer(SDL_Renderer *renderer, const Uint8 *data, int i, int ripples)
 {
     int n = WATER_SIZE + WATER_TILE, x, y;
     Uint8 *p = malloc((size_t) n * n * 4), *q = p;
@@ -670,9 +684,9 @@ hd_water_layer(SDL_Renderer *renderer, const Uint8 *data, int ripples)
             const Uint8 *s = data + 4 * ((y % WATER_SIZE) * WATER_SIZE
                                          + x % WATER_SIZE);
 
-            q[0] = ripples ? 118 : s[0];
-            q[1] = ripples ? 186 : s[1];
-            q[2] = ripples ? 208 : s[2];
+            q[0] = ripples ? waters[i].r : s[0];
+            q[1] = ripples ? waters[i].g : s[1];
+            q[2] = ripples ? waters[i].b : s[2];
             q[3] = ripples ? s[3] : 255;
         }
     t = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
@@ -689,44 +703,41 @@ hd_water_layer(SDL_Renderer *renderer, const Uint8 *data, int ripples)
 
 
 static void
-hd_load_water(SDL_Renderer *renderer, int map)
+hd_load_water(SDL_Renderer *renderer, int map, int i)
 {
     char path[1200], line[80];
     unsigned char *data;
     int w, h, n, cx, cy, mask;
     FILE *f;
 
-    hd_free_water();
-    water_map = map;
-    snprintf(path, sizeof(path), "%s/maps/%d/water.txt",
-             lotr_hd_directory(), map);
+    snprintf(path, sizeof(path), "%s/maps/%d/%s.txt",
+             lotr_hd_directory(), map, waters[i].name);
     if ((f = fopen(path, "r")) == NULL)
-        return;                 /* no water here: say nothing */
-    snprintf(path, sizeof(path), "%s/maps/%d/water.png",
-             lotr_hd_directory(), map);
+        return;                 /* none here: say nothing */
+    snprintf(path, sizeof(path), "%s/maps/%d/%s.png",
+             lotr_hd_directory(), map, waters[i].name);
     data = stbi_load(path, &w, &h, &n, 4);
     if (data == NULL || w != WATER_SIZE || h != WATER_SIZE)
         fprintf(stderr, "lotr: hd: %s: %s\n", path, data == NULL
                 ? stbi_failure_reason() : "not 512x512");
-    else if ((water_mask = calloc(HD_CELLS, sizeof(Uint16))) != NULL) {
-        water_deep = hd_water_layer(renderer, data, 0);
-        water_ripples = hd_water_layer(renderer, data, 1);
+    else if ((waters[i].mask = calloc(HD_CELLS, sizeof(Uint16))) != NULL) {
+        waters[i].deep = hd_water_layer(renderer, data, i, 0);
+        waters[i].ripples = hd_water_layer(renderer, data, i, 1);
         while (fgets(line, sizeof(line), f) != NULL)
             if (sscanf(line, "%d %d %d", &cx, &cy, &mask) == 3
                 && cx >= 0 && cx < MAP_WIDTH && cy >= 0 && cy < MAP_HEIGHT)
-                water_mask[cy * MAP_WIDTH + cx] = (Uint16) mask;
+                waters[i].mask[cy * MAP_WIDTH + cx] = (Uint16) mask;
     }
     if (data != NULL)
         stbi_image_free(data);
     fclose(f);
-    if (water_deep == NULL || water_ripples == NULL) {
-        hd_free_water();
-        water_map = map;
+    if (waters[i].deep == NULL || waters[i].ripples == NULL) {
+        free(waters[i].mask);   /* (the textures go with the map) */
+        waters[i].mask = NULL;
     }
 }
 
 
-/* the water of a cell, drawn at r; ripples drift over ripples */
 static void
 hd_draw_water(SDL_Renderer *renderer, int map, int cell, const SDL_Rect *r,
               Uint8 mod)
@@ -735,37 +746,45 @@ hd_draw_water(SDL_Renderer *renderer, int map, int cell, const SDL_Rect *r,
     static const struct {
         int x, y, alpha;
     } layers[3] = { {5, 3, 255}, {11, 7, 115}, {-9, 5, 80} };
-    double at = hd3d_clock() / 1000.0;
-    int i, k;
+    int n, i, k;
 
-    if (water_map != map)
-        hd_load_water(renderer, map);
-    if (water_mask == NULL || water_mask[cell] == 0)
-        return;
-    water_shown = 1;
-    for (k = 0; k < 3; ++k) {
-        SDL_Texture *t = k ? water_ripples : water_deep;
-        /* (the second layer of ripples starts elsewhere) */
-        int ox = (int) fmod(at * layers[k].x + k * 197, WATER_SIZE);
-        int oy = (int) fmod(at * layers[k].y + k * 101, WATER_SIZE);
+    if (water_map != map) {
+        hd_free_water();
+        for (n = 0; n < WATERS; ++n)
+            hd_load_water(renderer, map, n);
+        water_map = map;
+    }
+    for (n = 0; n < WATERS; ++n) {
+        double at = hd3d_clock() / 1000.0 * waters[n].speed;
+        int mask = waters[n].mask != NULL ? waters[n].mask[cell] : 0;
 
-        SDL_SetTextureColorMod(t, mod, mod, mod);
-        SDL_SetTextureAlphaMod(t, (Uint8) layers[k].alpha);
-        for (i = 0; i < 16; ++i) {
-            SDL_Rect src, dst;
+        if (mask == 0)
+            continue;
+        water_shown = 1;
+        for (k = 0; k < 3; ++k) {
+            SDL_Texture *t = k ? waters[n].ripples : waters[n].deep;
+            /* (the second layer of ripples starts elsewhere) */
+            int ox = (int) fmod(at * layers[k].x + k * 197, WATER_SIZE);
+            int oy = (int) fmod(at * layers[k].y + k * 101, WATER_SIZE);
 
-            if (!(water_mask[cell] >> i & 1))
-                continue;
-            dst.w = r->w / 4;
-            dst.h = r->h / 4;
-            dst.x = r->x + i % 4 * dst.w;
-            dst.y = r->y + i / 4 * dst.h;
-            src.w = src.h = WATER_TILE;
-            src.x = ((i % 4 * WATER_TILE - ox) % WATER_SIZE + WATER_SIZE)
-                % WATER_SIZE;
-            src.y = ((i / 4 * WATER_TILE - oy) % WATER_SIZE + WATER_SIZE)
-                % WATER_SIZE;
-            SDL_RenderCopy(renderer, t, &src, &dst);
+            SDL_SetTextureColorMod(t, mod, mod, mod);
+            SDL_SetTextureAlphaMod(t, (Uint8) layers[k].alpha);
+            for (i = 0; i < 16; ++i) {
+                SDL_Rect src, dst;
+
+                if (!(mask >> i & 1))
+                    continue;
+                dst.w = r->w / 4;
+                dst.h = r->h / 4;
+                dst.x = r->x + i % 4 * dst.w;
+                dst.y = r->y + i / 4 * dst.h;
+                src.w = src.h = WATER_TILE;
+                src.x = ((i % 4 * WATER_TILE - ox) % WATER_SIZE + WATER_SIZE)
+                    % WATER_SIZE;
+                src.y = ((i / 4 * WATER_TILE - oy) % WATER_SIZE + WATER_SIZE)
+                    % WATER_SIZE;
+                SDL_RenderCopy(renderer, t, &src, &dst);
+            }
         }
     }
 }
