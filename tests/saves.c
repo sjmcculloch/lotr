@@ -305,6 +305,17 @@ check_places(void)
     for (bits = i = 0; i < (int) sizeof(gone); ++i)
         bits += gone[i];
     check("none gone in an older save", bits, 0);
+    character_places_reset();
+    character_deleted(0x82, 1);         /* the star door */
+    character_deleted(0x82, 9);         /* there is none there */
+    xmlFreeNode(root);
+    root = xmlNewNode(NULL, (const xmlChar *)"lotr_savegame");
+    character_places_save(root);
+    lotr_load_prop_field(root, "places_gone", gone, sizeof(gone));
+    for (bits = i = 0; i < 8 * (int) sizeof(gone); ++i)
+        bits += (gone[i / 8] >> (i % 8)) & 1;
+    check("the door is gone", bits, 1);
+    character_places_reset();
     check("ghosts are a kind", character_is_kind(0x93), 1);
     check("Frodo is not", character_is_kind(0xa0), 0);
     xmlFreeNode(root);

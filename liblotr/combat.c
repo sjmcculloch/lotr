@@ -340,6 +340,8 @@ void
 combat_character_killed(Character *character)
 {
     fprintf(stderr, "lotr: combat - %s killed\n", character->name);
+    if (character->id >= 0x100)
+        character_foe_dead(character, map_get_id());
     combat_character_remove(character);
     if (game_in_party(character)) {
         fprintf(stderr, "lotr: combat - %s dismissed\n", character->name);
@@ -817,6 +819,8 @@ combat_enemy(Character *character, int x, int y, int dir, int map_id)
     new_character->y = y;
     new_character->direction = dir;
     new_character->map_id = map_id;
+    new_character->place_x = x;
+    new_character->place_y = y;
 
     combat_enemies[combat_enemies_num++] = new_character;
 

@@ -2294,6 +2294,7 @@ spot_continue(CommandSpot *spot)
                     map_remove_character(spot->data[i + 1]);
                 character = character_get(spot->data[i + 1]);
                 character->map = -1;
+                character_deleted(spot->data[i + 1], map_get_id());
                 /* FIXME
                    character->actived = 1; */
                 break;

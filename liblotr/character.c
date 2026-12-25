@@ -724,6 +724,34 @@ character_place_gone(int id, int map_num, int x, int y)
 }
 
 
+/* the original wrote 0 into the flags of their place */
+void
+character_foe_dead(const Character *foe, int map_num)
+{
+    Character *who = lotr_characters[foe->type_id];
+
+    character_place_gone(foe->type_id, map_num, foe->place_x, foe->place_y);
+    /* somebody with a name, who has been moved: no place to come back to */
+    if ((foe->type_id < 0x81 || foe->type_id > 0x9f) && who->actived
+        && who->map == map_num && !game_in_party(who)) {
+        who->map = -1;
+        who->willing_join = 0;
+    }
+}
+
+
+void
+character_deleted(int id, int map_num)
+{
+    int i;
+
+    for (i = 0; characters_pos[i][0] != 0xffff; ++i)
+        if (characters_pos[i][3] == id)
+            character_place_gone(id, map_num, characters_pos[i][0],
+                                 characters_pos[i][1]);
+}
+
+
 void
 character_places_reset(void)
 {

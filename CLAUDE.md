@@ -198,6 +198,8 @@ at a data folder.
   men, trolls): never set `actived` for one, or none of them is placed on any map again.
   Sent off the map by a script, those in sight go (`map_kind_away()`) and their places
   are kept in `<places_gone>`; `character_places_load()` repairs older saves.
+  So are those of the foes killed in a fight (`character_foe_dead()`; not of those one
+  ran from) and of whom NPC_DELETE takes away (the star door): the dead stay dead.
 - **SET_FLAGS** with 0x7f / 0xd7 and 0: dead (the barrow wight's prey, 3:51; the leader
   turned to stone, 13:42).
 - **Sent home by a script** (DISMISS): willing no more, but for the ponies 0x0c, 0x0d

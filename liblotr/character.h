@@ -91,6 +91,7 @@ typedef struct
     int map_id;
     int party_id;               /* used in TTT for multiple party implementation */
     int willing_join;
+    int place_x, place_y;       /* a foe in a fight: where it stood */
     int hostile;                /* by nature: orcs, trolls, wolves... */
     int ring_mode;
     int actived;
@@ -120,6 +121,10 @@ extern int characters_complete(xmlNodePtr node);
 #define CHARACTER_PLACES_SIZE 40
 extern int character_is_kind(int id);
 extern void character_place_gone(int id, int map_num, int x, int y);
+/* the foe (a copy, in a fight) is dead, the one of number id deleted by a
+   script: not to be placed on the map again */
+extern void character_foe_dead(const Character *foe, int map_num);
+extern void character_deleted(int id, int map_num);
 extern void character_places_reset(void);
 extern void character_places_save(xmlNodePtr root);
 extern void character_places_load(xmlNodePtr root);
