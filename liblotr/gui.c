@@ -7338,6 +7338,15 @@ gui_frame(void)
             lotr_reset_keyboard();
             if (gui_talk_escape())
                 return dialog_mode;
+            /* a question wants its Y or N: closed without one, the script went
+               on with whatever it had tested last (at Elrond's council: No,
+               and the game was over) */
+            if (dialog_mode == DIALOG_MESSAGE_YN)
+                return dialog_mode;
+            if (dialog_mode == DIALOG_PARAGRAPH && gui_paragraph_isquestion) {
+                dialog_paragraph_key(KEY_ENTER);        /* its next page */
+                return dialog_mode;
+            }
             if (dialog_mode == MAIN_MENU)
                 fight_ui_back();        /* the list of spells and so on */
             quit_menu();
