@@ -603,6 +603,30 @@ walk_key_up(int keysym)
 }
 
 
+/* the key a key of the number pad stands for: digits with Num Lock on, arrows
+   and the like without, as on a DOS keyboard; other keys are themselves */
+static int
+pad_key(int keysym, int mod)
+{
+    static const struct {
+        int pad, digit, other;
+    } keys[] = {                /* (SDL has 0 after 9) */
+        { SDLK_KP_0, '0', 0 }, { SDLK_KP_1, '1', SDLK_END },
+        { SDLK_KP_2, '2', SDLK_DOWN }, { SDLK_KP_3, '3', SDLK_PAGEDOWN },
+        { SDLK_KP_4, '4', SDLK_LEFT }, { SDLK_KP_5, '5', 0 },
+        { SDLK_KP_6, '6', SDLK_RIGHT }, { SDLK_KP_7, '7', SDLK_HOME },
+        { SDLK_KP_8, '8', SDLK_UP }, { SDLK_KP_9, '9', SDLK_PAGEUP },
+        { SDLK_KP_ENTER, SDLK_RETURN, SDLK_RETURN }
+    };
+    unsigned int i;
+
+    for (i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i)
+        if (keys[i].pad == keysym)
+            return mod & KMOD_NUM ? keys[i].digit : keys[i].other;
+    return keysym;
+}
+
+
 /*
   polls all pending events
 */
@@ -660,14 +684,12 @@ lotr_poll_events(void)
                 if (lotr_input_disabled)
                     break;
 
+                event.key.keysym.sym = pad_key(event.key.keysym.sym,
+                                               event.key.keysym.mod);
                 {
                     int keysym = walk_key_down(event.key.keysym.sym,
                                                event.key.repeat,
                                                event.key.keysym.mod);
-
-                    /* Map numeric keyboard to normal numbers */
-                    if (keysym >= SDLK_KP_0 && keysym <= SDLK_KP_9)
-                        keysym = keysym - SDLK_KP_0 + '0';
 
                     if (keysym && lotr_keybufferpos < KEYBOARDBUFFERESIZE)
                         lotr_keybuffer[lotr_keybufferpos++] = keysym;
@@ -707,6 +729,8 @@ lotr_poll_events(void)
 
             case SDL_KEYUP:
                 walk_key_up(event.key.keysym.sym);
+                /* (Num Lock may have changed since it went down) */
+                event.key.keysym.sym = pad_key(event.key.keysym.sym, 0);
                 switch (event.key.keysym.sym) {
                     case SDLK_LEFT:
                         lotr_key_left_pressed = 0;

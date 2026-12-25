@@ -322,6 +322,8 @@ settings.txt to go back to defaults.
 W A S D walk; Attack is F and Skill is K. In menus and when you type a
 question the letters are letters as always. "W A S D: Shortcuts" in the
 settings gives A back to Attack and S to Skill, as in 1990.
+The number pad types digits with Num Lock on; with it off, 8 4 6 2 walk
+and 9 and 3 are Page Up and Page Down. Its Enter is Enter.
 
 FLIPPING THE LOOK
 -----------------

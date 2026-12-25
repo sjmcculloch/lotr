@@ -29,7 +29,8 @@ rarely change). He tests by playing; ask him to try a change, then read
 
 `make check` runs `tests/` (no game data needed): `combat_rules` (the fight
 formulas), `saves` (people and journal through a file, refused saves),
-`settings` (settings.txt) and `talk` (the keyword matcher). A new saved
+`settings` (settings.txt), `talk` (the keyword matcher) and `keys` (the number
+pad). A new saved
 field belongs in `tests/saves.c`. `tests/check.h` gives a home of its own.
 
 There is no game data in the repo, and there must never be any. Test without
@@ -63,6 +64,8 @@ at a data folder.
   and K Skill (`gui_wasd_key()`, keyboard only: code that makes keys, such
   as the bars', still uses 'a' and 's'). A letter held since a dialog
   closed does nothing until pressed again.
+- **Number pad:** `pad_key()` in the backend: digits with Num Lock, arrows and
+  Page / Home / End without, Enter (`tests/keys.c`).
 - **Mouse:** `gui_frame()` turns clicks into keys via a click map:
   `draw_scroll()` registers its area and hotspots found in its text
   (`gui_hotspot_key()`: "L.", "1.*", "eXit", "Question", "(Y/N)",

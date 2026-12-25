@@ -93,6 +93,7 @@ tags
 
 # make check
 /tests/combat_rules
+/tests/keys
 /tests/saves
 /tests/settings
 /tests/talk
