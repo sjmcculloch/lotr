@@ -646,6 +646,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   rock cells (large tile 0) only within `--margin` 4x2 cells of anything
   else (all five ~0.8 GB; write to a real disk, WSL's /tmp is a RAM
   disk).
+  `paint_lakes.py` (numpy, 45 s for all), after paint_indoor: moving water for
+  the lakes, pools and streams of maps 3, 5, 7 and 11 (`_clean` cells too); from
+  cells it has not done yet; then `whole_map.py --only <new cells>`.
   `hd/props/<map>/sizes.txt` ("<file> <w> <h>", made by
   `tools/hdpack/prop_sizes.py HD/props/<map>`): run it whenever props.txt or
   its pictures change; without it every picture's header is opened when the
