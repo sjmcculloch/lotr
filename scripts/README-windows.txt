@@ -107,8 +107,11 @@ as if you had walked in. When the game then waits for something (a
 skill, a key, a spell), a list titled HERE opens by itself (click the
 thing again, or your leader, to get it back; the pointer is a hand over
 your leader then). It shows only what your party can do there right
-now, e.g. Read, Picklock, Use Bag End Key, Cast Unlock,
-and Get or Buy when there is something to take. Each does exactly what
+now: a skill with who has it, e.g. Read (Frodo) or Picklock (Pippin),
+"Use an item" or "Cast a spell" if somebody carries or knows what it
+takes (which one is for you to find out: the list opens, Left and Right
+show the others'), and Get or Buy when there is something to take. Each
+does exactly what
 choosing it from the Skill, Use, Magic or Get menu does (a spell still
 costs life). It is a hint as well: it only lists what would work, and if nobody
 in your party can do what the place waits for, you are told so.

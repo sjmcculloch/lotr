@@ -3279,7 +3279,8 @@ void
 dialog_list_draw(int can_change_character)
 {
     const char *text[20];
-    char lines[20][25];
+    char lines[20][40];
+    int width = DEFAULT_SCROLL_WIDTH;
 
     int i;
     int num_lines;
@@ -3359,7 +3360,13 @@ dialog_list_draw(int can_change_character)
     for (i = 0; i < text_lines; ++i)
         text[i] = lines[i];
 
-    draw_scroll(0, 0, -DEFAULT_SCROLL_WIDTH, text_lines, text);
+    /* "Numenorean lore (Strider)" */
+    if (dialog_mode == DIALOG_HERE)
+        for (i = 0; i < text_lines; ++i)
+            if ((int) strlen(lines[i]) > width)
+                width = (int) strlen(lines[i]);
+
+    draw_scroll(0, 0, -width, text_lines, text);
 
 }
 
@@ -5732,24 +5739,40 @@ gui_cast_spell(Character *character, int index)
 
 /*
   HERE (mouse, setting here_menu): a click on the leader while the spot's
-  script waits for an action lists the ones the party can do now (a
-  skill one of them has, an item one of them carries, a spell one of
-  them can cast) plus Get / Buy when there is something to take; each
-  does exactly what choosing it in SKILL, USE, MAGIC or GET does
+  script waits for an action lists the ones the party can do now: a skill
+  one of them has, with their name; "Use an item" if one of them carries
+  what it waits for and "Cast a spell" if one of them can cast it, which
+  open the lists of USE and MAGIC (which one it takes is the puzzle); plus
+  Get / Buy when there is something to take. Each does exactly what
+  choosing it in SKILL, USE, MAGIC or GET does
 */
 
 static int here_num;
 static int here_kind[HERE_MAX];
 static int here_what[HERE_MAX];         /* skill, item or spell */
 static int here_who[HERE_MAX];          /* character id */
-static int here_index[HERE_MAX];        /* spell's index in their list */
-static char here_names[HERE_MAX][24];
+static char here_names[HERE_MAX][32];
+
+/* whose list opens first: the leader's, or the first who has any (not the
+   one who has the right one: that would tell) */
+static Character *
+gui_here_opener(int kind)
+{
+    Character *party[LOTR_PARTY_SIZE], *who = NULL;
+    Character *leader = game_get_leader();
+    int i, n = game_get_party_characters(party);
+
+    for (i = 0; i < n; ++i)
+        if ((kind == HERE_USE ? party[i]->items_num : party[i]->spells_num) > 0
+            && (who == NULL || party[i] == leader))
+            who = party[i];
+    return who;
+}
 
 /* fill the HERE rows; their number */
 static int
 gui_here_rows(void)
 {
-    static const char *verbs[3] = { "", "Use ", "Cast " };
     CommandSpot *spot;
     Character *c;
     Uint8 *objects;
@@ -5780,22 +5803,27 @@ gui_here_rows(void)
                 continue;       /* moving, talking, trading, ...: as ever */
         }
         for (j = 0; j < here_num; ++j)
-            if (here_kind[j] == kind && here_what[j] == whats[i])
+            if (here_kind[j] == kind
+                && (kind != HERE_SKILL || here_what[j] == whats[i]))
                 break;
         if (j < here_num || (c = gui_here_who(kind, whats[i], &index)) == NULL)
             continue;
         here_kind[here_num] = kind;
         here_what[here_num] = whats[i];
-        here_who[here_num] = c->id;
-        here_index[here_num] = index;
-        name = object_name(whats[i]);
-        if (kind == HERE_CAST && name[0] == '!')
-            ++name;             /* "!Elbereth": the one-use mark */
-        snprintf(here_names[here_num], sizeof(here_names[0]), "%s%s",
-                 verbs[kind], name);
-        if (kind == HERE_SKILL)
+        if (kind == HERE_SKILL) {
+            name = c->name;     /* the first word: "Frodo" */
+            snprintf(here_names[here_num], sizeof(here_names[0]),
+                     "%s (%.*s)", object_name(whats[i]),
+                     strncmp(name, "The ", 4) ? (int) strcspn(name, " ")
+                     : (int) strlen(name), name);
             here_names[here_num][0] =
                 toupper((unsigned char)here_names[here_num][0]);
+        } else {
+            c = gui_here_opener(kind);
+            strcpy(here_names[here_num],
+                   kind == HERE_USE ? "Use an item" : "Cast a spell");
+        }
+        here_who[here_num] = c->id;
         ++here_num;
     }
 
@@ -5804,7 +5832,6 @@ gui_here_rows(void)
         here_kind[here_num] = HERE_GET;
         here_what[here_num] = 0;
         here_who[here_num] = game_get_leader()->id;
-        here_index[here_num] = 0;
         snprintf(here_names[here_num], sizeof(here_names[0]), "%s",
                  to_buy ? "Buy" : "Get");
         ++here_num;
@@ -5843,13 +5870,13 @@ gui_hover_who(int x, int y, int *box)
 static void
 gui_here_leader_rows(void)
 {
-    Character *party[LOTR_PARTY_SIZE], *who = NULL;
+    Character *who = gui_here_opener(HERE_CAST);
     Character *leader = game_get_leader();
-    int i, n = game_get_party_characters(party);
+    int i;
 
-    for (i = 0; i < n; ++i)
-        if (party[i]->spells_num > 0 && (who == NULL || party[i] == leader))
-            who = party[i];
+    for (i = 0; i < here_num; ++i)
+        if (here_kind[i] == HERE_CAST)
+            who = NULL;         /* it is there already */
     if (who != NULL && here_num < HERE_MAX - 1) {
         here_kind[here_num] = HERE_SPELL;
         here_who[here_num] = who->id;
@@ -5986,18 +6013,15 @@ gui_here_do(int i)
             quit_menu();
             break;
         case HERE_USE:
-            /* what DIALOG_USE does when the spot takes the item */
-            if (!spot_action(game_get_actual_spot(), SPOT_ACTION_OBJECT,
-                             here_what[i], 0xff))
-                quit_menu();
-            break;
-        case HERE_CAST:
-            gui_cast_spell(c, here_index[i]);
+            sheet_active = 0;
+            choosed_character = c;
+            dialog_use_show();
             break;
         case HERE_GET:
             choosed_character = c;
             dialog_get_show();
             break;
+        case HERE_CAST:
         case HERE_SPELL:
             choosed_character = c;
             dialog_magic_show();

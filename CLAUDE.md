@@ -145,13 +145,14 @@ at a data folder.
   HERE opens for the spot in front (the key).
   HERE (setting `here_menu`, default on, settings row "Click leader"):
   a click on the leader while the current spot waits at an ACTION
-  (`spot_waiting_actions()`) lists only what the party can do: Skill
-  (a member has it), Use <item> (a member carries it), Cast <spell> (a
-  member knows it), plus Get / Buy when `spot_get_objects()`
-  has something; wildcard entries and other types are left out. Rows
-  run DIALOG_SKILL's / DIALOG_USE's spot_action call, `gui_cast_spell()`
-  (shared with DIALOG_MAGIC outside combat) or `dialog_get_show()` with
-  that member chosen. While the script offers
+  (`spot_waiting_actions()`) lists only what the party can do: a skill with
+  who has it ("Picklock (Pippin)"), "Use an item" if a member carries what it
+  takes and "Cast a spell" if one knows it, plus Get / Buy when
+  `spot_get_objects()` has something; wildcard entries and other types are
+  left out. Which item or spell is never named (Scott: no spoilers): those rows
+  open DIALOG_USE / DIALOG_MAGIC with the leader's list, or the first who has
+  any (`gui_here_opener()`). Skills run DIALOG_SKILL's spot_action call, Get
+  `dialog_get_show()`. While the script offers
   something the leader comes before a member drawn over them
   (`gui_hover_who()`: at the Ford all stand on one point). Hand pointer over the leader when it would open.
   Harness-checked on real data (outside the repo): Bilbo's chest

@@ -44,6 +44,15 @@ stand and where the things that are not in the repo live.
   boss fights in 1990 (script command 0x32), here one can; the original marks
   the wounded in its lists of names; pits killed the leader in 1990, here
   they are shut.
+- The click menu names who has a skill and no longer which item or spell is
+  wanted (2026-12-26; harness `~/.cache/lotr-show/here.c`, every waiting spot).
+- Puzzles and what they change (from the scripts): wrecking the mill's machine
+  (0:15, game register 0x10) shuts the mill (0:17) and changes Lotho's letter
+  in the locked chest of Sharkey's warehouse (3:66: paragraph 162, else 101).
+  Remembered but never looked at again: laying the Ghost-King to rest (3:22,
+  game 1a), Pelissar's riddle (7:34, game 19), the blacksmith's shield for a
+  Baggins (4:10), Athelwyn in the tavern (0:56), miruvor in the snow (6:7c). A
+  points system as in Sierra's games is Scott's idea, not decided yet.
 - Sound effects cleaned up (2026-12-26, installed in `hd/sounds`, setting "Sound
   effects", Scott's still on Original until he changes it). Scott heard a
   reel of four and could not tell them apart on his speakers; these are a
