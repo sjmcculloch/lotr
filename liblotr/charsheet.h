@@ -25,8 +25,8 @@
   every frame, until parchment_clear(). gui.c owns the keys.
 */
 
-#define CHARSHEET_ITEMS 10
-#define CHARSHEET_SPOTS (CHARSHEET_ITEMS + 8)
+#define CHARSHEET_ITEMS 10      /* on the page at a time */
+#define CHARSHEET_SPOTS (CHARSHEET_ITEMS + 10)
 
 typedef struct {
     int x, y, w, h;             /* screen pixels */
@@ -39,9 +39,9 @@ typedef struct {
     int give, drop;             /* keys g, d */
 } CharsheetChoices;
 
-/* shows c's page, item chosen (-1: none). pages: < and > go to others.
+/* shows c's page with their things from first on, item chosen (-1: none). pages: < and > go to others.
    under: only to look at, a scroll will lie on it */
-extern void charsheet_show(const Character *c, int item,
+extern void charsheet_show(const Character *c, int first, int item,
                            const CharsheetChoices *choices, int pages,
                            int under);
 extern int charsheet_shown(void);

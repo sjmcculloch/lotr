@@ -52,6 +52,8 @@
 
 #define CHARACTERS_NUM     240
 
+/* people carry ten things, ponies thirty */
+#define CHARACTER_ITEMS_MAX 30
 #define CHARACTER_TALK_LEN 169
 
 typedef struct
@@ -76,9 +78,9 @@ typedef struct
     int silver;
     int last_eat;
     int last_drink;             /* ale: apart from food */
-    int items[10];
-    int item_used[10];
-    int items_num;
+    int items[CHARACTER_ITEMS_MAX];
+    int item_used[CHARACTER_ITEMS_MAX];
+    int items_num;              /* at most character_carries() */
     int spells[10];
     int spells_num;
     int skills[10];
@@ -154,6 +156,7 @@ extern int character_next_move(Character *character, int *dx, int *dy);
 extern void character_discard_item(Character *character, int index);
 
 /* adds character item */
+extern int character_carries(const Character *character);
 extern int character_add_item(Character *character, int item);
 
 /* somebody with ten things leaves one; what it was, or -1 */

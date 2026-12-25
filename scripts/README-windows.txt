@@ -244,6 +244,8 @@ the old menu.
            nothing in a fight. The original fight screen has them too.
            Outside fights Healing Hand heals the others in the same way,
            and Illuminate lights the dark.
+  Ponies   carry thirty things, everybody else ten. Their lists turn ten
+           at a time: Up and Down on the page, or PgUp and PgDn
   Athelas  in the hands of somebody with herb lore (Strider has it) a leaf
            heals 1-6 life to everyone in the party, in fights and outside
            them, as in 1990. It is only used up if somebody is hurt.

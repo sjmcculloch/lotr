@@ -918,6 +918,7 @@ static int bar_targets = 0;     /* faces the Give dialog offers */
 static int sheet_active = 0;
 static int big_map = 0;         /* Tab shows the round map, large */
 static int sheet_item = -1;      /* chosen */
+static int sheet_first;          /* the first of the ten shown */
 static Character *sheet_of = NULL;      /* by whom */
 static void gui_sheet_show(void);
 static void gui_sheet_page(int under);
@@ -3251,9 +3252,10 @@ static int dialog_trade_full = 0;
 static int dialog_list_offset;
 static int dialog_list_can_change_character;
 static int dialog_list_num;
-static int dialog_list_codes[10];
+static int dialog_list_codes[CHARACTER_ITEMS_MAX];
 static char *dialog_list_name;
-static char *dialog_list_names[10];
+static char *dialog_list_names[CHARACTER_ITEMS_MAX];
+#define DIALOG_LIST_PAGE 10
 static int dialog_list_can_scroll;
 
 void
@@ -3295,6 +3297,9 @@ dialog_list_draw(int can_change_character)
 
     if (dialog_list_num > 5)
         num_lines = dialog_list_num;
+    /* what a pony carries: page by page */
+    if (num_lines > DIALOG_LIST_PAGE)
+        num_lines = DIALOG_LIST_PAGE;
 #endif
 
     /* Do not write dialog title if first line is used for something else */
@@ -3946,7 +3951,7 @@ gui_sheet_page(int under)
         choices.give = (!ring || c->life <= 0) && sheet_give_num > 0;
         choices.drop = !ring;
     }
-    charsheet_show(c, sheet_item, &choices, !combat_get_mode(), under);
+    charsheet_show(c, sheet_first, sheet_item, &choices, !combat_get_mode(), under);
     if (under) {
         charsheet_area(&x, &y, &w, &h);
         gui_clickmap_add(x, y, w, h, 0);
@@ -3956,8 +3961,8 @@ gui_sheet_page(int under)
 static void
 gui_sheet_show(void)
 {
-    char lines[13][32];
-    const char *text[13];
+    char lines[14][32];
+    const char *text[14];
     Character *c;
     int n = 0, i, len, opened = !sheet_active;
 
@@ -3971,13 +3976,20 @@ gui_sheet_show(void)
     dialog_mode = DIALOG_SHEET;
     sheet_active = 1;
 
+    if (opened || c != sheet_of) {
+        sheet_item = -1;
+        sheet_first = 0;
+    }
+    if (sheet_item >= c->items_num)
+        sheet_item = -1;
+    if (sheet_first >= c->items_num)
+        sheet_first = 0;
+    sheet_of = c;
+
     if (parchment_enabled) {
         CharsheetSpot spots[CHARSHEET_SPOTS];
         int x, y, w, h;
 
-        if (opened || c != sheet_of || sheet_item >= c->items_num)
-            sheet_item = -1;
-        sheet_of = c;
         gui_sheet_page(0);
         charsheet_area(&x, &y, &w, &h);
         gui_clickmap_new_sheet(x, y, w, h);
@@ -3997,10 +4009,12 @@ gui_sheet_show(void)
     memcpy(lines[n++] + (20 - len) / 2, c->name, len);
     snprintf(lines[n++], sizeof(lines[0]), "Life:%d/%d Str.:%d", c->life,
              c->end, c->str);
-    for (i = 0; i < c->items_num && i < 10; ++i)
+    for (i = 0; sheet_first + i < c->items_num && i < CHARSHEET_ITEMS; ++i)
         snprintf(lines[n++], sizeof(lines[0]), "%d.%c%s",
-                 i == 9 ? 0 : i + 1, sheet_item_mark(c, i),
-                 object_name(c->items[i]));
+                 i == 9 ? 0 : i + 1, sheet_item_mark(c, sheet_first + i),
+                 object_name(c->items[sheet_first + i]));
+    if (c->items_num > CHARSHEET_ITEMS)
+        snprintf(lines[n++], sizeof(lines[0]), "     PgUp PgDn");
     if (c->items_num == 0)
         snprintf(lines[n++], sizeof(lines[0]), "   (no items)");
     snprintf(lines[n++], sizeof(lines[0]), " Skill Magic eXit");
@@ -4152,6 +4166,23 @@ gui_sheet_use(void)
     gui_sheet_show();
 }
 
+/* a pony's things: ten more, or back. 1 if it was the key for it */
+static int
+gui_sheet_turn(int key)
+{
+    int first = sheet_first + (key == KEY_PAGEUP ? -CHARSHEET_ITEMS
+                               : CHARSHEET_ITEMS);
+
+    if (key != KEY_PAGEUP && key != KEY_PAGEDOWN)
+        return 0;
+    if (first >= 0 && first < choosed_character->items_num) {
+        sheet_first = first;
+        sheet_item = -1;
+        gui_sheet_show();
+    }
+    return 1;
+}
+
 /* keys of the page: 1 if it was one */
 static int
 gui_sheet_page_key(int key)
@@ -4159,8 +4190,11 @@ gui_sheet_page_key(int key)
     Character *c = choosed_character;
     int ring, i;
 
+    if (gui_sheet_turn(key))
+        return 1;
+
     if (key >= '0' && key <= '9') {
-        i = key == '0' ? 9 : key - '1';
+        i = sheet_first + (key == '0' ? 9 : key - '1');
         if (i < c->items_num) {
             sheet_item = i;
             gui_sheet_show();
@@ -4174,6 +4208,7 @@ gui_sheet_page_key(int key)
                     : c->items_num - 1;
             else
                 sheet_item = sheet_item > 0 ? sheet_item - 1 : 0;
+            sheet_first = sheet_item - sheet_item % CHARSHEET_ITEMS;
             gui_sheet_show();
         }
         return 1;
@@ -4210,12 +4245,14 @@ gui_sheet_key(int key)
     if (parchment_enabled && dialog_mode == DIALOG_SHEET
         && gui_sheet_page_key(key))
         return;
+    if (dialog_mode == DIALOG_SHEET && gui_sheet_turn(key))
+        return;
 
     if (key >= '0' && key <= '9') {
         i = key == '0' ? 9 : key - '1';
         switch (dialog_mode) {
             case DIALOG_SHEET:
-                gui_sheet_item_show(i);
+                gui_sheet_item_show(sheet_first + i);
                 break;
             case DIALOG_SHEET_ITEM:
                 if (sheet_item < 0 || sheet_item >= c->items_num)
@@ -4826,8 +4863,10 @@ gui_take_offer(const Uint8 *things)
     /* for the leader, or who has room */
     choosed_character = game_get_leader();
     n = game_get_party(codes);
-    for (i = 0; i < n && choosed_character->items_num >= 10; ++i)
-        if (character_get(codes[i])->items_num < 10)
+    for (i = 0; i < n && choosed_character->items_num
+         >= character_carries(choosed_character); ++i)
+        if (character_get(codes[i])->items_num
+            < character_carries(character_get(codes[i])))
             choosed_character = character_get(codes[i]);
     game_walk_cancel();
     dialog_get_show();
@@ -6003,13 +6042,14 @@ dialog_list_key(int key)
 #endif
 
     if (dialog_list_can_scroll && (key == 'd' || key == 'u')) {
-        if (key == 'd' && dialog_list_offset + 5 < dialog_list_num) {
-            dialog_list_offset++;
+        if (key == 'd' && dialog_list_offset + DIALOG_LIST_PAGE
+            < dialog_list_num) {
+            dialog_list_offset += DIALOG_LIST_PAGE;
             dialog_list_draw(dialog_list_can_change_character);
         }
 
         if (key == 'u' && dialog_list_offset > 0) {
-            dialog_list_offset--;
+            dialog_list_offset -= DIALOG_LIST_PAGE;
             dialog_list_draw(dialog_list_can_change_character);
         }
 
@@ -6049,9 +6089,6 @@ dialog_list_key(int key)
     i = key - '0';
     if (i == 0)
         i = 10;
-
-    if (dialog_list_can_scroll && i > 5)
-        return;
 
     i += dialog_list_offset - 1;
 
@@ -6140,7 +6177,8 @@ dialog_list_key(int key)
             }
 
             if (dialog_get_to_buy) {
-                if (choosed_character->items_num == 10) {
+                if (choosed_character->items_num
+                    >= character_carries(choosed_character)) {
                     dialog_buy_note = "Can carry no more";
                     dialog_get_show();
                     break;
@@ -7448,6 +7486,13 @@ gui_get_font(void)
 
 
 
+/* a hand for the Ring: ponies only if nobody else is left */
+static int
+gui_ring_room(const Character *c)
+{
+    return c->items_num < 10 && character_carries(c) == 10;
+}
+
 /*
   the Ring of somebody dead that was given to nobody (the list was closed, or
   all have their hands full) goes to the leader, else to the first who lives;
@@ -7475,9 +7520,9 @@ gui_pass_ring(Character *from)
 
         if (c == from || c->life <= 0)
             continue;
-        if (to == NULL || (to->items_num == 10 && c->items_num < 10)
+        if (to == NULL || (!gui_ring_room(to) && gui_ring_room(c))
             || (c == game_get_leader()
-                && (c->items_num < 10 || to->items_num == 10)))
+                && (gui_ring_room(c) || !gui_ring_room(to))))
             to = c;
     }
     if (to == NULL)

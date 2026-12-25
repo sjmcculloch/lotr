@@ -342,7 +342,7 @@ characters_save(xmlNodePtr node)
 {
     int i;
     int k;
-    Uint8 buf[10];
+    Uint8 buf[CHARACTER_ITEMS_MAX];
 
     xmlNodePtr cur;
 
@@ -390,11 +390,11 @@ characters_save(xmlNodePtr node)
                                  (Uint8 *)lotr_characters[i]->texts,
                                  CHARACTER_TALK_LEN);
 
-            for (k = 0; k < 10; ++k)
+            for (k = 0; k < CHARACTER_ITEMS_MAX; ++k)
                 buf[k] = lotr_characters[i]->items[k];
             lotr_save_prop_field(cur, "items", buf,
                                  lotr_characters[i]->items_num);
-            for (k = 0; k < 10; ++k)
+            for (k = 0; k < CHARACTER_ITEMS_MAX; ++k)
                 buf[k] = lotr_characters[i]->item_used[k];
             lotr_save_prop_field(cur, "item_used", buf,
                                  lotr_characters[i]->items_num);
@@ -437,7 +437,7 @@ characters_load(xmlNodePtr node)
 {
     xmlNodePtr cur;
     int i, k;
-    Uint8 buf[10];
+    Uint8 buf[CHARACTER_ITEMS_MAX];
     char *name;
 
     cur = node->xmlChildrenNode;
@@ -505,11 +505,13 @@ characters_load(xmlNodePtr node)
 
 
             lotr_characters[i]->items_num =
-                lotr_load_prop_field(cur, "items", buf, 10);
+                lotr_load_prop_field(cur, "items", buf,
+                                     CHARACTER_ITEMS_MAX);
             for (k = 0; k < lotr_characters[i]->items_num; ++k)
                 lotr_characters[i]->items[k] = buf[k];
             lotr_characters[i]->items_num =
-                lotr_load_prop_field(cur, "item_used", buf, 10);
+                lotr_load_prop_field(cur, "item_used", buf,
+                                     CHARACTER_ITEMS_MAX);
             for (k = 0; k < lotr_characters[i]->items_num; ++k)
                 lotr_characters[i]->item_used[k] = buf[k];
 
@@ -541,8 +543,8 @@ void
 character_convert(xmlNodePtr node, int index)
 {
     xmlNodePtr cur;
-    Uint8 item_buf[10];
-    Uint8 item_used_buf[10];
+    Uint8 item_buf[CHARACTER_ITEMS_MAX];
+    Uint8 item_used_buf[CHARACTER_ITEMS_MAX];
     int i, k, l;
 
     cur = node->xmlChildrenNode;
@@ -565,8 +567,10 @@ character_convert(xmlNodePtr node, int index)
                 lotr_characters[i]->converted = 1;
 
                 lotr_characters[i]->items_num =
-                    lotr_load_prop_field(cur, "items", item_buf, 10);
-                lotr_load_prop_field(cur, "item_used", item_used_buf, 10);
+                    lotr_load_prop_field(cur, "items", item_buf,
+                                     CHARACTER_ITEMS_MAX);
+                lotr_load_prop_field(cur, "item_used", item_used_buf,
+                                     CHARACTER_ITEMS_MAX);
 
                 for (k = 0, l = 0; k < lotr_characters[i]->items_num; ++k) {
                     if (object_transferable(item_buf[k])) {
@@ -1056,6 +1060,21 @@ character_discard_item(Character *character, int index)
 }
 
 /*
+  how many things they can carry: the ponies of the Shire, Bree and
+  Rivendell thirty, as in LORD.EXE (0x17912)
+*/
+
+int
+character_carries(const Character *character)
+{
+#ifndef TTT
+    if (character->type_id >= 0x0c && character->type_id <= 0x0e)
+        return CHARACTER_ITEMS_MAX;
+#endif
+    return 10;
+}
+
+/*
   adds character item
 */
 
@@ -1065,7 +1084,7 @@ character_add_item(Character *character, int item)
 
     if (!object_is_item(item))
         return 0;
-    if (character->items_num == 10)
+    if (character->items_num >= character_carries(character))
         return 0;
 
     character->items[character->items_num] = item;
@@ -1089,16 +1108,17 @@ character_make_room(Character *character)
 {
     int i, item;
 
-    if (character->items_num < 10)
+    if (character->items_num < character_carries(character))
         return -1;
-    for (i = 9; i >= 0; --i)
+    for (i = character->items_num - 1; i >= 0; --i)
         if (!character->item_used[i]
             && (object_is_weapon(character->items[i])
                 || object_is_armour(character->items[i])
                 || object_is_shield(character->items[i])))
             break;
     if (i < 0)
-        for (i = 9; i > 0 && character->item_used[i]; --i);
+        for (i = character->items_num - 1; i > 0 && character->item_used[i];
+             --i);
     item = character->items[i];
     character_discard_item(character, i);
     return item;

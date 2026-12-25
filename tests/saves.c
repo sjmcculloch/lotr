@@ -149,6 +149,39 @@ check_people(void)
     check_text("Strider is still Aragorn", s->name, "Aragorn");
 }
 
+/* ponies carry thirty things, all others ten */
+static void
+check_pony(void)
+{
+    Character *pony = person(0x0d, "Pony"), *frodo = character_get(160);
+    xmlDocPtr doc = new_doc();
+    int i, same = 1;
+
+    pony->items_num = frodo->items_num = 0;
+    for (i = 0; i < 40; ++i) {
+        character_add_item(pony, 0x60 + i % 30);
+        character_add_item(frodo, 0x60);
+    }
+    check("a pony's things", pony->items_num, 30);
+    check("a hobbit's things", frodo->items_num, 10);
+    pony->item_used[29] = 1;
+    characters_save(xmlDocGetRootElement(doc));
+    doc = through_a_file(doc);
+    pony->items_num = frodo->items_num = 0;
+    memset(pony->items, 0, sizeof(pony->items));
+    memset(pony->item_used, 0, sizeof(pony->item_used));
+    characters_load(xmlDocGetRootElement(doc));
+    xmlFreeDoc(doc);
+    check("saved, a pony's", pony->items_num, 30);
+    check("saved, a hobbit's", frodo->items_num, 10);
+    for (i = 0; i < 30; ++i)
+        same &= pony->items[i] == 0x60 + i
+            && pony->item_used[i] == (i == 29);
+    check("all thirty as they were", same, 1);
+    check("room made", character_make_room(pony), 0x60 + 28);
+    check("no need for it", character_make_room(pony), -1);
+}
+
 static void
 check_journal(void)
 {
@@ -245,6 +278,7 @@ main(void)
     check("no save, no complaint",
           game_save_info(3, &map, &leader, &when), 0);
     check_people();
+    check_pony();
     check_journal();
 
     check_save("a whole save", "<vol>1", "<vol>1", 1);

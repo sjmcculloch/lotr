@@ -39,20 +39,22 @@
 #define PAGE_W   326
 #define PAGE_H   190
 #define PLATE_H  12
+#define PAGED_W  42             /* "Up Down", for more than ten items */
 #define WHAT_X   106            /* from the items' names to "in hand" */
 
 static struct {
     const Character *c;         /* NULL: no page */
-    int item, pages, under;
+    int first, item, pages, under;
     CharsheetChoices choices;
 } page;
 
 
 void
-charsheet_show(const Character *c, int item, const CharsheetChoices *choices,
-               int pages, int under)
+charsheet_show(const Character *c, int first, int item,
+               const CharsheetChoices *choices, int pages, int under)
 {
     page.c = c;
+    page.first = first;
     page.item = item;
     page.choices = *choices;
     page.pages = pages;
@@ -92,11 +94,20 @@ typedef struct {
     float plates;
 } Layout;
 
+/* how many things are shown */
 static int
 items_num(void)
 {
-    return page.c->items_num < CHARSHEET_ITEMS ? page.c->items_num
-        : CHARSHEET_ITEMS;
+    int n = page.c->items_num - page.first;
+
+    return n < 0 ? 0 : n < CHARSHEET_ITEMS ? n : CHARSHEET_ITEMS;
+}
+
+/* more than one page of them: a pony's */
+static int
+items_paged(void)
+{
+    return page.c->items_num > CHARSHEET_ITEMS;
 }
 
 static Layout
@@ -111,8 +122,8 @@ layout(void)
     l.right = l.left + FACE_W + 14;
     l.right_w = l.x + l.w - 14 - l.right;
     l.items = l.y + 39;
-    l.pitch = items_num() > 8 ? 8.9f : 9.5f;
-    l.lore = l.y + (items_num() > 8 ? 133 : 121);
+    l.pitch = page.c->items_num > 8 ? 8.9f : 9.5f;
+    l.lore = l.y + (page.c->items_num > 8 ? 133 : 121);
     l.plates = l.y + PAGE_H - 23;
     return l;
 }
@@ -125,7 +136,7 @@ plates_get(const Layout *l, const char **words, float *xs, float *ws,
     float x = l->right;
     int n = 0, i;
 
-    if (page.item >= 0 && page.item < items_num()) {
+    if (page.item >= 0 && page.item < page.c->items_num) {
         if (page.choices.use != NULL) {
             words[n] = page.choices.use;
             keys[n++] = 'e';
@@ -249,6 +260,14 @@ charsheet_spots(CharsheetSpot *spots)
     for (i = 0; i < items_num(); ++i)
         spots[n++] = spot_new(l.right - 3, l.items - 1.5f + i * l.pitch,
                               l.right_w + 6, l.pitch, i == 9 ? '0' : '1' + i);
+    if (items_paged()) {
+        if (page.first > 0)
+            spots[n++] = spot_new(l.right + l.right_w - PAGED_W, l.y + 27, 14,
+                                  9, KEY_PAGEUP);
+        if (page.first + CHARSHEET_ITEMS < page.c->items_num)
+            spots[n++] = spot_new(l.right + l.right_w - 24, l.y + 27, 26, 9,
+                                  KEY_PAGEDOWN);
+    }
     i = lore_fit(&l, &size, &pitch);
     if (page.c->skills_num)
         spots[n++] = spot_new(l.right - 2, l.lore - 1, 36, 9, 's');
@@ -327,18 +346,29 @@ charsheet_draw(void)
 
     /* belongings */
     fight_ui_text("Belongings", l.right, l.y + 28, LETTER, RED);
-    if (items_num() == 0)
+    if (items_paged()) {
+        y = l.right + l.right_w;
+        snprintf(line, sizeof(line), "%d-%d of %d", page.first + 1,
+                 page.first + items_num(), c->items_num);
+        text_right(line, y - PAGED_W - 8, l.y + 28.4f, SMALL, FAINT);
+        fight_ui_text("Up", y - PAGED_W + 2, l.y + 28, LETTER,
+                      page.first == 0 ? FAINT : lit == KEY_PAGEUP ? INK : RED);
+        text_right("Down", y, l.y + 28, LETTER,
+                   page.first + CHARSHEET_ITEMS >= c->items_num ? FAINT
+                   : lit == KEY_PAGEDOWN ? INK : RED);
+    }
+    if (c->items_num == 0)
         fight_ui_text("none", l.right, l.items, LETTER, FAINT);
     for (i = 0; i < items_num(); ++i) {
-        int item = c->items[i];
+        int at = page.first + i, item = c->items[at];
         const char *how = NULL;
 
         y = l.items + i * l.pitch;
-        if (i == page.item || lit == (i == 9 ? '0' : '1' + i))
+        if (at == page.item || lit == (i == 9 ? '0' : '1' + i))
             overlay_rect(OVERLAY_TOP, l.right - 3, y - 1.5f, l.right_w + 6,
-                         l.pitch, i == page.item ? LIT : POINTED);
+                         l.pitch, at == page.item ? LIT : POINTED);
         fight_ui_text(object_name(item), l.right, y, LETTER, INK);
-        if (c->item_used[i])
+        if (c->item_used[at])
             how = object_is_ring(item) ? (c->ring_mode == 2 ? "worn" : NULL)
                 : object_is_armour(item) ? "worn"
                 : object_is_weapon(item) || object_is_shield(item)
@@ -346,7 +376,7 @@ charsheet_draw(void)
         if (how != NULL)
             fight_ui_text(how, l.right + WHAT_X - (l.w < PAGE_W ? 12 : 0),
                           y + 0.4f, SMALL, RED);
-        fight_ui_item_text(c, i, line, sizeof(line));
+        fight_ui_item_text(c, at, line, sizeof(line));
         text_right(line, l.right + l.right_w, y + 0.4f, SMALL, FAINT);
     }
 
