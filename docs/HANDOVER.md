@@ -44,8 +44,8 @@ stand and where the things that are not in the repo live.
   boss fights in 1990 (script command 0x32), here one can; the original marks
   the wounded in its lists of names; pits killed the leader in 1990, here
   they are shut.
-- Lothlorien's houses (2026-12-25, no credits; NOT installed, waiting for
-  Scott's yes): 13 houses and the hall (`paint_talans.py`), furniture, three
+- Lothlorien's houses (2026-12-25, no credits, installed; sources also in
+  `hd-source/3d/talans`): 13 houses and the hall (`paint_talans.py`), furniture, three
   bridges and the landing (`paint_bridges.py --map 10 --lying`), and planks
   that paint_lands.py had painted on grass and on half a standing stone
   (`NO_DECKS`). Workspace `~/.cache/lotr-lorien`: `go.sh` painter, furniture
