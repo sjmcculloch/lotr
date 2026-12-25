@@ -7393,6 +7393,13 @@ gui_frame(void)
                 dialog_trade_confirm_key(key);
                 break;
 
+            case DIALOG_LEAVE_CONFIRM:
+                if (key == 'y')
+                    quit_menu();
+                else if (key == 'n' || key == 'x')
+                    dialog_trade_to_show();
+                break;
+
             case DIALOG_TALK:
                 dialog_talk_key(key);
                 break;
@@ -7547,6 +7554,44 @@ gui_pass_ring(Character *from)
 
 
 /*
+  The list of what somebody dead carried was closed with things still on it
+  that others have room for: they would be gone, a key the story needs as
+  well. Asks first; 0 if there is nothing to ask. (The Ring: gui_pass_ring().)
+*/
+static int
+gui_leave_ask(Character *from)
+{
+    Character *party[LOTR_PARTY_SIZE];
+    char text[256] = "Leave behind: ";
+    int i, n = 0, all = 0, room = 0, size = game_get_party_characters(party);
+
+    if (!parchment_enabled)
+        return 0;               /* as in 1990 */
+    for (i = 0; i < size; ++i)
+        if (party[i] != from && party[i]->life > 0
+            && party[i]->items_num < character_carries(party[i]))
+            room = 1;
+    for (i = 0; i < from->items_num; ++i)
+        all += !object_is_ring(from->items[i]);
+    if (!room || !all)
+        return 0;
+
+    for (i = 0; i < from->items_num && n < 5; ++i)
+        if (!object_is_ring(from->items[i]))
+            snprintf(text + strlen(text), sizeof(text) - strlen(text), "%s%s",
+                     n++ ? ", " : "", object_name(from->items[i]));
+    if (all > n)
+        snprintf(text + strlen(text), sizeof(text) - strlen(text),
+                 " and %d more", all - n);
+    snprintf(text + strlen(text), sizeof(text) - strlen(text), "? (Y/N)");
+    choosed_character = from;   /* "< >" may have turned to somebody else */
+    gui_message(text, 1);
+    dialog_mode = DIALOG_LEAVE_CONFIRM;
+    return 1;
+}
+
+
+/*
   player is dead dialog
 */
 
@@ -7556,6 +7601,7 @@ gui_player_dead(Character *who, int show_message)
 
     char message[1024];
     Character *tmpchar;
+    int asked = 0;
 
 
     if (show_message) {
@@ -7570,13 +7616,17 @@ gui_player_dead(Character *who, int show_message)
     choosed_character = who;
 
     dialog_trade_to_show();
-    while (dialog_mode == DIALOG_TRADE_TO || dialog_mode == DIALOG_TRADE) {
-        lotr_poll_events();
-        gui_frame();
-        map_animate_frame();
-        graphics_update_screen();
-        lotr_timer(50);
-    }
+    do {
+        while (dialog_mode == DIALOG_TRADE_TO || dialog_mode == DIALOG_TRADE
+               || dialog_mode == DIALOG_LEAVE_CONFIRM) {
+            lotr_poll_events();
+            gui_frame();
+            map_animate_frame();
+            graphics_update_screen();
+            lotr_timer(50);
+        }
+        /* asked once: closing the list again is an answer too */
+    } while (!asked++ && gui_leave_ask(who));
 
     if (who->ring_mode && !gui_pass_ring(who)) {
         /* Ringbearer is dead but nobody carries the ring further */

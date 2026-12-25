@@ -248,6 +248,8 @@ the old menu. A pony with more than ten things shows nine at a time:
   Out cold a friend below 6 life loses 1 every round of the fight and dies
            at 0. The fight says how many rounds are left. Win before that
            and they get up; Healing Hand or athelas helps them too.
+           Closing the list of what somebody dead carried asks once before
+           leaving the rest behind (parchment scrolls)
   Ponies   carry thirty things, everybody else ten. Their lists turn ten
            at a time: Up and Down on the page, or PgUp and PgDn
   Athelas  in the hands of somebody with herb lore (Strider has it) a leaf

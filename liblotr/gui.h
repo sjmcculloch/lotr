@@ -83,6 +83,7 @@
 #define DIALOG_LEADER      215
 #define DIALOG_CHOOSE      216
 #define DIALOG_DISMISS_CONFIRM 217      /* clicked a member: send away? */
+#define DIALOG_LEAVE_CONFIRM 219        /* things of the dead still on the list */
 
 
 

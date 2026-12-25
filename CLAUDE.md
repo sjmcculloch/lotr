@@ -178,7 +178,8 @@ at a data folder.
   the first alive with room, takes it (upstream ended the game; the original
   has no such text). It only changes hands if there is room for it. One who leaves
   by a script hands it over (`spot_keep_ring()`). With no room anywhere
-  somebody leaves a thing behind (`character_make_room()`).
+  somebody leaves a thing behind (`character_make_room()`). Other things left on
+  that list are gone: `gui_leave_ask()` asks once first (parchment scrolls only).
 - **The dead** (`game_character_dead()`, fights and scripts): out of the party,
   off the map (map -1), not to be recruited. Script damage
   (`spot_change_stat()`, LORD.EXE's 0x17): stats stay 0-100, life, endurance
