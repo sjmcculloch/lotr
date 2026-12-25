@@ -12,7 +12,9 @@ stand and where the things that are not in the repo live.
   moves, like the water; needs the new exe), coals, holes, cave stones and
   ferns, the wall of ice. Pictures: `~/.cache/lotr-show/edge/all`; to install,
   `~/.cache/lotr-show/top4.sh` (`undo` takes it back; tried on a copy).
-  **Waiting for Scott's yes: neither exe nor pictures are installed.**
+  Installed on 26 December with Scott's yes, exe `ef6d0e3` (the one before:
+  `lotr.exe.pre-top4-2026-12-26`; the pictures: `hd-source/backup-top4`).
+  Not yet played on Windows. A few old stones are left in map 7's cave.
 - The loop of 2026-12-25 (eight hours, 56 rounds, no credits). `C:\games\lotr`
   runs `90a617a`; the exe before is `lotr.exe.pre-loop-2026-12-25`. What each
   round did, with numbers: `~/.cache/lotr-loop/log.md` (`W` below; `T` is
