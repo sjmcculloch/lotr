@@ -3236,6 +3236,9 @@ int dialog_get_to_buy;
 char dialog_buy_texts[11][24];
 static const char *dialog_buy_note = NULL;
 
+/* why the last thing was not taken from a pile (new scrolls only) */
+static const char *dialog_get_note = NULL;
+
 /* TRADE: whom the last thing was for has no room (new scrolls only) */
 static int dialog_trade_full = 0;
 #define DIALOG_TRADE_FULL "Can carry no more"
@@ -3279,7 +3282,8 @@ dialog_list_draw(int can_change_character)
         memcpy(lines[text_lines++] + (20 - name_len) / 2,
                 choosed_character->name, name_len);
         /* a shop: their silver, and what came of the last choice */
-        if (dialog_mode == DIALOG_GET && dialog_get_to_buy)
+        if (dialog_mode == DIALOG_GET
+            && (dialog_get_to_buy || dialog_get_note))
             snprintf(lines[text_lines++], sizeof(lines[0]), "%.20s",
                      dialog_buy_texts[10]);
         else if (dialog_mode == DIALOG_TRADE && dialog_trade_full)
@@ -3678,11 +3682,16 @@ dialog_get_show(void)
                  game_get_silver());
         dialog_buy_note = NULL;
         dialog_list_name = dialog_buy_texts[10];
-    } else
+    } else {
         dialog_list_name = "TAKE ITEM(S)";
+        if (dialog_get_note)
+            snprintf(dialog_buy_texts[10], sizeof(dialog_buy_texts[0]),
+                     "%s", dialog_get_note);
+    }
     dialog_list_offset = 0;
 
     dialog_list_draw(TRUE);
+    dialog_get_note = NULL;
 
 }
 
@@ -6150,6 +6159,12 @@ dialog_list_key(int key)
                     game_add_silver(object_price(item));
                     dialog_buy_note = "Cannot take that";
                     dialog_get_show();
+                } else if (parchment_enabled) {
+                    dialog_get_note = object_is_skill(item)
+                        && choosed_character->skills_num < 10
+                        ? "Knows that already" : object_is_skill(item)
+                        ? "Can learn no more" : "Can carry no more";
+                    dialog_get_show();
                 }
                 break;
             }
@@ -7467,18 +7482,9 @@ gui_pass_ring(Character *from)
     if (to == NULL)
         return 0;
 
-    if (to->items_num == 10) {
-        /* arms they do not use rather than what a riddle may need */
-        for (i = 9; i >= 0; --i)
-            if (!to->item_used[i]
-                && (object_is_weapon(to->items[i])
-                    || object_is_armour(to->items[i])
-                    || object_is_shield(to->items[i])))
-                break;
-        if (i < 0)
-            for (i = 9; i > 0 && to->item_used[i]; --i);
-        left = object_name(to->items[i]);
-        character_discard_item(to, i);
+    i = character_make_room(to);
+    if (i >= 0) {
+        left = object_name(i);
         game_check_light();
     }
     character_add_item(to, from->items[ring]);

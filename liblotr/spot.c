@@ -1068,6 +1068,20 @@ spot_keep_ring(Character *from)
             return;
         }
     }
+
+    /* nobody has room for it */
+    for (j = 0; j < 2 * size; ++j) {
+        Character *to = party[j % size];
+
+        if (to == from || (j < size && to->life <= 0))
+            continue;
+        character_make_room(to);
+        character_add_item(to, from->items[i]);
+        character_discard_item(from, i);
+        from->ring_mode = 0;
+        game_check_light();
+        return;
+    }
 }
 
 

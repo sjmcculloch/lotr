@@ -155,6 +155,9 @@ extern void character_discard_item(Character *character, int index);
 /* adds character item */
 extern int character_add_item(Character *character, int item);
 
+/* somebody with ten things leaves one; what it was, or -1 */
+extern int character_make_room(Character *character);
+
 /* adds character spell */
 extern int character_add_spell(Character *character, int item);
 

@@ -1070,6 +1070,31 @@ character_add_item(Character *character, int item)
 
 
 /*
+  somebody with ten things leaves one, for what must not be lost (the Ring):
+  arms they do not use rather than what a riddle may need. What it was, or -1
+*/
+int
+character_make_room(Character *character)
+{
+    int i, item;
+
+    if (character->items_num < 10)
+        return -1;
+    for (i = 9; i >= 0; --i)
+        if (!character->item_used[i]
+            && (object_is_weapon(character->items[i])
+                || object_is_armour(character->items[i])
+                || object_is_shield(character->items[i])))
+            break;
+    if (i < 0)
+        for (i = 9; i > 0 && character->item_used[i]; --i);
+    item = character->items[i];
+    character_discard_item(character, i);
+    return item;
+}
+
+
+/*
   adds character spell
 */
 
