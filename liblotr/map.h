@@ -254,6 +254,7 @@ extern int map_is_displayed(int x, int y);
 
 /* set climb mode */
 extern void map_skill_used(int skill);
+extern void map_climb_where_stands(const Character *c);
 
 /* set map light mode */
 extern void map_set_light(int mode);

@@ -436,6 +436,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   fall through (7:71), as in the original (`map_thin_ice()`; there all ice, 13, is
   free); clicked walks go round it (`map_on_thin_ice()`). Pits (6) stay shut here:
   there the leader who steps into one dies (LORD.EXE 0x45f0).
+- **Climbing** (`map_climb_mode`, rock, terrain 3, outdoors only): on with skill
+  0x48, off with 0x49 / 0x4a and on a new map; whoever stands on rock after a
+  load or a map change is climbing (`map_climb_where_stands()`), or they were stuck.
 - **Pauses in scripts** (command 0x19, `spot_pausing()`): the map as it is
   (mist: blinded, blindfolded, Gandalf before the Balrog; the tumble down a
   cliff) for n/18.2 s. No menus meanwhile; Space, Enter, Esc or a click ends it.

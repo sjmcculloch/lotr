@@ -968,6 +968,10 @@ game_load(int n)
 
     leader = character_get(lotr_load_prop_int(node, "leader"));
 
+    for (i = 0; i < game_party_size; ++i)
+        if (game_party[i]->map == game_map_id)
+            map_climb_where_stands(game_party[i]);
+
     node = lotr_get_subnode(root, (const xmlChar *)"saved_position", FALSE);
 
     if (node) {
@@ -3616,6 +3620,7 @@ game_leader_teleport(int rel, int x, int y, int dir, int map)
         game_party[i]->direction = leader->direction;
         map_character_update(game_party[i]);
     }
+    map_climb_where_stands(leader);
 
     return result;
 

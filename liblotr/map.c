@@ -2587,6 +2587,20 @@ map_skill_used(int skill)
 }
 
 
+/* whoever stands where only a climber can, after loading a game or coming
+   to another map, is climbing: they could not take a step otherwise */
+void
+map_climb_where_stands(const Character *c)
+{
+    int x = c->x / 4, y = c->y / 4;
+
+    if (map_climb_mode || map_terrain_free(x, y))
+        return;
+    map_climb_mode = 1;
+    map_climb_mode = map_terrain_free(x, y);
+}
+
+
 
 /*
   set map light mode
