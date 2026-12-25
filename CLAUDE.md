@@ -879,6 +879,16 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   (`journal_add_topic()`, saved as `<topics>`; older saves rebuild them
   from the journal's conversations). `journal_epoch()` changes on
   clear/load; `topics.c` keeps an upper-case copy of everything read.
+- **Deeds** (`deeds.c`, setting `deeds` = on|off, default off, switched on the
+  Deeds page of the journal, D there; no settings row): puzzles beside the main
+  road earn points, by area. `deeds_command()`, called by `spot_continue()` for
+  every command it runs, looks the address (`label_start` + offset, as in the
+  listings) up in the table. Always recorded, saved as `<deeds>` (new deeds go
+  to the end of the table); notices (`deeds_notice_frame()`), journal lines
+  and scores only while on. Saves without `<deeds>`: worked out from registers,
+  switched off spots and journal paragraphs (`by`). The page never says what is
+  missing, only the points there are; areas not seen are not listed. The names
+  are ours, the addresses are the CD edition's.
 - **Place names:** the map's title is `game_place_name()`: a table of the
   houses and caves the indoor maps are made of (Bag End, Hobbit hole, Brandy
   Hall...), else `game_map_name()` (the region; saves and journal use that).

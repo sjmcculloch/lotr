@@ -33,6 +33,7 @@
 #include "character.h"
 #include "game.h"
 #include "gui.h"
+#include "deeds.h"
 #include "journal.h"
 #include "lotr_sdl.h"
 #include "map.h"
@@ -2104,6 +2105,8 @@ spot_continue(CommandSpot *spot)
 
     while (spot->pos < spot->commands_num) {
         i = spot->command_start[spot->pos];
+
+        deeds_command(spot->map, spot->id, spot->label_start + i);
 
         /* (for spot_told_of()) */
         if (spot->data[i] == COMMAND_TEXT

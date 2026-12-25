@@ -34,6 +34,7 @@
 #include "game.h"
 #include "graphics.h"
 #include "gui.h"
+#include "deeds.h"
 #include "journal.h"
 #include "lotr_sdl.h"
 #include "map.h"
@@ -399,6 +400,7 @@ game_new(void)
     game_tmp_leader = NULL;
 
     journal_clear();
+    deeds_clear();
     map_explored_clear();
 
     game_autosave_pending = 0;
@@ -808,6 +810,10 @@ game_save_path(const char *path, int backup)
     xmlAddChild(root, node);
     journal_topics_save(node);
 
+    node = xmlNewNode(NULL, (const xmlChar *)"deeds");
+    xmlAddChild(root, node);
+    deeds_save(node);
+
     /* explored parts of each map that has any */
     node = xmlNewNode(NULL, (const xmlChar *)"explored");
     xmlAddChild(root, node);
@@ -1006,6 +1012,7 @@ game_load(int n)
 
     journal_load(lotr_get_subnode(root, (const xmlChar *)"journal", 0));
     journal_topics_load(lotr_get_subnode(root, (const xmlChar *)"topics", 0));
+    deeds_load(lotr_get_subnode(root, (const xmlChar *)"deeds", 0));
 
     /* explored parts; older saves have none */
     map_explored_clear();
@@ -3714,6 +3721,15 @@ game_continue_spot(void)
 /*
   get game register
 */
+
+const Uint8 *
+game_map_saved_data(int pair)
+{
+    if (pair < 0 || pair >= 8 || !game_map_saved[pair])
+        return NULL;
+    return game_map_saves[pair];
+}
+
 
 int
 game_get_register(int index)

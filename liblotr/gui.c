@@ -36,6 +36,7 @@
 #include "gui.h"
 #include "graphics.h"
 #include "hud.h"
+#include "deeds.h"
 #include "journal.h"
 #include "lotr_sdl.h"
 #include "map.h"
@@ -233,6 +234,8 @@ gui_init(void)
                 : !strcmp(v, "simple") ? BAR_SIMPLE : BAR_ORIGINAL;
         if (lotr_setting_get("leader_hint", v, sizeof(v)))
             leader_hint = atoi(v);
+        if (lotr_setting_get("deeds", v, sizeof(v)))
+            deeds_shown = strcmp(v, "on") == 0;
         if (lotr_setting_get("fight_screen", v, sizeof(v)))
             fight_ui_enabled = !strcmp(v, "new");
         if (lotr_setting_get("late_fights", v, sizeof(v)))
@@ -2778,6 +2781,7 @@ static char **journal_lines = NULL;
 static int journal_lines_num = 0;
 static int journal_lines_max = 0;
 static int journal_top = 0;
+static int journal_page_deeds = 0;      /* the Deeds page is shown */
 
 
 static void
@@ -2959,6 +2963,74 @@ journal_build_lines(void)
 }
 
 
+/* "20 of 90"; on parchment the letters have their own widths, and a second
+   blank puts the total in its column */
+static void
+deeds_of(char *buf, int size, int score, int total)
+{
+    snprintf(buf, size, parchment_enabled ? "%d of  %d" : "%d of %d", score,
+             total);
+}
+
+
+/* "label ........ value", the value at the right edge */
+static void
+deeds_add_line(const char *label, const char *value)
+{
+    char line[JOURNAL_WIDTH + 1];
+
+    snprintf(line, sizeof(line), "%-*.*s%s",
+             JOURNAL_WIDTH - (int)strlen(value),
+             JOURNAL_WIDTH - (int)strlen(value), label, value);
+    journal_add_line(line, strlen(line));
+}
+
+
+/*
+  the Deeds page: what was done in each area the party has seen, and how
+  many points there are to be had. Never what is missing
+*/
+
+static void
+deeds_build_lines(void)
+{
+    char value[32], label[40];
+    int i, area;
+
+    for (i = 0; i < journal_lines_num; ++i)
+        free(journal_lines[i]);
+    journal_lines_num = 0;
+
+    journal_add_line("DEEDS", 5);
+    journal_add_line("", 0);
+    if (!deeds_shown) {
+        journal_wrap("Puzzles solved and good deeds done can earn "
+                     "points. This page then lists them, with the "
+                     "points there are to be had in each area.", 0);
+        journal_add_line("", 0);
+        journal_wrap("Nothing else in the game changes. What you have "
+                     "done so far counts.", 0);
+        return;
+    }
+
+    deeds_of(value, sizeof(value), deeds_score(-1), deeds_total(-1));
+    deeds_add_line("Score", value);
+    for (area = 0; area < DEED_AREAS; ++area) {
+        if (!deed_area_seen(area))
+            continue;
+        journal_add_line("", 0);
+        deeds_of(value, sizeof(value), deeds_score(area), deeds_total(area));
+        deeds_add_line(deed_area_name(area), value);
+        for (i = 0; i < deeds_size(); ++i)
+            if (deed_area(i) == area && deed_done(i)) {
+                snprintf(label, sizeof(label), "  %s", deed_name(i));
+                snprintf(value, sizeof(value), "%d", deed_points(i));
+                deeds_add_line(label, value);
+            }
+    }
+}
+
+
 static void
 dialog_journal_draw(void)
 {
@@ -2969,8 +3041,14 @@ dialog_journal_draw(void)
         text[i] = journal_top + i < journal_lines_num
             ? journal_lines[journal_top + i] : "";
     text[JOURNAL_ROWS] = "";
-    text[JOURNAL_ROWS + 1] = parchment_enabled ? "PgUp PgDn X. Exit"
-        : "Arrows PgUp PgDn scroll   X. Exit";
+    if (!journal_page_deeds)
+        text[JOURNAL_ROWS + 1] = "PgUp PgDn  Deeds  eXit";
+    else if (!deeds_shown)
+        text[JOURNAL_ROWS + 1] = "Start  Journal  eXit";
+    else if (journal_lines_num > JOURNAL_ROWS)
+        text[JOURNAL_ROWS + 1] = "PgUp PgDn  Journal  Hide  eXit";
+    else
+        text[JOURNAL_ROWS + 1] = "Journal  Hide  eXit";
 
     draw_scroll(0, 0, -JOURNAL_WIDTH, JOURNAL_ROWS + 2, text);
 }
@@ -2993,8 +3071,22 @@ dialog_journal_show(void)
     dialog_mode = DIALOG_JOURNAL;
     dialog_confirm = 0;
 
+    journal_page_deeds = 0;
     journal_build_lines();
     dialog_journal_scroll_to(journal_lines_num);    /* newest */
+
+    gui_clear();
+    game_draw_map();
+    dialog_journal_draw();
+}
+
+
+static void
+dialog_deeds_show(void)
+{
+    journal_page_deeds = 1;
+    deeds_build_lines();
+    dialog_journal_scroll_to(0);
 
     gui_clear();
     game_draw_map();
@@ -3005,8 +3097,22 @@ dialog_journal_show(void)
 void
 dialog_journal_key(int key)
 {
+    if (key == 'j' && journal_page_deeds) {
+        dialog_journal_show();
+        return;
+    }
     if (key == 'x' || key == 'j') {
         quit_menu();
+        return;
+    }
+    if (key == 'd' && !journal_page_deeds) {
+        dialog_deeds_show();
+        return;
+    }
+    if (journal_page_deeds && key == (deeds_shown ? 'h' : 's')) {
+        deeds_shown = !deeds_shown;
+        lotr_setting_set("deeds", deeds_shown ? "on" : "off");
+        dialog_deeds_show();
         return;
     }
 
@@ -7200,6 +7306,29 @@ gui_wasd_key(int key)
 }
 
 
+/* tells of deeds done, one after the other, once the map is back */
+static void
+deeds_notice_frame(void)
+{
+    static int wait = 0;
+    char text[64];
+    int deed;
+
+    if (wait > 0)
+        --wait;
+    if (!deeds_shown || wait > 0 || dialog_mode != DIALOG_NONE
+        || combat_get_mode() || (deed = deeds_next_notice()) < 0)
+        return;
+    snprintf(text, sizeof(text), "%s: %d points", deed_name(deed),
+             deed_points(deed));
+    if (gui_hint_shown())
+        fight_ui_hint(text, 100);
+    else
+        fight_ui_mark(text, 100);       /* (the other menu bars) */
+    wait = 110;
+}
+
+
 int
 gui_frame(void)
 {
@@ -7240,6 +7369,8 @@ gui_frame(void)
         snprintf(v, sizeof(v), "%d", --leader_hint);
         lotr_setting_set("leader_hint", v);
     }
+
+    deeds_notice_frame();
 
     lotr_letters_walk(gui_wasd && gui_keys_walk() && !fight_ui_listing());
     key = lotr_get_key();

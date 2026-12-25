@@ -227,6 +227,19 @@ journal_add_text(const char *text)
 }
 
 
+void
+journal_add_deed(const char *text)
+{
+    char *clean = journal_clean_copy(text);
+
+    if (journal_has(JOURNAL_TEXT, 0, NULL, clean)) {
+        free(clean);
+        return;
+    }
+    journal_new_entry(JOURNAL_TEXT)->text = clean;
+}
+
+
 int
 journal_size(void)
 {

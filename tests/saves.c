@@ -8,6 +8,7 @@
 #include "lotr.h"
 #include "character.h"
 #include "game.h"
+#include "deeds.h"
 #include "journal.h"
 #include "utils.h"
 #include "check.h"
@@ -234,6 +235,74 @@ check_journal(void)
     }
 }
 
+/* deeds: done once, kept in the save, worked out for saves without them */
+static void
+check_deeds(void)
+{
+    xmlDocPtr doc = new_doc();
+    xmlNodePtr node;
+    int i, deed, map, spot, address, sum = 0, fits = 1, sure = 1;
+
+    for (i = 0; i < deeds_size(); ++i) {
+        fits &= strlen(deed_name(i)) <= 30 && deed_points(i) > 0
+            && deed_area(i) >= 0 && deed_area(i) < DEED_AREAS;
+        sum += deed_points(i);
+    }
+    check("names fit, all have points and an area", fits, 1);
+    check("the total", deeds_total(-1), sum);
+    for (sum = i = 0; i < DEED_AREAS; ++i)
+        sum += deeds_total(i);
+    check("the areas' totals", sum, deeds_total(-1));
+
+    deeds_clear();
+    journal_clear();
+    deeds_shown = 1;
+    check("nothing yet", deeds_score(-1), 0);
+    deeds_step(0, &deed, &map, &spot, &address);
+    deeds_command(map, spot, address + 1);
+    deeds_command(map, spot + 1, address);
+    check("another step is not it", deeds_score(-1), 0);
+    deeds_command(map, spot, address);
+    deeds_command(map, spot, address);
+    check("done, once", deeds_score(-1), deed_points(deed));
+    check("a line in the journal", journal_size(), 1);
+    check("told", deeds_next_notice(), deed);
+    check("told once", deeds_next_notice(), -1);
+
+    for (i = 0; deeds_step(i, &deed, &map, &spot, &address); ++i) {
+        deeds_command(map, spot, address);
+        sure &= deed_done(deed);
+    }
+    check("each step does its deed", sure, 1);
+    check("all can be done", deeds_score(-1), deeds_total(-1));
+
+    deeds_clear();
+    deeds_command(map, spot, address);
+    node = xmlNewChild(xmlDocGetRootElement(doc), NULL,
+                       (const xmlChar *)"deeds", NULL);
+    deeds_save(node);
+    doc = through_a_file(doc);
+    deeds_clear();
+    deeds_load(lotr_get_subnode(xmlDocGetRootElement(doc),
+                                (const xmlChar *)"deeds", 0));
+    xmlFreeDoc(doc);
+    for (sum = i = 0; i < deeds_size(); ++i)
+        sum += deed_done(i);
+    check("the last one, from the save", deed_done(deeds_size() - 1), 1);
+    check("and no other", sum, 1);
+    check("no news of it again", deeds_next_notice(), -1);
+
+    journal_clear();
+    deeds_load(NULL);
+    check("a save without deeds or flags", deeds_score(-1), 0);
+    journal_add_paragraph(125);
+    deeds_load(NULL);
+    check("one the journal tells of", deeds_score(-1) > 0, 1);
+    deeds_clear();
+    journal_clear();
+    deeds_shown = 0;
+}
+
 #define WHO \
     "<character><id>160</id><name>Frodo</name><x>8</x><y>8</y>" \
     "<map>0</map><dir>0</dir><action>0</action><state>0</state>" \
@@ -339,6 +408,7 @@ main(void)
     check_people();
     check_pony();
     check_journal();
+    check_deeds();
     check_places();
 
     check_save("a whole save", "<vol>1", "<vol>1", 1);

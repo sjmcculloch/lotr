@@ -204,6 +204,10 @@ extern void game_continue_spot(void);
 /* get game register */
 extern int game_get_register(int index);
 
+/* the saved state of a pair of maps: 0x80 switches of the spots, then the
+   registers; NULL if the party has not been there */
+extern const Uint8 *game_map_saved_data(int pair);
+
 /* set game register */
 extern void game_set_register(int index, int value);
 

@@ -49,10 +49,21 @@ stand and where the things that are not in the repo live.
 - Puzzles and what they change (from the scripts): wrecking the mill's machine
   (0:15, game register 0x10) shuts the mill (0:17) and changes Lotho's letter
   in the locked chest of Sharkey's warehouse (3:66: paragraph 162, else 101).
-  Remembered but never looked at again: laying the Ghost-King to rest (3:22,
-  game 1a), Pelissar's riddle (7:34, game 19), the blacksmith's shield for a
-  Baggins (4:10), Athelwyn in the tavern (0:56), miruvor in the snow (6:7c). A
-  points system as in Sierra's games is Scott's idea, not decided yet.
+  The Ghost-King's oath (3:22, game 1a) is asked for at Dol Guldur (12:7e) and
+  Pelissar's ring (7:34, game 19) in Moria (9:15, 9:5b, 9:6a). Remembered but
+  never looked at again, as far as found: the blacksmith's shield for a Baggins
+  (4:10), Athelwyn in the tavern (0:56), miruvor in the snow (6:7c).
+- Deeds (2026-12-26, `deeds.c`, off until switched on in the journal's Deeds
+  page): 77 deeds, 585 points, picked by reading every script
+  (`~/.cache/lotr-show/scripts_all.txt`). Checked: each step is a real command
+  of its spot, Bilbo's chest and the mill really played, all buttons clicked
+  (`deed.c`, `play.c`, `shots.c` there). That all can be had in one game is
+  read from the scripts, not played.
+- Black patches in the water by the mill (map 0, cells 10_17, 11_17, 12_17,
+  38_37): a painting pass made the half clear shore solid (which one is not
+  known; `hard.py` there finds such cells: compare after painting). Mended
+  pictures in `~/.cache/lotr-show/watfix`, those before in `watfix-old`
+  (`fixw.py`); to be installed when Scott has seen them.
 - Sound effects cleaned up (2026-12-26, installed in `hd/sounds`, setting "Sound
   effects", Scott's still on Original until he changes it). Scott heard a
   reel of four and could not tell them apart on his speakers; these are a

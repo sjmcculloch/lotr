@@ -47,6 +47,9 @@ extern void journal_add_talk(const char *speaker, const char *topic,
 /* record a script message, unless it is a short or mechanical one */
 extern void journal_add_text(const char *text);
 
+/* record a line whatever its length (deeds.c) */
+extern void journal_add_deed(const char *text);
+
 /* number of entries */
 extern int journal_size(void);
 

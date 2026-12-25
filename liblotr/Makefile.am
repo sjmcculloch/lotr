@@ -23,6 +23,8 @@ liblotr_la_SOURCES = \
 	combat.c \
 	combat.h \
 	credit.h \
+	deeds.c \
+	deeds.h \
 	drawlist.c \
 	drawlist.h \
 	charsheet.c \
