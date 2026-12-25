@@ -234,10 +234,20 @@ check_journal(void)
     }
 }
 
+#define WHO \
+    "<character><id>160</id><name>Frodo</name><x>8</x><y>8</y>" \
+    "<map>0</map><dir>0</dir><action>0</action><state>0</state>" \
+    "<shape>0</shape><horse_shape>255</horse_shape><portrait>1</portrait>" \
+    "<silver>0</silver><dex>9</dex><end>9</end><life>9</life><str>9</str>" \
+    "<luck>9</luck><will>9</will><actived>1</actived><last_eat>0</last_eat>" \
+    "<willing_join>0</willing_join><ring_mode>1</ring_mode>" \
+    "<texts>00</texts><items>94</items><item_used>00</item_used>" \
+    "<skills></skills><spells></spells></character>"
+
 /* the least that is a whole save: two people, a map and a party */
 static const char whole[] =
     "<lotr_savegame><vol>1</vol>"
-    "<characters><character><id>160</id></character></characters>"
+    "<characters>" WHO "</characters>"
     "<map_saves><map><map_num>0</map_num><map_data>00</map_data></map>"
     "</map_saves><game_map_id>0</game_map_id>"
     "<map><frame>0</frame><mode>0</mode><mode_param>0</mode_param>"
@@ -249,7 +259,7 @@ static const char whole[] =
 static void
 check_save(const char *what, const char *from, const char *to, int want)
 {
-    char text[2000];
+    char text[4000];
     const char *at = strstr(whole, from);
     int map = -1, leader = -1;
     time_t when;
@@ -287,8 +297,9 @@ main(void)
     check_save("an unknown leader", "<leader>160", "<leader>161", -1);
     check_save("a map there is not", "<game_map_id>0", "<game_map_id>99", -1);
     check_save("no silver", "<silver>5</silver>", "", -1);
-    check_save("no characters",
-               "<character><id>160</id></character>", "", -1);
+    check_save("no characters", WHO, "", -1);
+    check_save("somebody without life", "<life>9</life>", "", -1);
+    check_save("somebody without spells", "<spells></spells>", "", -1);
     check_save("a map number too high", "<map_num>0", "<map_num>8", -1);
     check_save("no light", "<light_mode>0</light_mode>", "", -1);
     check_save("something else", "lotr_savegame>", "html>", -1);

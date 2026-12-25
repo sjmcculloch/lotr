@@ -552,6 +552,7 @@ game_open_save(int n, int *exists)
         { "silver", "moving", "follow", "party", "leader" };
     static const char *map_props[] =
         { "frame", "mode", "mode_param", "light_mode" };
+    static const char *place_props[] = { "x", "y", "dir", "map" };
 
     game_save_name(n, name, sizeof(name));
     snprintf(path, sizeof(path), "%s", lotr_homedir_filename(name));
@@ -593,6 +594,10 @@ game_open_save(int n, int *exists)
     node = lotr_get_subnode(root, (const xmlChar *)"characters", 0);
     if (node == NULL || xmlFirstElementChild(node) == NULL) {
         why = "no characters";
+        goto bad;
+    }
+    if (!characters_complete(node)) {
+        why = "an incomplete character";
         goto bad;
     }
 
@@ -637,6 +642,13 @@ game_open_save(int n, int *exists)
         why = "missing or incomplete party";
         goto bad;
     }
+
+    subnode = lotr_get_subnode(root, (const xmlChar *)"saved_position", 0);
+    for (i = 0; subnode != NULL && i < 4; ++i)
+        if (!lotr_get_subnode(subnode, (const xmlChar *)place_props[i], 0)) {
+            why = "incomplete saved_position";
+            goto bad;
+        }
 
     party_size = lotr_load_prop_field(node, "party", buf, LOTR_PARTY_SIZE);
     for (i = 0; i < party_size; ++i)

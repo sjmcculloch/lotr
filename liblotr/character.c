@@ -429,6 +429,34 @@ load_within(xmlNodePtr node, char *name, int low, int high, int otherwise)
 
 
 /*
+  has everybody all that characters_load() needs? It would close the game
+  over anything missing; so a damaged save is refused before it is loaded.
+*/
+int
+characters_complete(xmlNodePtr node)
+{
+    static const char *props[] = {
+        "id", "name", "x", "y", "map", "dir", "action", "state", "shape",
+        "horse_shape", "portrait", "silver", "dex", "end", "life", "str",
+        "luck", "will", "actived", "last_eat", "willing_join", "ring_mode",
+        "texts", "items", "item_used", "skills", "spells",
+#ifdef TTT
+        "party",
+#endif
+    };
+    xmlNodePtr cur;
+    int i;
+
+    for (cur = xmlFirstElementChild(node); cur != NULL;
+         cur = xmlNextElementSibling(cur))
+        for (i = 0; i < (int) (sizeof(props) / sizeof(props[0])); ++i)
+            if (!lotr_get_subnode(cur, (const xmlChar *) props[i], 0))
+                return 0;
+    return 1;
+}
+
+
+/*
   load characters
  */
 

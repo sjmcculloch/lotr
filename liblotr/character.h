@@ -112,6 +112,7 @@ extern void characters_close();
 extern void characters_save(xmlNodePtr node);
 
 /* load characters */
+extern int characters_complete(xmlNodePtr node);
 extern void characters_load(xmlNodePtr node);
 
 #ifdef TTT
