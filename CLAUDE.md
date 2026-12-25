@@ -625,6 +625,9 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   wall and the plank bridge at its west gate (map 4), then whole_map;
   `paint_hills.py` (numpy, 10 s a map): the slopes of the hills on maps 2 and 4,
   as paint_lands has them; once only over the same cells; then whole_map;
+  `paint_fields.py` (numpy, 2 s a map; maps 0, 4, 6, 10): ploughed earth in
+  furrows for the fields' bare sand; once only over the same cells, then
+  whole_map;
   `paint_lands.py` (numpy, a few minutes a map) does maps 6, 12 (set 290) and
   10 (set 322) alone, water and all, with the rules of the three; then
   whole_map. Set 322 is set 2's drawing in other colours (`LORIEN` turns them

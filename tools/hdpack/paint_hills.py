@@ -24,8 +24,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paint_map import read_layout, REF  # noqa: E402
 from paint_bridges import rd, wr  # noqa: E402
 from paint_lands import HILLS, HILL_REF, classes  # noqa: E402
+from paint_wilds import ids  # noqa: E402
 
 F, C, T = 4, 512, 32
+# also the straight pieces of the ring round map 2's pond, and its inner ring
+SLOPES = HILLS | ids((674, 679), 713, (744, 761), 783, (789, 793), 840, 841,
+                     910, 911, 927, (989, 1034))
 M = 2                           # tiles of margin round a cell
 G = {}
 
@@ -76,7 +80,7 @@ def shade(cx, cy):
     h, w = g.shape
     t = g[np.clip(np.arange(cy * 4 - M, cy * 4 + 4 + M), 0, h - 1)][
         :, np.clip(np.arange(cx * 4 - M, cx * 4 + 4 + M), 0, w - 1)]
-    hill = np.isin(t, list(HILLS))
+    hill = np.isin(t, list(SLOPES))
     if not hill[M - 1:-M + 1, M - 1:-M + 1].any():
         return None
     s = np.concatenate([np.concatenate([tile(int(i)) for i in r], 1)
