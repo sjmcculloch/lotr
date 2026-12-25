@@ -1,11 +1,49 @@
 # Handover
 
-State of the work at the end of the session of 2026-12-23. `CLAUDE.md` has
+State of the work at the end of the session of 2026-12-25. `CLAUDE.md` has
 the engine facts and `ROADMAP.md` the plan; this file says where things
 stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- The loop of 2026-12-25 (eight hours, 56 rounds, no credits). `C:\games\lotr`
+  runs `90a617a`; the exe before is `lotr.exe.pre-loop-2026-12-25`. What each
+  round did, with numbers: `~/.cache/lotr-loop/log.md` (`W` below; `T` is
+  `~/.cache/lotr-fighttest`). In short, all in `CLAUDE.md` where it matters:
+  - The story can be played by clicks alone from Bag End to the ending, and is,
+    by a bot. Clicked walks cross fords and gates; every question, list and
+    defeat can be answered with the mouse; Escape no longer answers questions
+    or loses what an answer sets going.
+  - The ending and the defeat no longer overrun their buffer on wide screens
+    (a possible crash, a broken Ring).
+  - Rules put back as in LORD.EXE: athelas, ale and food, the Ring wearing its
+    bearer down, ponies carrying 30, wounds and deaths by scripts, climbing,
+    thin ice, pauses, who is hostile, the dead staying dead.
+  - Fights: nobody starts on top of anybody, who joins goes by the 320 wide
+    screen, at most ten foes, the fallen's rounds are shown.
+  - Smoothness: ground, trees and figures are read ahead (`hdload.c`,
+    `hd3d_ahead()`); `sizes.txt` (`tools/hdpack/prop_sizes.py`) took 2 s off
+    entering a map. The number pad works.
+- Pictures installed that day, all approved by Scott; scripts and undo:
+  - trees of Dol Guldur (map 12, `T/trees12`, `W/install12.sh undo`) and of
+    Lothlorien (map 10, `T/trees10`, `W/install10.sh undo`); sources in
+    `hd-source/3d/forest/dolguldur` and `lothlorien`;
+  - Bree's ditch, the bridges lying east to west, hills, fields and water
+    underground: `W/ground.sh ditch|bridges|hills|fields|lakes undo`; the door
+    and the raft: `W/things.sh undo`. Kept in `hd-source/backup-<name>`. Tools:
+    `paint_ditch.py`, `paint_bridges.py --lying`, `paint_hills.py`,
+    `paint_fields.py`, `paint_lakes.py`, `things.py`; workspaces `T/bree`
+    (`lost.py MAP` finds what the painted ground lost), `T/hills`, `T/fields`,
+    `T/lakes`, `T/things`.
+- Not tested by the loop: anything played by hand on Windows, sound, HD in more
+  than parts of the story, how hard the changed rules make the game (the
+  bot's foes have 1 life).
+- Left for Scott to decide, or as it is on purpose: the CD's own direction
+  arrows as a "Mouse pointer"; small scrolls open far to the lower right on a
+  very wide screen; the fallen stand upright in fights; nobody can flee from 17
+  boss fights in 1990 (script command 0x32), here one can; the original marks
+  the wounded in its lists of names; pits killed the leader in 1990, here
+  they are shut.
 - Rivendell's trees (2026-12-23, no credits, installed): 1907 trees, 477
   bushes, 32 woods as props on map 6, new `_clean` cells, `walk.txt`.
   Workspace `~/.cache/lotr-fighttest/trees6/` (`make6.sh`), scripts copied to
@@ -484,6 +522,26 @@ Everything is under `C:\games\lotr\hd-source` (`/mnt/c/games/lotr/hd-source`):
 - `floor/`: the ground painting sources; `floor/indoor/` has the indoor
   map overviews, `compose.py` (cells over the original, for comparisons)
   and `out4/` (the painted indoor maps as installed).
+
+The loop's tools (2026-12-25; game data is only in the scratch folders):
+
+- `W/gate.sh SEED` (about a minute: build, warnings, `make check`, scenes, the
+  random bot on 13 maps under the sanitizers); last seed used 58.
+- `T/storyall.sh [SEED]`: the whole story by clicks in 12 parts side by side.
+  `T/storyasan.sh`: the same with the engine under ASan (`WIDE=864` for Scott's
+  width), `storyasan_hd.sh HD`: four parts with the pack. The bot is
+  `film/walk.c` (`film/mkw.sh`, ASan `film/mkwa.sh`), one part by
+  `film/r.sh NAME SAVE steps`, saves in `film/ws/`.
+- `T/film/carts.sh`: every cartoon at three widths under ASan. `gl.sh`, `glt.sh`
+  (fake clock), `gla.sh` (ASan) NAME: build and run one test of `film/`:
+  `axe` (Durin's Axe), `ask`, `words` (answers scripts wait for), `elrond`,
+  `ghosts`, `back`, `flee`, `dead`, `many`, `foes`, `join`, `inv*`, `terr`, `ice`,
+  `climb`, `sfuzz.sh` (broken saves) and others.
+- `T/screens/` (`run.sh`, `runs.sh`): pictures of any scroll or spot from copies of
+  saves. `film/winperf/perf.exe` (`film/mkwinperf.sh`): times on Windows itself.
+- `T/story/all.txt` all scripts as text, `need.py` where each wanted item comes
+  from; `T/exe/`: LORD.EXE taken apart (`d.sh OP`, `dis.sh FROM TO`, `callers.py`).
+- `docs/LOOP.md` (not committed) says how the loop works.
 
 The scratch folders under `/tmp` used during the session are disposable;
 what matters was copied to the places above.
