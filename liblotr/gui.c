@@ -5524,6 +5524,35 @@ dialog_talk_key(int key)
 }
 
 
+/* Escape while an answer is read that a script waits for (Balin's question,
+   Barliman's letter): it is over as with eXit, or what the answer sets going
+   would be lost. Returns 0 if nothing waits for it. */
+static int
+gui_talk_escape(void)
+{
+    int pages = talk_pages_num > 0;
+    int text = pages ? talk_pages_text : dialog_talk_character_text;
+    int id = pages ? talk_pages_character : dialog_talk_character_id;
+
+    if (!pages && dialog_mode != DIALOG_TALK)
+        return 0;
+
+    if (text < 0 || text >= 0x100
+        || !spot_has_action(game_get_actual_spot(), SPOT_ACTION_QUESTION,
+                            text, id))
+        return 0;
+
+    if (pages) {
+        /* the paragraphs left out are in the journal */
+        talk_pages_pos = talk_pages_num;
+        talk_pages_show();
+    }
+    if (dialog_mode == DIALOG_TALK)
+        dialog_talk_key('x');
+    return 1;
+}
+
+
 
 /*
   show choose dialog
@@ -7307,6 +7336,8 @@ gui_frame(void)
             exit(0);
 #endif
             lotr_reset_keyboard();
+            if (gui_talk_escape())
+                return dialog_mode;
             if (dialog_mode == MAIN_MENU)
                 fight_ui_back();        /* the list of spells and so on */
             quit_menu();

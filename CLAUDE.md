@@ -555,6 +555,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   pick rows (keywords never contain digits); Off is pixel identical.
   On parchment scrolls the last row is eXit (`question_exit`): a click on it is
   GUI_MOUSE_KEY_BACK, never the letter x.
+  Escape on an answer a script waits for (`gui_talk_escape()`) does what eXit
+  does, its paragraphs too, or what the answer sets going would be lost.
   Seen offers what was asked of anyone or read, plus NEWS always (the
   universal opener gives nothing away); order: asked of this NPC, NEWS,
   the rest.
