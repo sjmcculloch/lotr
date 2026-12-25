@@ -69,6 +69,12 @@ def inside(rgb):
         np.array((0.98, 0.91, 1.04))
     floor = (lum * 0.90)[..., None] * np.array((0.86, 1.04, 0.90))
     out = rgb * (1 - 0.08 * (1 - wall - stone))
+    # firelight fading out on the stone: brown, not purple
+    faint = (r > b - 6) & (sat < 45)
+    out[..., 2] = np.where(faint, np.minimum(out[..., 2], g * 0.80),
+                           out[..., 2])
+    out[..., 1] = np.where(faint, np.maximum(out[..., 1], lum * 0.86),
+                           out[..., 1])
     return out * (1 - wall - stone) + iron * wall + floor * stone
 
 

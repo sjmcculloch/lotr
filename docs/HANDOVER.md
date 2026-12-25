@@ -6,6 +6,12 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- 26 December, later: cave edges with a rim of boulders and snow in drifts
+  (`paint_caves.py`), Dol Guldur's own colours (`paint_mood.py`), Legolas with
+  the red hair of his portrait (only model 167; `~/.cache/lotr-show/seams/leg/
+  red.py`). Pictures: `~/.cache/lotr-show/seams/inst`; to install,
+  `~/.cache/lotr-show/mood.sh` (`undo` takes it back; before `top4.sh undo`).
+  Shown to Scott, waiting for his yes; no new exe needed.
 - 26 December, the four worst flaws of a tour through every area, all without
   credits: soft shadows under the figures (exe), forest beyond the world's end,
   hills as round mounds, and what was left of the original's pixels: lava (it
