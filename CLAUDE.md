@@ -619,7 +619,8 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   then `whole_map.py --only <new cells>`;
   `paint_bridges.py` (numpy), after paint_wilds: the wooden bridges with
   stone walls (maps 0, 2) drawn anew, lone specks of the original taken off
-  roads (0, 2, 4);
+  roads (0, 2, 4); those lying east to
+  west and a jetty (map 0) with `--lying` (`across()`, also Bree's);
   `paint_ditch.py` (numpy, 7 s), after paint_bridges: the dry ditch round Bree's
   wall and the plank bridge at its west gate (map 4), then whole_map;
   `paint_lands.py` (numpy, a few minutes a map) does maps 6, 12 (set 290) and

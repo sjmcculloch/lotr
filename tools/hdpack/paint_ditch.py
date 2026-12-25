@@ -20,9 +20,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paint_map import read_layout, parse_tex, load  # noqa: E402
-from paint_indoor import hf, plank  # noqa: E402
 from paint_wilds import smooth  # noqa: E402
-from paint_bridges import rd, wr, wall, dark, put, INK  # noqa: E402
+from paint_bridges import rd, wr, across  # noqa: E402
 
 F, C = 4, 512
 # tiles looked at: Bree's wall with some room
@@ -185,7 +184,7 @@ def job(item):
         a[here, :3] = np.clip(new[here], 0, 255).astype(np.uint8)
         a[here, 3] = 255
         if bridge:
-            paint_bridge(a, (bx0 - x) * F, (by0 - y) * F)
+            across(a, bx0 - x, by0 - y, bx1 - bx0, (1, 14, 48))
         if (a != old).any():
             wr(os.path.join(out, n), a)
             done += 1
@@ -226,34 +225,6 @@ def main():
     with Pool(o.jobs) as pool:
         done = sum(pool.imap_unordered(job, sorted(names.items())))
     print('map 4: %d cells changed' % done)
-
-
-def paint_bridge(a, x, y):
-    """boards from tile corner x, y on, and its two walls; a is one cell"""
-    pad = 1024
-    big = np.zeros((C + 2 * pad, C + 2 * pad, 4), np.uint8)
-    big[pad:pad + C, pad:pad + C] = a
-    x, y = x + pad, y + pad
-    # in game pixels from the corner, as the original has them
-    x0, x1, y0, y1 = x + 19 * F, x + 205 * F, y + 14 * F, y + 65 * F
-    dark(big, x0 - 10, x0, y0 + 40, y1 - 40, 0.3)
-    put(big, x0 - 3, x1 + 3, y0 - 3, y1 + 3, INK)
-    v, u = np.mgrid[y0:y1, x0:x1]
-    s, rgb = plank(u - x + 4096, v - y + 4096)
-    put(big, x0, x1, y0, y1, s[..., None] * np.array(rgb, float)
-        * np.array((1.16, 1.06, 0.98)))
-    for e in (x0, x1 - 14):                         # beams across the ends
-        v, u = np.mgrid[0:y1 - y0, 0:14]
-        t = 0.8 + 0.08 * np.sin(v * 0.05 + u * 0.7)
-        t = np.where(u < 2, t * 1.2, np.where(u > 11, t * 0.45, t))
-        put(big, e, e + 14, y0, y1, t[..., None] * np.array(rgb, float))
-    side = big.transpose(1, 0, 2)                   # its walls lie across
-    for t in (y + 1 * F, y + 48 * F):
-        k = np.linspace(0, 0.55, 26)[None, :]
-        dark(side, t - 26, t, x + 32 * F - 10, x + 190 * F - 8,
-             np.minimum(k * 1.6, 0.5))
-        wall(side, t, x + 32 * F, x + 190 * F)
-    a[:] = big[pad:pad + C, pad:pad + C]
 
 
 if __name__ == '__main__':

@@ -167,6 +167,63 @@ def paint(a, left, right):
     return a[:, o:2 * o], a[:, :o]
 
 
+def across(a, x, y, w, rows, jetty=False, above=None):
+    """a bridge lying east to west over the cell a: x, y its tiles' corner
+    and w their width in game pixels; rows: where its north wall, its boards
+    and its south wall start, from y; a jetty ends in the water; above:
+    the cell north of a, to take off the bits of the original north of the
+    walls' ends"""
+    # always drawn at the same place, so that it is the same in every cell
+    at = 4 * C
+    big = np.zeros((2 * at, 2 * at, 4), np.uint8)
+    cut = np.s_[at - y * F:at - y * F + C, at - x * F:at - x * F + C]
+    big[cut] = a
+    if above is not None:
+        big[cut[0].start - C:cut[0].start, cut[1]] = above
+    x, (north, top, south) = at, (at + v * F for v in rows)
+    # the ends of the walls and the boards, as the original has them
+    x0, x1 = x + 19 * F, x + (104 if jetty else w - 19) * F
+    y0, y1 = top, south + 17 * F
+    w0, w1 = x + 32 * F, x + (100 if jetty else w - 34) * F
+    if above is not None:
+        for u0, u1 in ((w0 - 4 * F, w0 + 5 * F), (w1 - 38 * F, w1 + 5 * F)):
+            if not (jetty and u0 > w0):
+                big[north - 20 * F:north, u0:u1] = \
+                    big[north - 40 * F:north - 20 * F, u0:u1]
+    dark(big, x0 - 10, x0, y0 + 40, y1 - 40, 0.3)
+    put(big, x0 - 3, x1 + 3, y0 - 3, y1 + 3, INK)
+    v, u = np.mgrid[y0:y1, x0:x1]
+    s, rgb = plank(u, v)
+    put(big, x0, x1, y0, y1, s[..., None] * np.array(rgb, float)
+        * np.array((1.16, 1.06, 0.98)))
+    for e in (x0, x1 - 14):                         # beams across the ends
+        v, u = np.mgrid[0:y1 - y0, 0:14]
+        t = 0.8 + 0.08 * np.sin(v * 0.05 + u * 0.7)
+        t = np.where(u < 2, t * 1.2, np.where(u > 11, t * 0.45, t))
+        put(big, e, e + 14, y0, y1, t[..., None] * np.array(rgb, float))
+    side = big.transpose(1, 0, 2)                   # its walls lie across
+    for t in (north, south):
+        k = np.linspace(0, 0.55, 26)[None, :]
+        dark(side, t - 26, t, w0 - 10, w1 - 8, np.minimum(k * 1.6, 0.5))
+        wall(side, t, w0, w1)
+    a[:] = big[cut]
+
+
+def lying(layout):
+    """(x, y, tiles wide, jetty) of the bridges that lie east to west; y the
+    upper of the two rows with boards"""
+    out = []
+    for y, r in enumerate(layout):
+        for x, t in enumerate(r):
+            if t == 634 and x + 1 < len(r) and r[x + 1] == 156:
+                n = 1
+                while x + n < len(r) and r[x + n] == 156:
+                    n += 1
+                if r[x + n] in (150, 654):
+                    out.append((x, y, n + 1, r[x + n] == 150))
+    return out
+
+
 def box(m, r):
     c = np.pad(m.astype(np.int32), r + 1).cumsum(0).cumsum(1)
     n = 2 * r + 1
@@ -243,13 +300,15 @@ def main():
     p.add_argument('--out', required=True)
     p.add_argument('--jobs', type=int, default=4)
     p.add_argument('--bridges', action='store_true', help='only those')
+    p.add_argument('--lying', action='store_true',
+                   help='only the bridges that lie east to west')
     o = p.parse_args()
     layout = read_layout(os.path.join(o.dump, 'maps', '%d.txt' % o.map))[1]
     src = os.path.join(o.hd, 'maps', str(o.map))
     out = os.path.join(o.out, 'maps', str(o.map))
     names = sorted(n for n in os.listdir(src)
                    if n.endswith('.png') and n[0].isdigit())
-    look = [] if o.bridges else names
+    look = [] if o.bridges or o.lying else names
     if os.path.realpath(src) == os.path.realpath(out):
         sys.exit('--out must be another folder than --hd')
     g = {'src': src, 'out': out}
@@ -265,7 +324,7 @@ def main():
              and x.endswith('_clean.png') == bool(clean)]
         return n[0] if n else None
 
-    for cx, cy in bridges(layout):
+    for cx, cy in [] if o.lying else bridges(layout):
         two = [cell(cx, cy), cell(cx, cy + 1)]
         west = [cell(cx - 1, cy), cell(cx - 1, cy + 1)]
         both = np.concatenate([rd(os.path.join(src, n)) for n in two])
@@ -278,6 +337,24 @@ def main():
                 wr(os.path.join(out, n[i]), a[i * C:i * C + C])
         print('map %d: bridge at cell %d,%d (%s)' % (o.map, cx, cy,
                                                      ', '.join(two)))
+    for x, y, n, jetty in lying(layout):
+        some = 0
+        for name in names:
+            cx, cy = (int(v) for v in name.split('_')[:2])
+            dx, dy = x * 32 - cx * 128, y * 32 - cy * 128
+            if not (-n * 32 < dx < 128 and -80 < dy < 128 + 40):
+                continue
+            for d in (out, src):    # its specks may be off already
+                if os.path.exists(os.path.join(d, name)):
+                    a = rd(os.path.join(d, name))
+                    break
+            up = cell(cx, cy - 1, '_clean' in name) or cell(cx, cy - 1)
+            across(a, dx, dy, n * 32, (-15, 0, 48), jetty,
+                   rd(os.path.join(src, up)) if up else None)
+            wr(os.path.join(out, name), a)
+            some += 1
+        print('map %d: %s at tile %d,%d (%d pictures)' % (
+            o.map, 'jetty' if jetty else 'bridge', x, y, some))
 
 
 if __name__ == '__main__':
