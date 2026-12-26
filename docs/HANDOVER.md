@@ -14,8 +14,9 @@ stand and where the things that are not in the repo live.
   workspace `~/.cache/lotr-show/homes` (`last/` is what gets installed); to
   install, `~/.cache/lotr-show/homes.sh` (`undo` takes it back, before
   `ground.sh undo`; both tried on a copy, all files as before). Walking checked
-  with the engine: no room, spot or person cut off. NOT installed yet: waits
-  for Scott's yes; then also copy `build-win/pkg/LOTR/lotr.exe`.
+  with the engine: no room, spot or person cut off. Installed on 26 December with
+  Scott's yes, exe too (the one before: `lotr.exe.pre-homes-2026-12-26`; the
+  old pictures: `hd-source/backup-homes`). Not yet played on Windows.
 - 26 December, last: the whole Shire's ground (map 0) without repetition
   (`paint_ground.py`, 9 + 8 minutes with 8 jobs). Pictures:
   `~/.cache/lotr-show/ground/full2`; to install, `~/.cache/lotr-show/ground.sh`
