@@ -735,6 +735,12 @@ On the window the row is shown sharp: `party_draw()` (fightui.c)
   `paint_fields.py` (numpy, 2 s a map; maps 0, 4, 6, 10): ploughed earth in
   furrows for the fields' bare sand; once only over the same cells, then
   whole_map;
+  `paint_ground.py` (numpy, ffmpeg; map 0, some 20 min for both), last of all
+  but whole_map: grass and dirt roads laid anew without repetition, tufts, bare
+  spots, wandering road edges, pebbles; a second time with `--plain` for the
+  cells shown with the props off. Keeps fields, straw, shadows, the forest
+  beyond the world's end. Run it with MALLOC_MMAP_THRESHOLD_=1073741824
+  MALLOC_TRIM_THRESHOLD_=4294967296, or it is far slower;
   `paint_lands.py` (numpy, a few minutes a map) does maps 6, 12 (set 290) and
   10 (set 322) alone, water and all, with the rules of the three; then
   whole_map. Set 322 is set 2's drawing in other colours (`LORIEN` turns them

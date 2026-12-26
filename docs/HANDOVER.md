@@ -6,6 +6,11 @@ stand and where the things that are not in the repo live.
 
 ## Where it stands
 
+- 26 December, last: the whole Shire's ground (map 0) without repetition
+  (`paint_ground.py`, 9 + 8 minutes with 8 jobs). Pictures:
+  `~/.cache/lotr-show/ground/full2`; to install, `~/.cache/lotr-show/ground.sh`
+  (`undo` takes it back, before `mood.sh undo`; both tried on a copy, all files
+  as before). NOT installed: waits for Scott's yes. No new exe needed.
 - 26 December, later: cave edges with a rim of boulders and snow in drifts
   (`paint_caves.py`), Dol Guldur's own colours (`paint_mood.py`), Legolas with
   the red hair of his portrait (only model 167; `~/.cache/lotr-show/seams/leg/
