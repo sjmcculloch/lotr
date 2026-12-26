@@ -226,7 +226,10 @@ def ground(rgb, alpha, ox, oy):
     dots = (closed(on * ONE, 3) > .5) & (
         (b < r * .82) | (blur(green * ONE, 6) > .6))
     on = (on | dots) & ~not_ours
-    on &= blur(on * ONE, 40) > .22      # not a lamp's or a hearth's light
+    # not a lamp's or a hearth's light, nor what stands on its mantelpiece
+    flame = most(((r > 205) & (r > b + 40) & (alpha > 0)) * ONE, 70) > .5
+    on &= ~flame | (most(least(on * ONE, 12), 14) > .5)
+    on &= blur(on * ONE, 40) > .22
     lum = (rgb @ LUM).astype(np.float32)
     # shadows: what is dark over more than a tuft's or a rim's width
     s = np.where(on, lum / np.where(brown, DIRT @ LUM, GRASS @ LUM), 0)

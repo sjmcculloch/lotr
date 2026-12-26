@@ -1661,6 +1661,13 @@ lotr_hd_under_tree(int map, int x, int y)
 }
 
 
+int
+lotr_hd_furniture(int map, int x, int y)
+{
+    return hdprops_furniture(map, x, y);
+}
+
+
 void
 lotr_hd_idle_actions(int on)
 {

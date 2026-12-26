@@ -223,6 +223,10 @@ extern void lotr_set_hd_props(int on);
    its trunk: free to walk while the trees are shown (HD and its props) */
 extern int lotr_hd_under_tree(int map, int x, int y);
 
+/* furniture that only the HD props have stands on it: in the way while
+   they are shown */
+extern int lotr_hd_furniture(int map, int x, int y);
+
 /* HD in-between frames: can the frame just shown be shown again part of
    the way to the next game tick? Only while HD draws the map and the
    pack has in-between walking frames (hd/shapes/<character>/

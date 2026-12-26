@@ -129,6 +129,7 @@ typedef struct
     int *fading;                /* props with fade > 0 */
     int nfading;
     Uint8 *walk;                /* a bit per cell: ground under a crown */
+    Uint8 *stop;                /* the same: ground under furniture */
 } PropMap;
 
 /* a prop in the frame being drawn */
@@ -541,38 +542,48 @@ props_free_map(PropMap *pm)
     free(pm->fade);
     free(pm->fading);
     free(pm->walk);
+    free(pm->stop);
     free(pm);
 }
 
 
 /* read hd/props/<map>/walk.txt ("free <x> <y> <width>", cells): the
    ground under the crowns of the trees, where one can walk while the
-   trees are shown (made by tools/hdpack/walk_trees.py) */
+   trees are shown (made by tools/hdpack/walk_trees.py); and "stop <x> <y>
+   <width>": furniture the original does not have, in the way while it is
+   shown */
 static void
 props_read_walk(PropMap *pm, const char *dir)
 {
     char path[1200], buf[256];
     FILE *f;
+    Uint8 *bits;
     int x, y, w, errors = 0;
 
     snprintf(path, sizeof(path), "%s/walk.txt", dir);
     if ((f = fopen(path, "rb")) == NULL)
         return;
-    if ((pm->walk = calloc(WALK_CELLS, WALK_CELLS / 8)) == NULL) {
+    pm->walk = calloc(WALK_CELLS, WALK_CELLS / 8);
+    pm->stop = calloc(WALK_CELLS, WALK_CELLS / 8);
+    if (pm->walk == NULL || pm->stop == NULL) {
         fclose(f);
         return;
     }
     while (fgets(buf, sizeof(buf), f) != NULL) {
         if (buf[0] == '#' || buf[0] == '\n' || buf[0] == '\r')
             continue;
-        if (sscanf(buf, "free %d %d %d", &x, &y, &w) != 3 || x < 0 || y < 0
-            || w < 1 || y >= WALK_CELLS || x >= WALK_CELLS
+        bits = pm->walk;
+        if (!strncmp(buf, "stop", 4))
+            bits = pm->stop;
+        if (sscanf(buf, "%*4[a-z] %d %d %d", &x, &y, &w) != 3
+            || (bits == pm->walk && strncmp(buf, "free", 4))
+            || x < 0 || y < 0 || w < 1 || y >= WALK_CELLS || x >= WALK_CELLS
             || w > WALK_CELLS - x) {
             ++errors;
             continue;
         }
         for (; w > 0; --w, ++x)
-            pm->walk[y * (WALK_CELLS / 8) + x / 8] |= 1 << (x & 7);
+            bits[y * (WALK_CELLS / 8) + x / 8] |= 1 << (x & 7);
     }
     fclose(f);
     if (errors)
@@ -654,16 +665,34 @@ hdprops_active(int map)
 }
 
 
-int
-hdprops_under_tree(int map, int x, int y)
+static int
+props_cell(int map, int x, int y, int stop)
 {
+    const Uint8 *bits;
+
     if (map < 0 || map >= PROPS_MAP_IDS || x < 0 || y < 0
         || x >= WALK_CELLS || y >= WALK_CELLS)
         return 0;
     if (!indexed[map])
         props_index(map);
-    return maps[map] != NULL && maps[map]->walk != NULL
-        && (maps[map]->walk[y * (WALK_CELLS / 8) + x / 8] >> (x & 7) & 1);
+    if (maps[map] == NULL)
+        return 0;
+    bits = stop ? maps[map]->stop : maps[map]->walk;
+    return bits != NULL && (bits[y * (WALK_CELLS / 8) + x / 8] >> (x & 7) & 1);
+}
+
+
+int
+hdprops_under_tree(int map, int x, int y)
+{
+    return props_cell(map, x, y, 0);
+}
+
+
+int
+hdprops_furniture(int map, int x, int y)
+{
+    return props_cell(map, x, y, 1);
 }
 
 

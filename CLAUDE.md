@@ -225,6 +225,14 @@ at a data folder.
   ground under the crowns of single trees; `map_terrain_free()` counts it
   as free while HD and its props are on. With them off,
   `map_can_move_to()` still lets someone who stands there walk out.
+- **Furniture in the way:** `stop <x> <y> <width>` lines in the same
+  `walk.txt`: ground under furniture only the HD houses have
+  (`lotr_hd_furniture()`). `map_terrain_free()` counts it as blocked while HD
+  and its props are on, never `map_place_towards()`; `map_can_move_to()` lets
+  whoever stands on it walk off over the original's ground. Made by
+  `hd-source/3d/homes/` (outside the repo: `models.py` the pieces, `plan.py`
+  what stands in which house, `furnish.py` into cells and props,
+  `walk.c` + `walkcheck.py` the test that no room, spot or person is cut off).
 - **Following:** `game_follow_leader()` walks the party along the shortest
   way to the leader (`game_follow_search()`: steps outward from the leader,
   at most 40, stops once every standing member is reached). In the open the

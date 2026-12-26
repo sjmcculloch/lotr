@@ -1953,21 +1953,27 @@ map_can_move_to(Character *character, int x, int y)
         return 1;
 
     /* under an HD tree when the look went back to the original's: out */
-    return !map_ground_free(character->x / 4, character->y / 4, 0)
-        && map_ground_free(x, y, 1);
+    if (!map_ground_free(character->x / 4, character->y / 4, 0))
+        return map_ground_free(x, y, 1);
+
+    /* where the HD furniture is, when it came back or a script put them
+       there: out, over the original's ground */
+    return !map_terrain_free(character->x / 4, character->y / 4)
+        && map_ground_free(x, y, 0);
 }
 
 
-/* the three cells someone on cell x, y stands on; trees: the ground under
-   the crowns of the HD trees counts as free */
+/* the three cells someone on cell x, y stands on; trees: as the HD props
+   have it, free under the crowns of trees and not where furniture is */
 static int
 map_ground_free(int x, int y, int trees)
 {
     int i;
 
     for (i = 0; i < 3; ++i)
-        if (!terrain_free(x + i, y + 1)
-            && !(trees && lotr_hd_under_tree(map_id, x + i, y + 1)))
+        if (terrain_free(x + i, y + 1)
+            ? trees && lotr_hd_furniture(map_id, x + i, y + 1)
+            : !(trees && lotr_hd_under_tree(map_id, x + i, y + 1)))
             return 0;
 
     return 1;

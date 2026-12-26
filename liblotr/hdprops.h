@@ -34,6 +34,9 @@ extern int hdprops_active(int map);
    (walk.txt), props on or off? */
 extern int hdprops_under_tree(int map, int x, int y);
 
+/* does furniture of the props stand on it (walk.txt's stop lines)? */
+extern int hdprops_furniture(int map, int x, int y);
+
 /* start a frame: find the props in the map window and, for each, the
    draw-list item it must be drawn before. ox, oy, t: the in-between
    offset and time, as hd_draw() uses them; mod: the map fade */
