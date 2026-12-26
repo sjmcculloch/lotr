@@ -11,7 +11,8 @@ stand and where the things that are not in the repo live.
   the red hair of his portrait (only model 167; `~/.cache/lotr-show/seams/leg/
   red.py`). Pictures: `~/.cache/lotr-show/seams/inst`; to install,
   `~/.cache/lotr-show/mood.sh` (`undo` takes it back; before `top4.sh undo`).
-  Shown to Scott, waiting for his yes; no new exe needed.
+  Installed on 26 December with Scott's yes, exe unchanged (`ef6d0e3`); the
+  old pictures: `hd-source/backup-mood`. Not yet played on Windows.
 - 26 December, the four worst flaws of a tour through every area, all without
   credits: soft shadows under the figures (exe), forest beyond the world's end,
   hills as round mounds, and what was left of the original's pixels: lava (it
